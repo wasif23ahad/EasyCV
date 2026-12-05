@@ -1,0 +1,55 @@
+# dependencies
+/node_modules
+/.pnp
+.pnp.*
+
+# next.js
+/.next/
+/out/
+
+# production
+/build
+
+# testing
+/coverage
+/test-results/
+/playwright-report/
+/blob-report/
+/playwright/.cache/
+
+# local tooling
+.zcode/
+
+# reverse-engineering evidence: never commit (contains third-party code and account data)
+/research/
+/rea-*/
+
+# generated PDFs and uploaded files (local storage in development)
+/storage/
+
+# database
+*.db
+*.db-journal
+*.sqlite
+
+# misc
+.DS_Store
+*.pem
+*.tsbuildinfo
+next-env.d.ts
+
+# debug
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+.pnpm-debug.log*
+
+# env files (keep the example)
+.env*
+!.env.example
+
+# vercel
+.vercel
+
+# rea skill backups
+*.rea.backup*
