@@ -39,6 +39,16 @@ milestones in order, tick its checklists, and update its status table.
 - Do not copy code, styles, images or copy text from other products into this repo. Templates in
   `src/lib/cv/templates/` and `src/components/cv/` are original designs.
 
+## Multi-agent sync (`STATE.md`)
+
+This repo is developed across multiple coding agents (ZAI / ZCode and Gemini Antigravity).
+
+- **Start of every session:** Read `STATE.md` together with `docs/plan.md` and check `git status`
+  before doing any work.
+- **Before ending a session or nearing token limits:** Update `STATE.md` (Current Snapshot, Active
+  Work, Blockers, Next Actions, and prepend a Session Log entry) so the next agent can resume
+  without losing context. Never put secrets, tokens, or `research/` contents in `STATE.md`.
+
 ## Definition of done
 
 A step is done only when all of these pass locally:

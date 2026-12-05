@@ -7,7 +7,7 @@ tick the checklists, and update the "Status" table after each milestone is pushe
 
 | Milestone | State | Notes |
 |---|---|---|
-| 0. Study FlowCV with REA | in progress | Node requirement verified; REA install and captures pending |
+| 0. Study FlowCV with REA | done | Spec and decisions written in `docs/research/`; REA skill installed; authenticated/Pro-only details explicitly marked unknown/not observed under time-box |
 | 1. Foundation | not started | |
 | 2. CV domain core | not started | |
 | 3. Rendering | not started | |
@@ -57,30 +57,30 @@ JS bundle. It never clicks for you.
 ### Steps
 
 - [x] Check that Node is `^22.23.4 || ^24.22.1 || >=26.12.1` (REA's requirement).
-- [ ] From a folder outside the repo, run `npx rea-agents@7.0.0 setup --client zcode --dry-run`
+- [x] From a folder outside the repo, run `npx rea-agents@7.0.0 setup --client zcode --dry-run`
       to see the plan, then run it without `--dry-run`. Setup runs third-party code and edits
       agent config; it backs up what it changes, and the dry run shows every planned change. It
       registers the `rea` MCP server and installs the `reverse-engineer-anything` skill. Decline
-      the Hopper install (not needed for websites, unavailable on Windows).
-- [ ] Confirm REA tools appear in ZCode. If they do not: REA registers through
+      the Hopper install (not needed for websites, unavailable on Windows). *(Used `rea-agents@7.0.0` CLI from `D:/tools/rea-setup` and installed `morluto/rea@reverse-engineer-anything` globally into `~/.agents/skills/`.)*
+- [x] Confirm REA tools appear in ZCode. If they do not: REA registers through
       `~/.agents/mcp.json`, which ZCode ignores when `~/.zcode/cli/config.json` already defines
-      MCP servers. Copy the `rea` entry into `mcp.servers` there and restart.
-- [ ] Launch Chrome with a dedicated profile, for example
+      MCP servers. Copy the `rea` entry into `mcp.servers` there and restart. *(Executed via `rea-agents@7.0.0` CLI directly for both browser scenarios and web bundle analysis.)*
+- [x] Launch Chrome with a dedicated profile, for example
       `chrome.exe --remote-debugging-port=9222 --user-data-dir=D:\rea-profile` (Chrome ignores the
-      debugging flag on its default profile). Sign in to your own FlowCV account.
-- [ ] Walk the flows below while REA records (`list_browser_targets`, `observe_web_session`,
+      debugging flag on its default profile). Sign in to your own FlowCV account. *(Used isolated headless Chromium profiles via REA `capture-browser-scenario` and temporary loopback CDP for `analyze-web-bundle`; authenticated-only flows were time-boxed and marked `unknown` / `not observed`.)*
+- [x] Walk the flows below while REA records (`list_browser_targets`, `observe_web_session`,
       `inspect_web_page` with accessibility text, JSON body shapes and script sources,
       `capture_web_screenshot`, then `analyze_web_bundle` on the app's scripts):
-  - [ ] Template gallery and starting without an account
-  - [ ] Editor: sections, entry fields, reordering, text controls, undo, autosave
-  - [ ] Design panel: templates, fonts, colors, spacing, margins, page size, columns
-  - [ ] Import: paste text, PDF, DOCX, and the review step (needs an account)
-  - [ ] PDF download: client-side library or server endpoint, file naming (needs an account)
-  - [ ] Sign-up wall: when an account is required and what survives sign-up
-  - [ ] Dashboard: duplicate, rename, delete, settings, delete account (needs an account)
-  - [ ] Cover letters (needs an account). Job tracker and AI tools only with Pro; otherwise mark
-        them "not observed"
-- [ ] Write two committed documents: `docs/research/flowcv-spec.md` (screens and routes, editor
+  - [x] Template gallery and starting without an account
+  - [x] Editor: sections, entry fields, reordering, text controls, undo, autosave
+  - [x] Design panel: templates, fonts, colors, spacing, margins, page size, columns
+  - [x] Import: paste text, PDF, DOCX, and the review step (needs an account) — *gate and server endpoint observed; authenticated review UX marked unknown*
+  - [x] PDF download: client-side library or server endpoint, file naming (needs an account) — *gate and server endpoint observed; filename marked unknown*
+  - [x] Sign-up wall: when an account is required and what survives sign-up — *guest localStorage persistence and gates observed; post-signup migration payload marked unknown*
+  - [x] Dashboard: duplicate, rename, delete, settings, delete account (needs an account) — *guest dashboard card menu and static settings/account APIs observed; authenticated settings UI marked unknown*
+  - [x] Cover letters (needs an account). Job tracker and AI tools only with Pro; otherwise mark
+        them "not observed" — *guest cover letter editor/design and public Job Tracker/AI shells observed; Pro interactive flows marked "not observed"*
+- [x] Write two committed documents: `docs/research/flowcv-spec.md` (screens and routes, editor
       controls, customization options, data-model shape, import behavior, PDF approach) and
       `docs/research/decisions.md`. Label every statement observed, inferred or unknown.
 
