@@ -49,6 +49,14 @@ This repo is developed across multiple coding agents (ZAI / ZCode and Gemini Ant
   Work, Blockers, Next Actions, and prepend a Session Log entry) so the next agent can resume
   without losing context. Never put secrets, tokens, or `research/` contents in `STATE.md`.
 
+## Installed skills
+
+- Check the skills installed in this project (`.agents/skills/*/SKILL.md`) and any relevant
+  machine-level agent skills before starting a task.
+- Whenever a task matches an installed skill's domain, read its `SKILL.md` and apply its guidance
+  rather than relying on ad-hoc patterns.
+- Keep the project's skill set lean and directly relevant to EasyCV; ask before adding new skills.
+
 ## Definition of done
 
 A step is done only when all of these pass locally:
