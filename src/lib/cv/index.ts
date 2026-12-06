@@ -4,4 +4,6 @@ export * from "./render-text";
 export * from "./keywords";
 export * from "./validate";
 export * from "./score";
+export * from "./diff";
+export * from "./editor-helpers";
 export * from "./templates";

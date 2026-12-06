@@ -1,0 +1,173 @@
+import { expect, test } from "@playwright/test";
+
+test.describe("Milestone 5 Master CV, three-pane editor, and guest draft", () => {
+  test("guest three-pane editor supports live editing, undo/redo, section reordering, design panel, localStorage persistence, and sign-up handoff", async ({
+    page,
+  }) => {
+    await page.goto("/");
+    await page
+      .getByRole("link", { name: /Try editor without signing up/i })
+      .click();
+    await expect(page).toHaveURL(/\/try$/);
+
+    // Three panes are visible: Section nav, Basics form, Live Preview
+    await expect(page.getByTestId("section-nav-list")).toBeVisible();
+    const fullNameInput = page.getByLabel("Full name");
+    await expect(fullNameInput).toHaveValue("Alex Rivera");
+    await expect(
+      page.locator("[data-cv-preview-page]").first(),
+    ).toContainText("Alex Rivera");
+
+    // Live edit + Undo / Redo
+    await fullNameInput.fill("Elena Rostova");
+    await expect(
+      page.locator("[data-cv-preview-page]").first(),
+    ).toContainText("Elena Rostova");
+
+    await page.getByRole("button", { name: "Undo" }).click();
+    await expect(fullNameInput).toHaveValue("Alex Rivera");
+    await expect(
+      page.locator("[data-cv-preview-page]").first(),
+    ).toContainText("Alex Rivera");
+
+    await page.getByRole("button", { name: "Redo" }).click();
+    await expect(fullNameInput).toHaveValue("Elena Rostova");
+
+    // Reorder sections via section navigator
+    const initialOrder = await page
+      .locator("[data-nav-section-id]")
+      .evaluateAll((els) => els.map((el) => el.getAttribute("data-nav-section-id")));
+    expect(initialOrder[0]).toBe("sec-summary");
+    expect(initialOrder[1]).toBe("sec-experience");
+
+    await page.getByRole("button", { name: "Move Summary down" }).click();
+    const reordered = await page
+      .locator("[data-nav-section-id]")
+      .evaluateAll((els) => els.map((el) => el.getAttribute("data-nav-section-id")));
+    expect(reordered[0]).toBe("sec-experience");
+    expect(reordered[1]).toBe("sec-summary");
+
+    // Add a new section
+    await page.getByLabel("Section type to add").selectOption("projects");
+    await page.getByRole("button", { name: "Add section" }).click();
+    await expect(page.getByLabel("Section heading")).toHaveValue("Projects");
+
+    // Design panel: switch template and page size
+    await page.getByRole("button", { name: "Design" }).click();
+    await page.locator('[data-template-option="harbor-rail"]').click();
+    await page.getByLabel("Page format").selectOption("Letter");
+    await expect(page.getByText(/Letter · .*Harbor Rail/i)).toBeVisible();
+
+    // Wait briefly for debounced guest localStorage save, then reload and verify persistence
+    await expect(page.getByTestId("editor-save-status")).toContainText(
+      /Saved locally/i,
+    );
+    await page.reload();
+    await expect(page.getByLabel("Full name")).toHaveValue("Elena Rostova");
+    await expect(page.getByText(/Letter · .*Harbor Rail/i)).toBeVisible();
+
+    // Guest Save & Export prompt links to /sign-up?from=guest with migration notice
+    await page.getByRole("button", { name: /Save & Export PDF/i }).click();
+    await expect(page.getByTestId("guest-signup-prompt")).toBeVisible();
+    await page
+      .getByRole("link", { name: /Create account & keep draft/i })
+      .click();
+    await expect(page).toHaveURL(/\/sign-up\?from=guest$/);
+    await expect(
+      page.getByTestId("guest-draft-migration-notice"),
+    ).toBeVisible();
+  });
+
+  test("v1 Master CV and version REST endpoints and /master-cv page require authentication", async ({
+    page,
+    request,
+  }) => {
+    expect((await request.get("/api/v1/master-cv")).status()).toBe(401);
+    expect((await request.get("/api/v1/master-cv/pdf")).status()).toBe(401);
+    expect((await request.get("/api/v1/versions")).status()).toBe(401);
+    expect(
+      (
+        await request.post("/api/v1/versions", {
+          data: { fromMaster: true },
+        })
+      ).status(),
+    ).toBe(401);
+
+    await page.goto("/master-cv");
+    await expect(page).toHaveURL(/\/sign-in$/);
+  });
+
+  test("guest draft sign-up migration, autosave revision check, new version from Master CV, diff view, and PDF download (when DB is connected)", async ({
+    page,
+    request,
+  }) => {
+    const health = (await (await request.get("/api/health")).json()) as {
+      database: string;
+    };
+    test.skip(
+      health.database !== "connected",
+      "PostgreSQL is not running locally; start Docker Postgres to run live editor DB E2E.",
+    );
+
+    // 1. Edit a guest draft on /try
+    await page.goto("/try");
+    await page.getByLabel("Full name").fill("Priya Nair");
+    await expect(page.getByTestId("editor-save-status")).toContainText(
+      /Saved locally/i,
+    );
+
+    // 2. Sign up from guest draft -> automatically migrates to /master-cv
+    await page.goto("/sign-up?from=guest");
+    const uniqueEmail = `editor-e2e-${Date.now()}-${Math.random().toString(36).slice(2, 8)}@easycv.local`;
+    await page.getByLabel("Full name").fill("Priya Nair");
+    await page.getByLabel("Email").fill(uniqueEmail);
+    await page.getByLabel("Password").fill("EasyCV-Editor-Pass-2026!");
+    await page.getByRole("button", { name: "Create account" }).click();
+
+    await expect(page).toHaveURL(/\/master-cv$/);
+    await expect(page.getByLabel("Full name")).toHaveValue("Priya Nair");
+
+    // 3. Edit Master CV headline -> autosave increments revision
+    await page.getByLabel("Headline / Title").fill("Principal Engineer");
+    await expect(page.getByTestId("editor-save-status")).toContainText(
+      /Saved · rev [2-9]/i,
+    );
+
+    // 4. Verify optimistic revision conflict check returns 409 for stale expectedRevision
+    const conflictRes = await page.request.put("/api/v1/master-cv", {
+      data: {
+        expectedRevision: 0,
+        document: {
+          schemaVersion: 1,
+          basics: { fullName: "Stale", email: "", links: [] },
+          sections: [],
+        },
+      },
+    });
+    expect(conflictRes.status()).toBe(409);
+
+    // 5. Create "New version from Master CV" from dashboard -> edit -> check Diff vs Master
+    await page.goto("/dashboard");
+    await page
+      .getByRole("button", { name: /New version from Master CV/i })
+      .click();
+    await expect(page).toHaveURL(/\/versions\/[0-9a-f-]+$/);
+
+    await page
+      .getByLabel("Headline / Title")
+      .fill("Principal Platform Engineer");
+    await page.getByRole("button", { name: /Diff vs Master/i }).click();
+    await expect(page.getByText(/Diff Against Master CV/i)).toBeVisible();
+    await expect(page.getByText("Principal Platform Engineer")).toBeVisible();
+
+    // 6. Verify PDF download endpoint returns a valid PDF document
+    const versionId = page.url().split("/versions/")[1];
+    const pdfRes = await page.request.get(
+      `/api/versions/${versionId}/pdf?download=1`,
+    );
+    expect(pdfRes.status()).toBe(200);
+    expect(pdfRes.headers()["content-type"]).toContain("application/pdf");
+    const pdfBuf = await pdfRes.body();
+    expect(pdfBuf.subarray(0, 7).toString("latin1")).toBe("%PDF-1.");
+  });
+});

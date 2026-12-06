@@ -1,7 +1,11 @@
 import Link from "next/link";
 import { headers } from "next/headers";
-import { AlertTriangle, FileText, KeyRound, Sparkles } from "lucide-react";
+import { AlertTriangle, FileText, KeyRound, PenLine, Sparkles } from "lucide-react";
 import { auth } from "@/lib/auth";
+import {
+  DeleteVersionButton,
+  NewVersionFromMasterButton,
+} from "@/components/dashboard/new-version-button";
 import { Button } from "@/components/ui/button";
 import {
   Card,
@@ -64,12 +68,21 @@ export default async function DashboardPage() {
             Signed in as {currentSession?.user.name ?? "User"}.
           </p>
         </div>
-        <Button asChild>
-          <Link href="/settings/mcp">
-            <KeyRound className="mr-2 h-4 w-4" />
-            Manage MCP &amp; Tokens
-          </Link>
-        </Button>
+        <div className="flex flex-wrap items-center gap-2">
+          <Button variant="outline" asChild>
+            <Link href="/master-cv">
+              <PenLine className="mr-2 h-4 w-4" />
+              Edit Master CV
+            </Link>
+          </Button>
+          <NewVersionFromMasterButton />
+          <Button variant="outline" asChild>
+            <Link href="/settings/mcp">
+              <KeyRound className="mr-2 h-4 w-4" />
+              MCP &amp; Tokens
+            </Link>
+          </Button>
+        </div>
       </div>
 
       {/* Summary metrics */}
@@ -207,17 +220,16 @@ export default async function DashboardPage() {
 
                     <div className="flex items-center gap-2">
                       <Button variant="outline" size="sm" asChild>
-                        <Link href={`/versions/${version.id}`}>View CV</Link>
+                        <Link href={`/versions/${version.id}`}>Open editor</Link>
                       </Button>
                       <Button variant="ghost" size="sm" asChild>
                         <a
-                          href={`/api/versions/${version.id}/pdf`}
-                          target="_blank"
-                          rel="noopener noreferrer"
+                          href={`/api/versions/${version.id}/pdf?download=1`}
                         >
                           PDF
                         </a>
                       </Button>
+                      <DeleteVersionButton versionId={version.id} />
                     </div>
                   </div>
                 );

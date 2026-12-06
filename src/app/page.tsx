@@ -39,9 +39,12 @@ export default function HomePage() {
           </p>
           <div className="flex flex-wrap gap-3 pt-2">
             <Button size="lg" asChild>
-              <Link href="/sign-up">Get started</Link>
+              <Link href="/try">Try editor without signing up</Link>
             </Button>
             <Button size="lg" variant="outline" asChild>
+              <Link href="/sign-up">Get started</Link>
+            </Button>
+            <Button size="lg" variant="ghost" asChild>
               <Link href="/dashboard">Open dashboard</Link>
             </Button>
           </div>

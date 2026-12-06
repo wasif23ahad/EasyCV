@@ -1,9 +1,13 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { signIn, signUp } from "@/lib/auth/client";
+import {
+  clearGuestDraft,
+  loadGuestDraft,
+} from "@/lib/editor/guest-draft";
 import { Button } from "@/components/ui/button";
 import {
   Card,
@@ -27,8 +31,35 @@ export function AuthForm({ mode }: AuthFormProps) {
   const [password, setPassword] = useState("");
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  const [hasPendingGuestDraft, setHasPendingGuestDraft] = useState(false);
 
   const isSignUp = mode === "sign-up";
+
+  useEffect(() => {
+    setHasPendingGuestDraft(loadGuestDraft() !== null);
+  }, []);
+
+  async function migrateGuestDraftIfPresent(): Promise<boolean> {
+    const draft = loadGuestDraft();
+    if (!draft) return false;
+    try {
+      const response = await fetch("/api/v1/master-cv", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          document: draft.document,
+          mode: isSignUp ? "replace" : "merge",
+        }),
+      });
+      if (response.ok) {
+        clearGuestDraft();
+        return true;
+      }
+    } catch {
+      // Non-fatal: user can still proceed to dashboard if migration fails
+    }
+    return false;
+  }
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -52,7 +83,8 @@ export function AuthForm({ mode }: AuthFormProps) {
         return;
       }
 
-      router.push("/dashboard");
+      const migrated = await migrateGuestDraftIfPresent();
+      router.push(migrated ? "/master-cv" : "/dashboard");
       router.refresh();
     } catch {
       setErrorMessage("Could not reach the authentication server.");
@@ -77,6 +109,15 @@ export function AuthForm({ mode }: AuthFormProps) {
 
         <form onSubmit={handleSubmit}>
           <CardContent className="space-y-4">
+            {hasPendingGuestDraft ? (
+              <div
+                data-testid="guest-draft-migration-notice"
+                className="rounded-md border border-primary/30 bg-primary/5 px-3 py-2 text-xs text-foreground"
+              >
+                Your browser draft will be imported into your Master CV right
+                after you {isSignUp ? "create your account" : "sign in"}.
+              </div>
+            ) : null}
             {isSignUp ? (
               <div className="space-y-2">
                 <Label htmlFor="name">Full name</Label>

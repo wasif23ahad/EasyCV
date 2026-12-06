@@ -1,0 +1,126 @@
+import { headers } from "next/headers";
+import { z } from "zod";
+import { auth } from "@/lib/auth";
+import { createVersionFromMasterDocument } from "@/lib/cv/diff";
+import { cvDocumentSchema, cvStyleOverridesSchema } from "@/lib/cv/schema";
+import { scoreCv } from "@/lib/cv/score";
+import { getTemplateOrDefault } from "@/lib/cv/templates";
+import { validateCv } from "@/lib/cv/validate";
+import {
+  getMasterCvSnapshot,
+  insertCvVersion,
+  listCvVersions,
+} from "@/lib/mcp/queries";
+
+export const runtime = "nodejs";
+export const dynamic = "force-dynamic";
+
+const createVersionSchema = z.object({
+  title: z.string().trim().min(1).max(120).optional(),
+  fromMaster: z.boolean().optional(),
+  document: cvDocumentSchema.optional(),
+  templateId: z.string().max(120).optional(),
+  styleOverrides: cvStyleOverridesSchema.optional(),
+  targetJobTitle: z.string().trim().max(160).optional(),
+  targetCompany: z.string().trim().max(160).optional(),
+});
+
+async function requireUserId(): Promise<string | null> {
+  const session = await auth.api.getSession({ headers: await headers() });
+  return session?.user?.id ?? null;
+}
+
+export async function GET(): Promise<Response> {
+  const userId = await requireUserId();
+  if (!userId) {
+    return Response.json({ error: "unauthorized" }, { status: 401 });
+  }
+
+  const rows = await listCvVersions(userId, 50);
+  return Response.json({
+    versions: rows.map((row) => ({
+      id: row.id,
+      title: row.title,
+      templateId: row.templateId,
+      origin: row.origin,
+      revision: row.revision,
+      targetJobTitle: row.targetJobTitle,
+      targetCompany: row.targetCompany,
+      policyVersion: row.policyVersion,
+      validationWarnings: row.validationWarnings ?? [],
+      scoreSnapshot: row.scoreSnapshot,
+      createdAt: row.createdAt.toISOString(),
+      updatedAt: row.updatedAt.toISOString(),
+    })),
+  });
+}
+
+export async function POST(request: Request): Promise<Response> {
+  const userId = await requireUserId();
+  if (!userId) {
+    return Response.json({ error: "unauthorized" }, { status: 401 });
+  }
+
+  let body: unknown;
+  try {
+    body = await request.json();
+  } catch {
+    return Response.json({ error: "invalid_json" }, { status: 400 });
+  }
+
+  const parsed = createVersionSchema.safeParse(body);
+  if (!parsed.success) {
+    return Response.json(
+      { error: "invalid_input", issues: parsed.error.issues },
+      { status: 400 },
+    );
+  }
+
+  const master = await getMasterCvSnapshot(userId);
+  const document =
+    parsed.data.fromMaster || !parsed.data.document
+      ? createVersionFromMasterDocument(master.document)
+      : parsed.data.document;
+
+  const templateId = getTemplateOrDefault(parsed.data.templateId).id;
+  const title =
+    parsed.data.title ??
+    `Tailored CV (${new Date().toISOString().slice(0, 10)})`;
+
+  const validation = validateCv(document, { masterCv: master.document });
+  const score = scoreCv(document, { templateId });
+
+  const inserted = await insertCvVersion({
+    userId,
+    title,
+    document,
+    templateId,
+    styleConfig:
+      (parsed.data.styleOverrides as Record<string, unknown> | undefined) ??
+      null,
+    origin: "user",
+    policyVersion: validation.policyVersion,
+    validationWarnings: validation.warnings,
+    scoreSnapshot: {
+      deterministic: score,
+      jobDescriptionProvided: false,
+      computedAt: new Date().toISOString(),
+    },
+    targetJobTitle: parsed.data.targetJobTitle ?? null,
+    targetCompany: parsed.data.targetCompany ?? null,
+    clientRequestId: null,
+  });
+
+  return Response.json(
+    {
+      version: {
+        id: inserted.id,
+        title: inserted.title,
+        templateId: inserted.templateId,
+        revision: inserted.revision,
+        origin: inserted.origin,
+      },
+    },
+    { status: 201 },
+  );
+}
