@@ -1,10 +1,11 @@
-import { formatDateRange } from "@/lib/cv/render-text";
+import { formatCvDateToken, formatDateRange } from "@/lib/cv/render-text";
 import type {
   AwardEntry,
   CertificationEntry,
   CustomEntry,
   CvBasics,
   CvSection,
+  CvSectionType,
   EducationEntry,
   ExperienceEntry,
   LanguageEntry,
@@ -17,32 +18,27 @@ import type {
 import type { TemplateDefaultStyle } from "@/lib/cv/templates";
 import { CvInlineText } from "./inline-text";
 
-const SHORT_MONTHS = [
-  "Jan", "Feb", "Mar", "Apr", "May", "Jun",
-  "Jul", "Aug", "Sep", "Oct", "Nov", "Dec",
-] as const;
-
-function formatAcademicDateToken(raw?: string): string {
-  if (!raw) return "";
-  const trimmed = raw.trim();
-  const ym = /^(\d{4})-(\d{2})$/.exec(trimmed);
-  if (ym) {
-    const monthIndex = Number(ym[2]) - 1;
-    const month = SHORT_MONTHS[monthIndex];
-    if (month) return `${month} ${ym[1]}`;
-  }
-  return trimmed;
-}
-
-function formatAcademicDateRange(
+function formatEntryDates(
   startDate?: string,
   endDate?: string,
   isCurrent?: boolean,
+  style?: TemplateDefaultStyle,
 ): string {
-  const start = formatAcademicDateToken(startDate);
-  const end = isCurrent ? "Present" : formatAcademicDateToken(endDate);
-  if (start && end) return `${start} – ${end}`;
-  return start || end;
+  const effectiveFormat =
+    style?.dateFormat ??
+    (style?.entryStyle === "academic" ? "MMM YYYY" : undefined);
+  return formatDateRange(startDate, endDate, isCurrent, effectiveFormat);
+}
+
+function formatSingleDate(
+  raw?: string,
+  style?: TemplateDefaultStyle,
+): string {
+  if (!raw) return "";
+  if (style?.dateFormat) {
+    return formatCvDateToken(raw, style.dateFormat);
+  }
+  return raw;
 }
 
 function formatGpaText(gpa: string): string {
@@ -72,7 +68,7 @@ function ExternalLinkArrow() {
     <svg
       aria-hidden="true"
       viewBox="0 0 12 12"
-      className="ml-1 inline-block h-[0.75em] w-[0.75em] align-baseline text-slate-600"
+      className="ml-1 inline-block h-[0.75em] w-[0.75em] align-baseline opacity-70"
       fill="none"
       stroke="currentColor"
       strokeWidth="1.2"
@@ -84,6 +80,61 @@ function ExternalLinkArrow() {
   );
 }
 
+function SectionHeadingGlyph({ type }: { type?: CvSectionType }) {
+  switch (type) {
+    case "experience":
+      return (
+        <svg aria-hidden="true" viewBox="0 0 16 16" className="h-[0.95em] w-[0.95em] shrink-0" fill="none" stroke="currentColor" strokeWidth="1.4">
+          <rect x="2" y="5" width="12" height="9" rx="1.5" />
+          <path d="M5.5 5V3.5a1 1 0 0 1 1-1h3a1 1 0 0 1 1 1V5" />
+        </svg>
+      );
+    case "education":
+      return (
+        <svg aria-hidden="true" viewBox="0 0 16 16" className="h-[0.95em] w-[0.95em] shrink-0" fill="none" stroke="currentColor" strokeWidth="1.4">
+          <path d="M1.5 6.5 8 3l6.5 3.5L8 10 1.5 6.5Z" />
+          <path d="M4 8v3.5c0 1 1.8 2 4 2s4-1 4-2V8" />
+        </svg>
+      );
+    case "projects":
+      return (
+        <svg aria-hidden="true" viewBox="0 0 16 16" className="h-[0.95em] w-[0.95em] shrink-0" fill="none" stroke="currentColor" strokeWidth="1.4">
+          <path d="M2 4.5A1.5 1.5 0 0 1 3.5 3h3l1.5 1.5h4.5A1.5 1.5 0 0 1 14 6v6a1.5 1.5 0 0 1-1.5 1.5h-9A1.5 1.5 0 0 1 2 12V4.5Z" />
+        </svg>
+      );
+    case "skills":
+      return (
+        <svg aria-hidden="true" viewBox="0 0 16 16" className="h-[0.95em] w-[0.95em] shrink-0" fill="none" stroke="currentColor" strokeWidth="1.4">
+          <path d="M8 2v12M2 8h12M3.8 3.8l8.4 8.4M12.2 3.8l-8.4 8.4" />
+        </svg>
+      );
+    default:
+      return (
+        <svg aria-hidden="true" viewBox="0 0 16 16" className="h-[0.95em] w-[0.95em] shrink-0" fill="none" stroke="currentColor" strokeWidth="1.4">
+          <circle cx="8" cy="8" r="5" />
+          <path d="M8 5.5v5M5.5 8h5" />
+        </svg>
+      );
+  }
+}
+
+function getLinkClasses(style?: TemplateDefaultStyle, defaultUnderline = true) {
+  const showUnderline = style?.linkUnderline ?? defaultUnderline;
+  return showUnderline ? "underline decoration-slate-300 underline-offset-2" : "hover:underline";
+}
+
+function getLinkStyle(style?: TemplateDefaultStyle) {
+  const accentLinks = style?.linkAccentColor ?? style?.accentTargets?.links ?? false;
+  return accentLinks ? { color: "var(--cv-accent)" } : undefined;
+}
+
+function getSubtitleClass(style?: TemplateDefaultStyle, defaultClass = "italic") {
+  if (!style?.subtitleStyle) return defaultClass;
+  if (style.subtitleStyle === "bold") return "font-semibold";
+  if (style.subtitleStyle === "italic") return "italic";
+  return "font-normal not-italic";
+}
+
 export interface CvHeaderProps {
   basics: CvBasics;
   style: TemplateDefaultStyle;
@@ -93,25 +144,36 @@ export interface CvHeaderProps {
 export function CvHeader({ basics, style, compact = false }: CvHeaderProps) {
   const centered = style.headerAlignment === "center" && !compact;
   const isAcademic = style.entryStyle === "academic";
-  const contactParts: Array<{ label: string; href?: string }> = [];
+  const showPhoto = Boolean(style.showPhoto && basics.photoUrl);
+  const photoSize = style.photoSizePx ?? 68;
+  const photoShapeClass =
+    style.photoShape === "square"
+      ? "rounded-none"
+      : style.photoShape === "rounded"
+        ? "rounded-lg"
+        : "rounded-full";
+
+  const contactParts: Array<{ label: string; href?: string; kind?: string }> = [];
 
   if (isAcademic) {
     if (basics.location) {
-      contactParts.push({ label: basics.location });
+      contactParts.push({ label: basics.location, kind: "location" });
     }
     if (basics.email) {
       contactParts.push({
         label: basics.email,
         href: `mailto:${basics.email}`,
+        kind: "email",
       });
     }
     if (basics.phone) {
-      contactParts.push({ label: basics.phone });
+      contactParts.push({ label: basics.phone, kind: "phone" });
     }
     for (const link of basics.links) {
       contactParts.push({
         label: formatAcademicLinkLabel(link.label, link.url),
         href: link.url,
+        kind: "link",
       });
     }
   } else {
@@ -119,30 +181,45 @@ export function CvHeader({ basics, style, compact = false }: CvHeaderProps) {
       contactParts.push({
         label: basics.email,
         href: `mailto:${basics.email}`,
+        kind: "email",
       });
     }
     if (basics.phone) {
-      contactParts.push({ label: basics.phone });
+      contactParts.push({ label: basics.phone, kind: "phone" });
     }
     if (basics.location) {
-      contactParts.push({ label: basics.location });
+      contactParts.push({ label: basics.location, kind: "location" });
     }
     for (const link of basics.links) {
-      contactParts.push({ label: link.label, href: link.url });
+      contactParts.push({ label: link.label, href: link.url, kind: "link" });
     }
   }
 
-  return (
-    <header
-      className={`cv-header break-inside-avoid ${centered ? "text-center" : "text-left"}`}
-    >
+  if (basics.extraDetails) {
+    for (const detail of basics.extraDetails) {
+      if (detail.value.trim()) {
+        contactParts.push({
+          label: `${detail.label}: ${detail.value}`,
+          kind: "extra",
+        });
+      }
+    }
+  }
+
+  const sepMode = style.headerSeparator ?? (isAcademic ? "pipe" : "bullet");
+  const nameUsesAccent = style.accentTargets?.name ?? true;
+  const headlineUsesAccent = style.accentTargets?.headline ?? false;
+  const nameWeightClass = style.nameBold === false ? "font-semibold" : "font-bold";
+
+  const textBlock = (
+    <div className="min-w-0 flex-1">
       <h1
-        className="font-bold tracking-tight"
+        className={`${nameWeightClass} tracking-tight`}
         style={{
           fontFamily: "var(--cv-font-heading)",
-          fontSize: compact ? "1.55em" : isAcademic ? "1.95em" : "1.85em",
+          fontSize: `var(--cv-name-size, ${compact ? "1.55em" : isAcademic ? "1.95em" : "1.85em"})`,
           lineHeight: 1.15,
-          color: "var(--cv-accent)",
+          color: nameUsesAccent ? "var(--cv-accent)" : "#0f172a",
         }}
       >
         {basics.fullName || "Unnamed Candidate"}
@@ -150,12 +227,18 @@ export function CvHeader({ basics, style, compact = false }: CvHeaderProps) {
 
       {basics.headline ? (
         <p
-          className={
+          className={`mt-1 ${
+            style.headlineItalic ? "italic " : ""
+          }${
             isAcademic
-              ? "mt-1 font-normal tracking-[0.02em] text-slate-900"
-              : "mt-1 font-medium text-slate-700"
-          }
-          style={{ fontSize: isAcademic ? "1.1em" : "1.08em", lineHeight: 1.3 }}
+              ? "font-normal tracking-[0.02em] text-slate-900"
+              : "font-medium text-slate-700"
+          }`}
+          style={{
+            fontSize: `var(--cv-headline-size, ${isAcademic ? "1.1em" : "1.08em"})`,
+            lineHeight: 1.3,
+            ...(headlineUsesAccent ? { color: "var(--cv-accent)" } : {}),
+          }}
         >
           {basics.headline}
         </p>
@@ -169,13 +252,13 @@ export function CvHeader({ basics, style, compact = false }: CvHeaderProps) {
           style={{ fontSize: isAcademic ? "0.92em" : "0.9em" }}
         >
           {contactParts.map((item, idx) => (
-            <span key={idx} className="inline-flex items-center gap-2.5">
-              {idx > 0 ? (
+            <span key={idx} className="inline-flex items-center gap-2">
+              {idx > 0 && sepMode !== "icons" ? (
                 <span
                   aria-hidden="true"
                   className={isAcademic ? "text-slate-400" : "text-slate-300"}
                 >
-                  {isAcademic ? "|" : "•"}
+                  {sepMode === "pipe" ? "|" : "•"}
                 </span>
               ) : null}
               {item.href ? (
@@ -183,7 +266,8 @@ export function CvHeader({ basics, style, compact = false }: CvHeaderProps) {
                   href={item.href}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="hover:underline"
+                  className={getLinkClasses(style, false)}
+                  style={getLinkStyle(style)}
                 >
                   {item.label}
                 </a>
@@ -194,16 +278,65 @@ export function CvHeader({ basics, style, compact = false }: CvHeaderProps) {
           ))}
         </div>
       ) : null}
+    </div>
+  );
+
+  return (
+    <header
+      className={`cv-header break-inside-avoid ${centered ? "text-center" : "text-left"}`}
+    >
+      {showPhoto ? (
+        <div
+          className={`flex items-center gap-4 ${
+            centered ? "flex-col justify-center" : "flex-row justify-between"
+          }`}
+        >
+          {centered ? (
+            <>
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src={basics.photoUrl}
+                alt={basics.fullName || "Profile photo"}
+                className={`shrink-0 object-cover ring-1 ring-slate-200 ${photoShapeClass} ${
+                  style.photoGrayscale ? "grayscale" : ""
+                }`}
+                style={{ width: `${photoSize}px`, height: `${photoSize}px` }}
+              />
+              {textBlock}
+            </>
+          ) : (
+            <>
+              {textBlock}
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src={basics.photoUrl}
+                alt={basics.fullName || "Profile photo"}
+                className={`shrink-0 object-cover ring-1 ring-slate-200 ${photoShapeClass} ${
+                  style.photoGrayscale ? "grayscale" : ""
+                }`}
+                style={{ width: `${photoSize}px`, height: `${photoSize}px` }}
+              />
+            </>
+          )}
+        </div>
+      ) : (
+        textBlock
+      )}
     </header>
   );
 }
 
 export interface CvSectionHeadingProps {
   title: string;
+  sectionType?: CvSectionType;
   style: TemplateDefaultStyle;
 }
 
-export function CvSectionHeading({ title, style }: CvSectionHeadingProps) {
+export function CvSectionHeading({
+  title,
+  sectionType,
+  style,
+}: CvSectionHeadingProps) {
   const caseTransform =
     style.headingCase === "uppercase"
       ? ("uppercase" as const)
@@ -211,10 +344,25 @@ export function CvSectionHeading({ title, style }: CvSectionHeadingProps) {
         ? ("none" as const)
         : undefined;
 
+  const headingAccent = style.accentTargets?.headings ?? true;
+  const lineAccent = style.accentTargets?.headingLines ?? true;
+  const headingColor = headingAccent ? "var(--cv-accent)" : "#0f172a";
+  const lineColor = lineAccent ? "var(--cv-accent)" : "#cbd5e1";
+  const showIcon = style.headingIcons === "outline";
+
   const baseStyle = {
     fontFamily: "var(--cv-font-heading)",
     ...(caseTransform ? { textTransform: caseTransform } : {}),
   };
+
+  const titleNode = showIcon ? (
+    <span className="inline-flex items-center gap-1.5">
+      <SectionHeadingGlyph type={sectionType} />
+      <span>{title}</span>
+    </span>
+  ) : (
+    title
+  );
 
   switch (style.headingStyle) {
     case "underline":
@@ -223,12 +371,14 @@ export function CvSectionHeading({ title, style }: CvSectionHeadingProps) {
           className="cv-section-heading mb-2 border-b pb-1 font-semibold tracking-tight"
           style={{
             ...baseStyle,
-            fontSize: "1.12em",
-            color: "var(--cv-accent)",
-            borderColor: "color-mix(in srgb, var(--cv-accent) 28%, transparent)",
+            fontSize: "var(--cv-heading-size, 1.12em)",
+            color: headingColor,
+            borderColor: lineAccent
+              ? "color-mix(in srgb, var(--cv-accent) 28%, transparent)"
+              : "#e2e8f0",
           }}
         >
-          {title}
+          {titleNode}
         </h2>
       );
     case "uppercase-subtle":
@@ -237,11 +387,11 @@ export function CvSectionHeading({ title, style }: CvSectionHeadingProps) {
           className="cv-section-heading mb-2 border-b border-slate-200 pb-1 font-bold uppercase tracking-wider"
           style={{
             ...baseStyle,
-            fontSize: "0.92em",
-            color: "var(--cv-accent)",
+            fontSize: "var(--cv-heading-size, 0.92em)",
+            color: headingColor,
           }}
         >
-          {title}
+          {titleNode}
         </h2>
       );
     case "accent-bar":
@@ -250,16 +400,16 @@ export function CvSectionHeading({ title, style }: CvSectionHeadingProps) {
           className="cv-section-heading mb-2 flex items-center gap-2 font-bold tracking-tight"
           style={{
             ...baseStyle,
-            fontSize: "1.1em",
+            fontSize: "var(--cv-heading-size, 1.1em)",
             color: "#0f172a",
           }}
         >
           <span
             aria-hidden="true"
             className="inline-block h-3.5 w-1 rounded-xs"
-            style={{ backgroundColor: "var(--cv-accent)" }}
+            style={{ backgroundColor: lineColor }}
           />
-          <span>{title}</span>
+          {titleNode}
         </h2>
       );
     case "minimal":
@@ -268,11 +418,11 @@ export function CvSectionHeading({ title, style }: CvSectionHeadingProps) {
           className="cv-section-heading mb-1.5 font-bold uppercase tracking-wide"
           style={{
             ...baseStyle,
-            fontSize: "0.95em",
-            color: "var(--cv-accent)",
+            fontSize: "var(--cv-heading-size, 0.95em)",
+            color: headingColor,
           }}
         >
-          {title}
+          {titleNode}
         </h2>
       );
     case "academic-rule":
@@ -281,20 +431,72 @@ export function CvSectionHeading({ title, style }: CvSectionHeadingProps) {
           className="cv-section-heading mb-2.5 border-b-[1.5px] pb-1 font-bold uppercase tracking-[0.04em]"
           style={{
             ...baseStyle,
-            fontSize: "1.06em",
-            color: "var(--cv-accent)",
-            borderColor: "var(--cv-accent)",
+            fontSize: "var(--cv-heading-size, 1.06em)",
+            color: headingColor,
+            borderColor: lineColor,
           }}
         >
-          {title}
+          {titleNode}
+        </h2>
+      );
+    case "boxed-tint":
+      return (
+        <h2
+          className="cv-section-heading mb-2 rounded-xs px-2.5 py-1 font-bold uppercase tracking-wider"
+          style={{
+            ...baseStyle,
+            fontSize: "var(--cv-heading-size, 0.94em)",
+            color: headingColor,
+            backgroundColor:
+              "color-mix(in srgb, var(--cv-accent) 9%, transparent)",
+          }}
+        >
+          {titleNode}
+        </h2>
+      );
+    case "left-border":
+      return (
+        <h2
+          className="cv-section-heading mb-2 border-l-[3px] pl-2.5 font-bold tracking-tight"
+          style={{
+            ...baseStyle,
+            fontSize: "var(--cv-heading-size, 1.05em)",
+            color: headingColor,
+            borderColor: lineColor,
+          }}
+        >
+          {titleNode}
         </h2>
       );
   }
 }
 
-function EntryBullets({ bullets }: { bullets: readonly string[] }) {
+function EntryBullets({
+  bullets,
+  style,
+}: {
+  bullets: readonly string[];
+  style?: TemplateDefaultStyle;
+}) {
   const nonEmpty = bullets.filter((b) => b.trim().length > 0);
   if (nonEmpty.length === 0) return null;
+
+  if (style?.bulletStyle === "hyphen") {
+    return (
+      <ul className="mt-1 space-y-0.5 pl-1 text-slate-800">
+        {nonEmpty.map((bullet, idx) => (
+          <li key={idx} className="flex gap-1.5 leading-[var(--cv-line-height)]">
+            <span aria-hidden="true" className="shrink-0 text-slate-500">
+              –
+            </span>
+            <span className="min-w-0 flex-1">
+              <CvInlineText text={bullet} accentLinks />
+            </span>
+          </li>
+        ))}
+      </ul>
+    );
+  }
 
   return (
     <ul className="mt-1 list-disc space-y-0.5 pl-4 text-slate-800">
@@ -323,42 +525,103 @@ function renderSummaryEntry(entry: SummaryEntry) {
 
 function renderExperienceEntry(
   entry: ExperienceEntry,
-  isAcademic = false,
+  style?: TemplateDefaultStyle,
 ) {
+  const isAcademic = style?.entryStyle === "academic";
+  const dates = formatEntryDates(
+    entry.startDate,
+    entry.endDate,
+    entry.isCurrent,
+    style,
+  );
+  const swapOrder = style?.experienceOrder === "company-role";
+  const primaryText = swapOrder ? entry.company : entry.role;
+  const secondaryText = swapOrder ? entry.role : entry.company;
+  const subtitleBelow = style?.subtitlePlacement === "below";
+  const subtitleClass = getSubtitleClass(style, isAcademic ? "italic" : "font-normal text-slate-700");
+  const dateColorStyle = style?.accentTargets?.dates
+    ? { color: "var(--cv-accent)" }
+    : undefined;
+  const subtitleColorStyle = style?.accentTargets?.subtitles
+    ? { color: "var(--cv-accent)" }
+    : undefined;
+  const showLinkIcon = style?.linkShowIcon ?? isAcademic;
+  const locationFirst = style?.dateLocationOrder === "location-first";
+  const metaPair = locationFirst
+    ? [entry.location, dates].filter(Boolean)
+    : [dates, entry.location].filter(Boolean);
+  const datePos = style?.dateLocationPosition ?? "right";
+
   if (isAcademic) {
-    const dates = formatAcademicDateRange(
-      entry.startDate,
-      entry.endDate,
-      entry.isCurrent,
-    );
+    const companyNode = secondaryText ? (
+      entry.url && !swapOrder ? (
+        <a
+          href={entry.url}
+          target="_blank"
+          rel="noopener noreferrer"
+          className={`${subtitleClass} ${getLinkClasses(style, false)}`}
+          style={{ ...subtitleColorStyle, ...getLinkStyle(style) }}
+        >
+          {secondaryText}
+          {showLinkIcon ? <ExternalLinkArrow /> : null}
+        </a>
+      ) : (
+        <span className={subtitleClass} style={subtitleColorStyle}>
+          {secondaryText}
+        </span>
+      )
+    ) : null;
+
+    const metaBlock =
+      metaPair.length > 0 ? (
+        <div
+          className={
+            datePos === "left"
+              ? "mb-0.5 text-slate-700"
+              : "shrink-0 text-right text-slate-900"
+          }
+          style={{ fontSize: "0.95em", ...dateColorStyle }}
+        >
+          {datePos === "left" ? (
+            metaPair.join(" · ")
+          ) : (
+            <>
+              {metaPair[0] ? <div>{metaPair[0]}</div> : null}
+              {metaPair[1] ? <div className="mt-0.5">{metaPair[1]}</div> : null}
+            </>
+          )}
+        </div>
+      ) : null;
+
     return (
       <div
         data-cv-entry-id={entry.id}
         className="cv-entry-block break-inside-avoid"
       >
-        <div className="flex items-start justify-between gap-x-6">
+        <div
+          className={
+            datePos === "left"
+              ? "space-y-0.5"
+              : "flex items-start justify-between gap-x-6"
+          }
+        >
           <div className="min-w-0 flex-1">
-            <div className="text-slate-950">
-              <span className="font-bold">{entry.role}</span>
-              {entry.company ? (
+            {datePos === "left" ? metaBlock : null}
+            <div
+              className="text-slate-950"
+              style={{ fontSize: "var(--cv-entry-title-size, 1em)" }}
+            >
+              <span className="font-bold">{primaryText}</span>
+              {companyNode && !subtitleBelow ? (
                 <>
-                  {entry.role ? <span className="font-bold">, </span> : null}
-                  {entry.url ? (
-                    <a
-                      href={entry.url}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="italic hover:underline"
-                    >
-                      {entry.company}
-                      <ExternalLinkArrow />
-                    </a>
-                  ) : (
-                    <span className="italic">{entry.company}</span>
-                  )}
+                  {primaryText ? <span className="font-bold">, </span> : null}
+                  {companyNode}
                 </>
               ) : null}
             </div>
+            {companyNode && subtitleBelow ? (
+              <div className="mt-0.5">{companyNode}</div>
+            ) : null}
 
             {entry.summary?.trim() ? (
               <p className="mt-0.5 text-slate-800">
@@ -366,62 +629,71 @@ function renderExperienceEntry(
               </p>
             ) : null}
 
-            <EntryBullets bullets={entry.bullets} />
+            <EntryBullets bullets={entry.bullets} style={style} />
           </div>
 
-          {dates || entry.location ? (
-            <div
-              className="shrink-0 text-right text-slate-900"
-              style={{ fontSize: "0.95em" }}
-            >
-              {dates ? <div>{dates}</div> : null}
-              {entry.location ? (
-                <div className="mt-0.5">{entry.location}</div>
-              ) : null}
-            </div>
-          ) : null}
+          {datePos !== "left" ? metaBlock : null}
         </div>
       </div>
     );
   }
 
-  const dates = formatDateRange(entry.startDate, entry.endDate, entry.isCurrent);
   return (
     <div
       data-cv-entry-id={entry.id}
       className="cv-entry-block break-inside-avoid"
     >
       <div className="flex flex-wrap items-baseline justify-between gap-x-3">
-        <div className="font-semibold text-slate-900">
-          <span>{entry.role}</span>
-          {entry.company ? (
-            <span className="font-normal text-slate-700">
+        <div
+          className="font-semibold text-slate-900"
+          style={{ fontSize: "var(--cv-entry-title-size, 1em)" }}
+        >
+          <span>{primaryText}</span>
+          {secondaryText && !subtitleBelow ? (
+            <span className={subtitleClass} style={subtitleColorStyle}>
               {" "}
               —{" "}
-              {entry.url ? (
+              {entry.url && !swapOrder ? (
                 <a
                   href={entry.url}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="underline decoration-slate-300 underline-offset-2"
+                  className={getLinkClasses(style, true)}
+                  style={getLinkStyle(style)}
                 >
-                  {entry.company}
+                  {secondaryText}
+                  {showLinkIcon ? <ExternalLinkArrow /> : null}
                 </a>
               ) : (
-                entry.company
+                secondaryText
               )}
             </span>
           ) : null}
         </div>
-        {dates || entry.location ? (
+        {metaPair.length > 0 && datePos !== "left" ? (
           <div
             className="text-slate-600"
-            style={{ fontSize: "0.9em" }}
+            style={{ fontSize: "0.9em", ...dateColorStyle }}
           >
-            {[dates, entry.location].filter(Boolean).join(" · ")}
+            {metaPair.join(" · ")}
           </div>
         ) : null}
       </div>
+
+      {secondaryText && subtitleBelow ? (
+        <div className={`mt-0.5 ${subtitleClass}`} style={subtitleColorStyle}>
+          {secondaryText}
+        </div>
+      ) : null}
+
+      {metaPair.length > 0 && datePos === "left" ? (
+        <div
+          className="mt-0.5 text-slate-600"
+          style={{ fontSize: "0.88em", ...dateColorStyle }}
+        >
+          {metaPair.join(" · ")}
+        </div>
+      ) : null}
 
       {entry.summary?.trim() ? (
         <p className="mt-0.5 text-slate-700">
@@ -429,23 +701,42 @@ function renderExperienceEntry(
         </p>
       ) : null}
 
-      <EntryBullets bullets={entry.bullets} />
+      <EntryBullets bullets={entry.bullets} style={style} />
     </div>
   );
 }
 
 function renderEducationEntry(
   entry: EducationEntry,
-  isAcademic = false,
+  style?: TemplateDefaultStyle,
 ) {
+  const isAcademic = style?.entryStyle === "academic";
+  const dates = formatEntryDates(entry.startDate, entry.endDate, false, style);
+  const swapOrder = style?.educationOrder === "school-degree";
+  const subtitleBelow = style?.subtitlePlacement === "below";
+  const subtitleClass = getSubtitleClass(style, isAcademic ? "italic" : "font-normal text-slate-700");
+  const dateColorStyle = style?.accentTargets?.dates
+    ? { color: "var(--cv-accent)" }
+    : undefined;
+  const locationFirst = style?.dateLocationOrder === "location-first";
+  const metaPair = locationFirst
+    ? [entry.location, dates].filter(Boolean)
+    : [dates, entry.location].filter(Boolean);
+
   if (isAcademic) {
-    const dates = formatAcademicDateRange(entry.startDate, entry.endDate, false);
     const degreeLabel =
       entry.degree && entry.field
         ? /\bin\b/i.test(entry.degree)
           ? `${entry.degree} ${entry.field}`
           : `${entry.degree} in ${entry.field}`
         : entry.degree || entry.field || "";
+
+    const primary = swapOrder ? entry.institution : degreeLabel || entry.institution;
+    const secondary = swapOrder
+      ? degreeLabel
+      : degreeLabel && entry.institution
+        ? entry.institution
+        : "";
 
     return (
       <div
@@ -454,17 +745,21 @@ function renderEducationEntry(
       >
         <div className="flex items-start justify-between gap-x-6">
           <div className="min-w-0 flex-1">
-            <div className="text-slate-950">
-              <span className="font-bold">
-                {degreeLabel || entry.institution}
-              </span>
-              {degreeLabel && entry.institution ? (
+            <div
+              className="text-slate-950"
+              style={{ fontSize: "var(--cv-entry-title-size, 1em)" }}
+            >
+              <span className="font-bold">{primary}</span>
+              {secondary && !subtitleBelow ? (
                 <>
                   <span className="font-bold">, </span>
-                  <span className="italic">{entry.institution}</span>
+                  <span className={subtitleClass}>{secondary}</span>
                 </>
               ) : null}
             </div>
+            {secondary && subtitleBelow ? (
+              <div className={`mt-0.5 ${subtitleClass}`}>{secondary}</div>
+            ) : null}
 
             {entry.gpa || entry.honors ? (
               <p
@@ -477,18 +772,16 @@ function renderEducationEntry(
               </p>
             ) : null}
 
-            <EntryBullets bullets={entry.bullets} />
+            <EntryBullets bullets={entry.bullets} style={style} />
           </div>
 
-          {dates || entry.location ? (
+          {metaPair.length > 0 ? (
             <div
               className="shrink-0 text-right text-slate-900"
-              style={{ fontSize: "0.95em" }}
+              style={{ fontSize: "0.95em", ...dateColorStyle }}
             >
-              {dates ? <div>{dates}</div> : null}
-              {entry.location ? (
-                <div className="mt-0.5">{entry.location}</div>
-              ) : null}
+              {metaPair[0] ? <div>{metaPair[0]}</div> : null}
+              {metaPair[1] ? <div className="mt-0.5">{metaPair[1]}</div> : null}
             </div>
           ) : null}
         </div>
@@ -496,8 +789,13 @@ function renderEducationEntry(
     );
   }
 
-  const dates = formatDateRange(entry.startDate, entry.endDate, false);
   const degreeTitle = [entry.degree, entry.field].filter(Boolean).join(", ");
+  const primary = swapOrder ? entry.institution : degreeTitle || entry.institution;
+  const secondary = swapOrder
+    ? degreeTitle
+    : degreeTitle && entry.institution
+      ? entry.institution
+      : "";
 
   return (
     <div
@@ -505,21 +803,28 @@ function renderEducationEntry(
       className="cv-entry-block break-inside-avoid"
     >
       <div className="flex flex-wrap items-baseline justify-between gap-x-3">
-        <div className="font-semibold text-slate-900">
-          <span>{degreeTitle || entry.institution}</span>
-          {degreeTitle && entry.institution ? (
-            <span className="font-normal text-slate-700">
-              {" "}
-              — {entry.institution}
-            </span>
+        <div
+          className="font-semibold text-slate-900"
+          style={{ fontSize: "var(--cv-entry-title-size, 1em)" }}
+        >
+          <span>{primary}</span>
+          {secondary && !subtitleBelow ? (
+            <span className={subtitleClass}> — {secondary}</span>
           ) : null}
         </div>
-        {dates || entry.location ? (
-          <div className="text-slate-600" style={{ fontSize: "0.9em" }}>
-            {[dates, entry.location].filter(Boolean).join(" · ")}
+        {metaPair.length > 0 ? (
+          <div
+            className="text-slate-600"
+            style={{ fontSize: "0.9em", ...dateColorStyle }}
+          >
+            {metaPair.join(" · ")}
           </div>
         ) : null}
       </div>
+
+      {secondary && subtitleBelow ? (
+        <div className={`mt-0.5 ${subtitleClass}`}>{secondary}</div>
+      ) : null}
 
       {entry.gpa || entry.honors ? (
         <p className="mt-0.5 text-slate-700" style={{ fontSize: "0.92em" }}>
@@ -529,7 +834,7 @@ function renderEducationEntry(
         </p>
       ) : null}
 
-      <EntryBullets bullets={entry.bullets} />
+      <EntryBullets bullets={entry.bullets} style={style} />
     </div>
   );
 }
@@ -544,7 +849,11 @@ function renderSkillEntry(entry: SkillGroupEntry, isAcademic = false) {
       }`}
     >
       {entry.category ? (
-        <span className={isAcademic ? "font-bold text-slate-950" : "font-semibold text-slate-900"}>
+        <span
+          className={
+            isAcademic ? "font-bold text-slate-950" : "font-semibold text-slate-900"
+          }
+        >
           {entry.category}
           {entry.proficiency ? ` (${entry.proficiency})` : ""}:{" "}
         </span>
@@ -554,9 +863,116 @@ function renderSkillEntry(entry: SkillGroupEntry, isAcademic = false) {
   );
 }
 
-function renderProjectEntry(entry: ProjectEntry, isAcademic = false) {
+function renderSkillsCustomLayoutBlock(
+  sectionId: string,
+  entries: readonly SkillGroupEntry[],
+  layout: "grouped" | "grid" | "compact" | "pills",
+  columns: 1 | 2 | 3,
+  isAcademic: boolean,
+) {
+  const nonEmpty = entries.filter((e) => e.skills.length > 0);
+  if (nonEmpty.length === 0) return null;
+
+  const colClass =
+    columns === 3
+      ? "grid-cols-3"
+      : columns === 2
+        ? "grid-cols-2"
+        : "grid-cols-1";
+
+  if (layout === "pills") {
+    return (
+      <div
+        data-cv-entry-id={`${sectionId}-pills`}
+        className={`cv-entry-block grid gap-2.5 ${colClass}`}
+      >
+        {nonEmpty.map((entry) => (
+          <div key={entry.id} data-cv-entry-id={entry.id} className="space-y-1">
+            {entry.category ? (
+              <div className="text-[0.92em] font-semibold text-slate-900">
+                {entry.category}
+              </div>
+            ) : null}
+            <div className="flex flex-wrap gap-1">
+              {entry.skills.map((skill, idx) => (
+                <span
+                  key={`${entry.id}-${idx}`}
+                  className="inline-block rounded-sm border border-slate-200 bg-slate-50 px-1.5 py-0.5 text-[0.88em] text-slate-800"
+                >
+                  {skill}
+                </span>
+              ))}
+            </div>
+          </div>
+        ))}
+      </div>
+    );
+  }
+
+  if (layout === "compact") {
+    return (
+      <div
+        data-cv-entry-id={`${sectionId}-compact`}
+        className="cv-entry-block flex flex-wrap gap-x-3 gap-y-1 text-slate-800"
+      >
+        {nonEmpty.map((entry) => (
+          <span key={entry.id} data-cv-entry-id={entry.id}>
+            {entry.category ? (
+              <strong className="font-semibold text-slate-950">
+                {entry.category}:{" "}
+              </strong>
+            ) : null}
+            {entry.skills.join(" · ")}
+          </span>
+        ))}
+      </div>
+    );
+  }
+
+  return (
+    <div
+      data-cv-entry-id={`${sectionId}-grid`}
+      className={`cv-entry-block grid gap-x-5 gap-y-1.5 ${colClass}`}
+    >
+      {nonEmpty.map((entry) => (
+        <div
+          key={entry.id}
+          data-cv-entry-id={entry.id}
+          className={isAcademic ? "text-slate-900" : "text-slate-800"}
+        >
+          {entry.category ? (
+            <div
+              className={
+                isAcademic
+                  ? "font-bold text-slate-950"
+                  : "font-semibold text-slate-900"
+              }
+            >
+              {entry.category}
+              {entry.proficiency ? ` (${entry.proficiency})` : ""}
+            </div>
+          ) : null}
+          <div className="text-[0.95em] text-slate-700">
+            {entry.skills.join(", ")}
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function renderProjectEntry(
+  entry: ProjectEntry,
+  style?: TemplateDefaultStyle,
+) {
+  const isAcademic = style?.entryStyle === "academic";
+  const dates = formatEntryDates(entry.startDate, entry.endDate, false, style);
+  const showLinkIcon = style?.linkShowIcon ?? isAcademic;
+  const dateColorStyle = style?.accentTargets?.dates
+    ? { color: "var(--cv-accent)" }
+    : undefined;
+
   if (isAcademic) {
-    const dates = formatAcademicDateRange(entry.startDate, entry.endDate, false);
     const techLine =
       entry.technologies && entry.technologies.length > 0
         ? entry.technologies.join(", ")
@@ -585,16 +1001,20 @@ function renderProjectEntry(entry: ProjectEntry, isAcademic = false) {
         className="cv-entry-block break-inside-avoid"
       >
         <div className="flex items-start justify-between gap-x-6">
-          <div className="min-w-0 flex-1 text-slate-950">
+          <div
+            className="min-w-0 flex-1 text-slate-950"
+            style={{ fontSize: "var(--cv-entry-title-size, 1em)" }}
+          >
             {entry.url ? (
               <a
                 href={entry.url}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="hover:underline"
+                className={getLinkClasses(style, false)}
+                style={getLinkStyle(style)}
               >
                 {titleContent}
-                <ExternalLinkArrow />
+                {showLinkIcon ? <ExternalLinkArrow /> : null}
               </a>
             ) : (
               titleContent
@@ -603,7 +1023,7 @@ function renderProjectEntry(entry: ProjectEntry, isAcademic = false) {
           {dates ? (
             <div
               className="shrink-0 text-right text-slate-900"
-              style={{ fontSize: "0.95em" }}
+              style={{ fontSize: "0.95em", ...dateColorStyle }}
             >
               {dates}
             </div>
@@ -616,27 +1036,31 @@ function renderProjectEntry(entry: ProjectEntry, isAcademic = false) {
           </p>
         ) : null}
 
-        <EntryBullets bullets={entry.bullets} />
+        <EntryBullets bullets={entry.bullets} style={style} />
       </div>
     );
   }
 
-  const dates = formatDateRange(entry.startDate, entry.endDate, false);
   return (
     <div
       data-cv-entry-id={entry.id}
       className="cv-entry-block break-inside-avoid"
     >
       <div className="flex flex-wrap items-baseline justify-between gap-x-3">
-        <div className="font-semibold text-slate-900">
+        <div
+          className="font-semibold text-slate-900"
+          style={{ fontSize: "var(--cv-entry-title-size, 1em)" }}
+        >
           {entry.url ? (
             <a
               href={entry.url}
               target="_blank"
               rel="noopener noreferrer"
-              className="underline decoration-slate-300 underline-offset-2"
+              className={getLinkClasses(style, true)}
+              style={getLinkStyle(style)}
             >
               {entry.name}
+              {showLinkIcon ? <ExternalLinkArrow /> : null}
             </a>
           ) : (
             <span>{entry.name}</span>
@@ -646,7 +1070,10 @@ function renderProjectEntry(entry: ProjectEntry, isAcademic = false) {
           ) : null}
         </div>
         {dates ? (
-          <div className="text-slate-600" style={{ fontSize: "0.9em" }}>
+          <div
+            className="text-slate-600"
+            style={{ fontSize: "0.9em", ...dateColorStyle }}
+          >
             {dates}
           </div>
         ) : null}
@@ -664,15 +1091,18 @@ function renderProjectEntry(entry: ProjectEntry, isAcademic = false) {
         </p>
       ) : null}
 
-      <EntryBullets bullets={entry.bullets} />
+      <EntryBullets bullets={entry.bullets} style={style} />
     </div>
   );
 }
 
-function renderCertificationEntry(entry: CertificationEntry) {
+function renderCertificationEntry(
+  entry: CertificationEntry,
+  style?: TemplateDefaultStyle,
+) {
   const meta = [
     entry.issuer,
-    entry.issueDate ?? "",
+    formatSingleDate(entry.issueDate, style),
     entry.credentialId ? `ID: ${entry.credentialId}` : "",
   ]
     .filter(Boolean)
@@ -689,7 +1119,8 @@ function renderCertificationEntry(entry: CertificationEntry) {
             href={entry.url}
             target="_blank"
             rel="noopener noreferrer"
-            className="underline decoration-slate-300 underline-offset-2"
+            className={getLinkClasses(style, true)}
+            style={getLinkStyle(style)}
           >
             {entry.name}
           </a>
@@ -702,8 +1133,13 @@ function renderCertificationEntry(entry: CertificationEntry) {
   );
 }
 
-function renderPublicationEntry(entry: PublicationEntry) {
-  const meta = [entry.publisher, entry.date ?? ""].filter(Boolean).join(", ");
+function renderPublicationEntry(
+  entry: PublicationEntry,
+  style?: TemplateDefaultStyle,
+) {
+  const meta = [entry.publisher, formatSingleDate(entry.date, style)]
+    .filter(Boolean)
+    .join(", ");
   return (
     <div
       data-cv-entry-id={entry.id}
@@ -716,7 +1152,8 @@ function renderPublicationEntry(entry: PublicationEntry) {
               href={entry.url}
               target="_blank"
               rel="noopener noreferrer"
-              className="underline decoration-slate-300 underline-offset-2"
+              className={getLinkClasses(style, true)}
+              style={getLinkStyle(style)}
             >
               {entry.title}
             </a>
@@ -756,8 +1193,10 @@ function renderLanguageEntry(entry: LanguageEntry) {
   );
 }
 
-function renderAwardEntry(entry: AwardEntry) {
-  const meta = [entry.issuer, entry.date ?? ""].filter(Boolean).join(", ");
+function renderAwardEntry(entry: AwardEntry, style?: TemplateDefaultStyle) {
+  const meta = [entry.issuer, formatSingleDate(entry.date, style)]
+    .filter(Boolean)
+    .join(", ");
   return (
     <div
       data-cv-entry-id={entry.id}
@@ -776,8 +1215,16 @@ function renderAwardEntry(entry: AwardEntry) {
   );
 }
 
-function renderVolunteeringEntry(entry: VolunteeringEntry) {
-  const dates = formatDateRange(entry.startDate, entry.endDate, entry.isCurrent);
+function renderVolunteeringEntry(
+  entry: VolunteeringEntry,
+  style?: TemplateDefaultStyle,
+) {
+  const dates = formatEntryDates(
+    entry.startDate,
+    entry.endDate,
+    entry.isCurrent,
+    style,
+  );
   return (
     <div
       data-cv-entry-id={entry.id}
@@ -799,25 +1246,29 @@ function renderVolunteeringEntry(entry: VolunteeringEntry) {
           </div>
         ) : null}
       </div>
-      <EntryBullets bullets={entry.bullets} />
+      <EntryBullets bullets={entry.bullets} style={style} />
     </div>
   );
 }
 
-function renderCustomEntry(entry: CustomEntry) {
+function renderCustomEntry(entry: CustomEntry, style?: TemplateDefaultStyle) {
   return (
     <div
       data-cv-entry-id={entry.id}
       className="cv-entry-block break-inside-avoid"
     >
       <div className="flex flex-wrap items-baseline justify-between gap-x-3">
-        <div className="font-semibold text-slate-900">
+        <div
+          className="font-semibold text-slate-900"
+          style={{ fontSize: "var(--cv-entry-title-size, 1em)" }}
+        >
           {entry.url ? (
             <a
               href={entry.url}
               target="_blank"
               rel="noopener noreferrer"
-              className="underline decoration-slate-300 underline-offset-2"
+              className={getLinkClasses(style, true)}
+              style={getLinkStyle(style)}
             >
               {entry.title}
             </a>
@@ -833,11 +1284,13 @@ function renderCustomEntry(entry: CustomEntry) {
         </div>
         {entry.date || entry.location ? (
           <div className="text-slate-600" style={{ fontSize: "0.9em" }}>
-            {[entry.date, entry.location].filter(Boolean).join(" · ")}
+            {[formatSingleDate(entry.date, style), entry.location]
+              .filter(Boolean)
+              .join(" · ")}
           </div>
         ) : null}
       </div>
-      <EntryBullets bullets={entry.bullets} />
+      <EntryBullets bullets={entry.bullets} style={style} />
     </div>
   );
 }
@@ -862,7 +1315,7 @@ export function renderVisibleSectionEntries(
         if (!entry.hidden) {
           items.push({
             id: entry.id,
-            node: renderExperienceEntry(entry, isAcademic),
+            node: renderExperienceEntry(entry, style),
           });
         }
       }
@@ -872,24 +1325,41 @@ export function renderVisibleSectionEntries(
         if (!entry.hidden) {
           items.push({
             id: entry.id,
-            node: renderEducationEntry(entry, isAcademic),
+            node: renderEducationEntry(entry, style),
           });
         }
       }
       break;
-    case "skills":
-      for (const entry of section.entries) {
-        if (entry.hidden) continue;
-        const node = renderSkillEntry(entry, isAcademic);
-        if (node) items.push({ id: entry.id, node });
+    case "skills": {
+      const visible = section.entries.filter((e) => !e.hidden);
+      const effectiveLayout =
+        section.displayStyle ?? style?.skillsLayout ?? "grouped";
+      const effectiveCols = section.columns ?? style?.skillsColumns ?? 1;
+      if (effectiveLayout !== "grouped" || effectiveCols > 1) {
+        const block = renderSkillsCustomLayoutBlock(
+          section.id,
+          visible,
+          effectiveLayout,
+          effectiveCols,
+          isAcademic,
+        );
+        if (block) {
+          items.push({ id: `${section.id}-skills-block`, node: block });
+        }
+      } else {
+        for (const entry of visible) {
+          const node = renderSkillEntry(entry, isAcademic);
+          if (node) items.push({ id: entry.id, node });
+        }
       }
       break;
+    }
     case "projects":
       for (const entry of section.entries) {
         if (!entry.hidden) {
           items.push({
             id: entry.id,
-            node: renderProjectEntry(entry, isAcademic),
+            node: renderProjectEntry(entry, style),
           });
         }
       }
@@ -897,35 +1367,58 @@ export function renderVisibleSectionEntries(
     case "certifications":
       for (const entry of section.entries) {
         if (!entry.hidden) {
-          items.push({ id: entry.id, node: renderCertificationEntry(entry) });
+          items.push({
+            id: entry.id,
+            node: renderCertificationEntry(entry, style),
+          });
         }
       }
       break;
     case "publications":
       for (const entry of section.entries) {
-        if (!entry.hidden) items.push({ id: entry.id, node: renderPublicationEntry(entry) });
+        if (!entry.hidden) {
+          items.push({
+            id: entry.id,
+            node: renderPublicationEntry(entry, style),
+          });
+        }
       }
       break;
     case "languages":
       for (const entry of section.entries) {
-        if (!entry.hidden) items.push({ id: entry.id, node: renderLanguageEntry(entry) });
+        if (!entry.hidden) {
+          items.push({ id: entry.id, node: renderLanguageEntry(entry) });
+        }
       }
       break;
     case "awards":
       for (const entry of section.entries) {
-        if (!entry.hidden) items.push({ id: entry.id, node: renderAwardEntry(entry) });
+        if (!entry.hidden) {
+          items.push({
+            id: entry.id,
+            node: renderAwardEntry(entry, style),
+          });
+        }
       }
       break;
     case "volunteering":
       for (const entry of section.entries) {
         if (!entry.hidden) {
-          items.push({ id: entry.id, node: renderVolunteeringEntry(entry) });
+          items.push({
+            id: entry.id,
+            node: renderVolunteeringEntry(entry, style),
+          });
         }
       }
       break;
     case "custom":
       for (const entry of section.entries) {
-        if (!entry.hidden) items.push({ id: entry.id, node: renderCustomEntry(entry) });
+        if (!entry.hidden) {
+          items.push({
+            id: entry.id,
+            node: renderCustomEntry(entry, style),
+          });
+        }
       }
       break;
   }
@@ -948,10 +1441,23 @@ export function CvSectionView({ section, style }: CvSectionViewProps) {
   const [first, ...rest] = entries;
 
   return (
-    <section data-cv-section-id={section.id} className="cv-section">
+    <section
+      data-cv-section-id={section.id}
+      data-page-break-before={section.pageBreakBefore ? "true" : undefined}
+      className="cv-section"
+      style={
+        section.pageBreakBefore
+          ? { breakBefore: "page", pageBreakBefore: "always" }
+          : undefined
+      }
+    >
       {first ? (
         <div className="cv-heading-first-entry break-inside-avoid">
-          <CvSectionHeading title={section.title} style={style} />
+          <CvSectionHeading
+            title={section.title}
+            sectionType={section.type}
+            style={style}
+          />
           {first.node}
         </div>
       ) : null}

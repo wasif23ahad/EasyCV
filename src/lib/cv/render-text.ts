@@ -2,6 +2,7 @@ import type {
   AwardEntry,
   CertificationEntry,
   CustomEntry,
+  CvDateFormat,
   CvDocument,
   CvSection,
   EducationEntry,
@@ -142,19 +143,62 @@ function escapeHeadingText(input: string): string {
   return escapeMarkdownPlainSegment(collapseSingleLine(input), false);
 }
 
+const SHORT_MONTHS = [
+  "Jan", "Feb", "Mar", "Apr", "May", "Jun",
+  "Jul", "Aug", "Sep", "Oct", "Nov", "Dec",
+] as const;
+
+const LONG_MONTHS = [
+  "January", "February", "March", "April", "May", "June",
+  "July", "August", "September", "October", "November", "December",
+] as const;
+
+export function formatCvDateToken(
+  raw?: string,
+  format: CvDateFormat = "MMM YYYY",
+): string {
+  if (!raw) return "";
+  const trimmed = collapseSingleLine(raw);
+  if (!trimmed) return "";
+  if (/^present$/i.test(trimmed)) return "Present";
+
+  const ym = /^(\d{4})-(\d{2})$/.exec(trimmed);
+  if (ym) {
+    const year = ym[1] ?? "";
+    const monthStr = ym[2] ?? "";
+    const monthIndex = Number(monthStr) - 1;
+    if (monthIndex >= 0 && monthIndex < 12) {
+      if (format === "YYYY-MM") return `${year}-${monthStr}`;
+      if (format === "MM/YYYY") return `${monthStr}/${year}`;
+      if (format === "MMMM YYYY") return `${LONG_MONTHS[monthIndex]} ${year}`;
+      return `${SHORT_MONTHS[monthIndex]} ${year}`;
+    }
+  }
+
+  return trimmed;
+}
+
 export function formatDateRange(
   startDate?: string,
   endDate?: string,
   isCurrent?: boolean,
+  format?: CvDateFormat,
 ): string {
-  const start = startDate ? collapseSingleLine(startDate) : "";
+  const start = format
+    ? formatCvDateToken(startDate, format)
+    : startDate
+      ? collapseSingleLine(startDate)
+      : "";
   const end = isCurrent
     ? "Present"
-    : endDate
-      ? collapseSingleLine(endDate)
-      : "";
+    : format
+      ? formatCvDateToken(endDate, format)
+      : endDate
+        ? collapseSingleLine(endDate)
+        : "";
 
-  if (start && end) return `${start} - ${end}`;
+  const sep = format ? " – " : " - ";
+  if (start && end) return `${start}${sep}${end}`;
   if (start) return start;
   if (end) return end;
   return "";

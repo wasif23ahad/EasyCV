@@ -55,12 +55,23 @@ export default async function RenderCvPage({
 
   const style = resolveTemplateStyle(job.templateId, job.styleOverrides);
   const dims = getPageDimensions(style.pageSize);
+  const escapeCssString = (val: string) =>
+    val.replace(/\\/g, "\\\\").replace(/"/g, '\\"').replace(/\r?\n/g, " ");
+  const leftFooterParts = [
+    style.footerShowName ? job.document.basics.fullName : "",
+    style.footerShowEmail ? job.document.basics.email : "",
+    style.footerCustomText ?? "",
+  ].filter(Boolean);
+  const leftFooterCss =
+    leftFooterParts.length > 0
+      ? ` @bottom-left { content: "${escapeCssString(leftFooterParts.join(" · "))}"; font-size: 8.5pt; color: #64748b; }`
+      : "";
   const pageFooterCss = style.showPageNumbers
-    ? style.entryStyle === "academic"
+    ? style.entryStyle === "academic" && leftFooterParts.length === 0
       ? ` @bottom-center { content: counter(page) " / " counter(pages); font-size: 9pt; color: #64748b; }`
-      : ` @bottom-right { content: "Page " counter(page) " of " counter(pages); font-size: 8.5pt; color: #94a3b8; }`
+      : ` @bottom-right { content: "${style.entryStyle === "academic" ? "" : "Page "}" counter(page) "${style.entryStyle === "academic" ? " / " : " of "}" counter(pages); font-size: 8.5pt; color: #64748b; }`
     : "";
-  const pageRule = `@page { size: ${dims.widthMm}mm ${dims.heightMm}mm; margin: ${style.marginVerticalMm}mm ${style.marginHorizontalMm}mm;${pageFooterCss} }`;
+  const pageRule = `@page { size: ${dims.widthMm}mm ${dims.heightMm}mm; margin: ${style.marginVerticalMm}mm ${style.marginHorizontalMm}mm;${leftFooterCss}${pageFooterCss} }`;
 
   return (
     <div className="min-h-screen bg-white">

@@ -26,6 +26,7 @@ import {
 } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { NativeSelect } from "@/components/ui/native-select";
 import {
   JOB_STATUSES,
   JOB_STATUS_META,
@@ -278,7 +279,7 @@ export function JobTrackerClient({
         data-testid="job-tracker-stats"
         className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4"
       >
-        <Card>
+        <Card className="rounded-2xl border-border/80 bg-white/90 shadow-xs">
           <CardHeader className="pb-2">
             <CardDescription>Total Tracked Jobs</CardDescription>
             <CardTitle className="text-2xl">{stats.totalJobs}</CardTitle>
@@ -289,7 +290,7 @@ export function JobTrackerClient({
           </CardContent>
         </Card>
 
-        <Card>
+        <Card className="rounded-2xl border-border/80 bg-white/90 shadow-xs">
           <CardHeader className="pb-2">
             <CardDescription>Active Pipeline</CardDescription>
             <CardTitle className="text-2xl">
@@ -303,7 +304,7 @@ export function JobTrackerClient({
           </CardContent>
         </Card>
 
-        <Card>
+        <Card className="rounded-2xl border-border/80 bg-white/90 shadow-xs">
           <CardHeader className="pb-2">
             <CardDescription>Interview / Offer Rate</CardDescription>
             <CardTitle className="text-2xl">{stats.responseRatePct}%</CardTitle>
@@ -314,7 +315,7 @@ export function JobTrackerClient({
           </CardContent>
         </Card>
 
-        <Card>
+        <Card className="rounded-2xl border-border/80 bg-white/90 shadow-xs">
           <CardHeader className="pb-2">
             <CardDescription>Open Tasks</CardDescription>
             <CardTitle className="text-2xl">{stats.openTasksCount}</CardTitle>
@@ -332,23 +333,24 @@ export function JobTrackerClient({
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap items-center gap-2">
           <div className="relative">
-            <Search className="pointer-events-none absolute top-2.5 left-2.5 h-4 w-4 text-muted-foreground" />
+            <Search className="pointer-events-none absolute top-2.5 left-3 h-4 w-4 text-muted-foreground" />
             <Input
               aria-label="Search tracked jobs"
               placeholder="Search company, role, notes..."
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              className="w-64 pl-8"
+              className="h-9 w-64 rounded-xl bg-white/90 pl-9"
             />
           </div>
 
-          <select
+          <NativeSelect
             aria-label="Filter by status"
+            wrapperClassName="w-40"
+            className="h-9 rounded-xl bg-white/90 text-xs font-medium"
             value={statusFilter}
             onChange={(e) =>
               setStatusFilter(e.target.value as JobStatus | "all")
             }
-            className="flex h-9 rounded-md border border-input bg-transparent px-3 py-1 text-sm shadow-xs"
           >
             <option value="all">All statuses</option>
             {JOB_STATUS_META.map((meta) => (
@@ -356,16 +358,16 @@ export function JobTrackerClient({
                 {meta.label}
               </option>
             ))}
-          </select>
+          </NativeSelect>
         </div>
 
         <div className="flex items-center gap-2">
-          <div className="inline-flex rounded-md border bg-muted/40 p-0.5">
+          <div className="inline-flex rounded-xl border border-border/80 bg-white/90 p-0.5 shadow-2xs">
             <Button
               type="button"
               size="sm"
               variant={view === "kanban" ? "default" : "ghost"}
-              className="h-8 px-2.5 text-xs"
+              className="h-8 rounded-lg px-2.5 text-xs"
               onClick={() => setView("kanban")}
             >
               <Kanban className="mr-1.5 h-3.5 w-3.5" />
@@ -375,7 +377,7 @@ export function JobTrackerClient({
               type="button"
               size="sm"
               variant={view === "table" ? "default" : "ghost"}
-              className="h-8 px-2.5 text-xs"
+              className="h-8 rounded-lg px-2.5 text-xs"
               onClick={() => setView("table")}
             >
               <Table2 className="mr-1.5 h-3.5 w-3.5" />
@@ -385,6 +387,7 @@ export function JobTrackerClient({
 
           <Button
             type="button"
+            className="h-9 rounded-xl px-4 font-semibold"
             onClick={() => setShowAddForm((prev) => !prev)}
           >
             <Plus className="mr-1.5 h-4 w-4" />
@@ -566,21 +569,34 @@ export function JobTrackerClient({
                         setDraggingJobId(null);
                       }
                     }}
-                    className="flex min-h-[280px] flex-col gap-2.5 rounded-lg border bg-muted/25 p-2.5"
+                    className="flex min-h-[290px] flex-col gap-2.5 rounded-2xl border border-border/80 bg-white/60 p-3 shadow-2xs"
                   >
                     <div className="flex items-center justify-between px-1">
                       <span
-                        className={`rounded-full px-2 py-0.5 text-xs font-semibold ${col.badgeClass}`}
+                        className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${col.badgeClass}`}
                       >
                         {col.label}
                       </span>
-                      <span className="text-xs font-medium text-muted-foreground">
+                      <span className="text-xs font-semibold text-muted-foreground">
                         {colJobs.length}
                       </span>
                     </div>
 
+                    <button
+                      type="button"
+                      aria-label={`New in ${col.label}`}
+                      onClick={() => {
+                        setNewStatus(col.id);
+                        setShowAddForm(true);
+                      }}
+                      className="flex h-8 w-full items-center justify-center gap-1 rounded-xl border border-dashed border-border bg-white/80 text-xs font-medium text-muted-foreground transition-colors hover:border-foreground/30 hover:text-foreground"
+                    >
+                      <Plus className="size-3" />
+                      New
+                    </button>
+
                     {colJobs.length === 0 ? (
-                      <div className="flex flex-1 items-center justify-center rounded-md border border-dashed p-3 text-center text-[11px] text-muted-foreground">
+                      <div className="flex flex-1 items-center justify-center rounded-xl border border-dashed border-border/70 p-3 text-center text-[11px] text-muted-foreground">
                         Drop jobs here
                       </div>
                     ) : (
@@ -597,8 +613,8 @@ export function JobTrackerClient({
                               onDragStart={() => setDraggingJobId(item.id)}
                               onDragEnd={() => setDraggingJobId(null)}
                               onClick={() => setSelectedJobId(item.id)}
-                              className={`cursor-pointer rounded-md border bg-card p-3 text-xs shadow-2xs transition-colors hover:border-primary/60 ${
-                                isSelected ? "border-primary ring-1 ring-primary" : ""
+                              className={`cursor-pointer rounded-xl border bg-white p-3 text-xs shadow-xs transition-all hover:border-primary/50 hover:shadow-sm ${
+                                isSelected ? "border-primary ring-1 ring-primary" : "border-border/80"
                               }`}
                             >
                               <div className="font-semibold text-foreground">

@@ -61,11 +61,17 @@ export default async function CoverLetterDetailPage({
       initialRevision={row.revision}
       origin={row.origin}
       masterBasics={master.document.basics}
-      cvVersions={versions.map((v) => ({
-        id: v.id,
-        title: v.title,
-        templateId: v.templateId,
-      }))}
+      cvVersions={versions.map((v) => {
+        const parsedStyle = v.styleConfig
+          ? cvStyleOverridesSchema.safeParse(v.styleConfig)
+          : null;
+        return {
+          id: v.id,
+          title: v.title,
+          templateId: v.templateId,
+          styleOverrides: parsedStyle?.success ? parsedStyle.data : undefined,
+        };
+      })}
     />
   );
 }

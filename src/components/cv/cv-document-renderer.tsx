@@ -1,6 +1,7 @@
 import type { CvDocument, CvStyleOverrides } from "@/lib/cv/schema";
 import {
   buildCvCssVariables,
+  getTwoColumnGridTemplate,
   resolveCvRenderContext,
 } from "./cv-theme";
 import { CvHeader, CvSectionView } from "./section-blocks";
@@ -71,7 +72,12 @@ export function CvDocumentRenderer({
           style={{ gap: "var(--cv-section-gap, 4.2mm)" }}
         >
           <CvHeader basics={document.basics} style={style} />
-          <div className="grid grid-cols-[minmax(0,1.85fr)_minmax(0,1fr)] gap-6">
+          <div
+            className="grid gap-6"
+            style={{
+              gridTemplateColumns: getTwoColumnGridTemplate(preset.layout, style),
+            }}
+          >
             <div
               className="cv-col-main flex flex-col"
               style={{ gap: "var(--cv-section-gap, 4.2mm)" }}
@@ -101,7 +107,12 @@ export function CvDocumentRenderer({
       ) : null}
 
       {preset.layout === "sidebar-left" ? (
-        <div className="grid grid-cols-[minmax(0,0.95fr)_minmax(0,1.95fr)] gap-6">
+        <div
+          className="grid gap-6"
+          style={{
+            gridTemplateColumns: getTwoColumnGridTemplate(preset.layout, style),
+          }}
+        >
           {/* Keep basics + main career narrative first in DOM order for clean PDF reading order, positioned visually in column 2 */}
           <div
             className="cv-col-main col-start-2 row-start-1 flex flex-col"
@@ -135,7 +146,12 @@ export function CvDocumentRenderer({
       ) : null}
 
       {preset.layout === "sidebar-right" ? (
-        <div className="grid grid-cols-[minmax(0,1.95fr)_minmax(0,0.95fr)] gap-6">
+        <div
+          className="grid gap-6"
+          style={{
+            gridTemplateColumns: getTwoColumnGridTemplate(preset.layout, style),
+          }}
+        >
           <div
             className="cv-col-main flex flex-col"
             style={{ gap: "var(--cv-section-gap, 4.2mm)" }}

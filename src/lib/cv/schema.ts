@@ -62,6 +62,16 @@ export const cvLinkSchema = z.object({
 
 export type CvLink = z.infer<typeof cvLinkSchema>;
 
+export const cvExtraDetailSchema = z.object({
+  label: z.string().trim().min(1).max(60),
+  value: z.string().trim().min(1).max(160),
+});
+
+export type CvExtraDetail = z.infer<typeof cvExtraDetailSchema>;
+
+const SAFE_PHOTO_URL_PATTERN =
+  /^(https?:\/\/[^\s]+|data:image\/(jpeg|jpg|png|webp);base64,[A-Za-z0-9+/=]+)$/i;
+
 export const cvBasicsSchema = z.object({
   fullName: z.string().trim().max(140),
   headline: z.string().trim().max(180).optional(),
@@ -74,7 +84,16 @@ export const cvBasicsSchema = z.object({
     }),
   phone: z.string().trim().max(50).optional(),
   location: z.string().trim().max(140).optional(),
-  links: z.array(cvLinkSchema).max(10),
+  links: z.array(cvLinkSchema).max(12),
+  extraDetails: z.array(cvExtraDetailSchema).max(10).optional(),
+  photoUrl: z
+    .string()
+    .trim()
+    .max(240_000)
+    .refine((val) => val === "" || SAFE_PHOTO_URL_PATTERN.test(val), {
+      message: "Photo must be an https URL or JPEG/PNG/WebP data URL",
+    })
+    .optional(),
 });
 
 export type CvBasics = z.infer<typeof cvBasicsSchema>;
@@ -206,6 +225,7 @@ const baseSectionFields = {
   id: entityIdSchema,
   title: z.string().trim().min(1).max(120),
   visible: z.boolean().optional(),
+  pageBreakBefore: z.boolean().optional(),
 };
 
 export const summarySectionSchema = z.object({
@@ -226,10 +246,20 @@ export const educationSectionSchema = z.object({
   entries: z.array(educationEntrySchema).max(30),
 });
 
+export const SKILLS_DISPLAY_STYLES = [
+  "grouped",
+  "grid",
+  "compact",
+  "pills",
+] as const;
+export type SkillsDisplayStyle = (typeof SKILLS_DISPLAY_STYLES)[number];
+
 export const skillsSectionSchema = z.object({
   ...baseSectionFields,
   type: z.literal("skills"),
   entries: z.array(skillGroupEntrySchema).max(30),
+  displayStyle: z.enum(SKILLS_DISPLAY_STYLES).optional(),
+  columns: z.union([z.literal(1), z.literal(2), z.literal(3)]).optional(),
 });
 
 export const projectsSectionSchema = z.object({
@@ -291,26 +321,83 @@ export const cvSectionSchema = z.discriminatedUnion("type", [
 export type CvSection = z.infer<typeof cvSectionSchema>;
 export type CvEntry = CvSection["entries"][number];
 
+export const DATE_FORMATS = [
+  "MMM YYYY",
+  "MM/YYYY",
+  "YYYY-MM",
+  "MMMM YYYY",
+] as const;
+export type CvDateFormat = (typeof DATE_FORMATS)[number];
+
+export const accentTargetsSchema = z.object({
+  name: z.boolean().optional(),
+  headline: z.boolean().optional(),
+  headings: z.boolean().optional(),
+  headingLines: z.boolean().optional(),
+  links: z.boolean().optional(),
+  dates: z.boolean().optional(),
+  subtitles: z.boolean().optional(),
+});
+export type CvAccentTargets = z.infer<typeof accentTargetsSchema>;
+
 export const cvStyleOverridesSchema = z.object({
   pageSize: z.enum(PAGE_SIZES).optional(),
+  dateFormat: z.enum(DATE_FORMATS).optional(),
   bodyFont: z.string().trim().min(1).max(60).optional(),
   headingFont: z.string().trim().min(1).max(60).optional(),
   baseFontSizePt: z.number().min(8.5).max(14).optional(),
+  nameSizeBoostPt: z.number().min(4).max(18).optional(),
+  headlineSizeBoostPt: z.number().min(0).max(6).optional(),
+  headingSizeBoostPt: z.number().min(-1).max(6).optional(),
+  entryTitleSizeBoostPt: z.number().min(0).max(4).optional(),
   lineHeight: z.number().min(1.1).max(1.8).optional(),
   marginHorizontalMm: z.number().min(8).max(30).optional(),
   marginVerticalMm: z.number().min(8).max(30).optional(),
+  columnRatio: z.number().min(28).max(46).optional(),
   accentColor: z
     .string()
     .regex(HEX_COLOR_PATTERN, "Accent color must be a hex color (#RGB or #RRGGBB)")
     .optional(),
+  accentTargets: accentTargetsSchema.optional(),
   headerAlignment: z.enum(["left", "center"]).optional(),
+  headerSeparator: z.enum(["bullet", "pipe", "icons"]).optional(),
+  nameBold: z.boolean().optional(),
+  headlineItalic: z.boolean().optional(),
   headingStyle: z
-    .enum(["underline", "uppercase-subtle", "accent-bar", "minimal", "academic-rule"])
+    .enum([
+      "underline",
+      "uppercase-subtle",
+      "accent-bar",
+      "minimal",
+      "academic-rule",
+      "boxed-tint",
+      "left-border",
+    ])
     .optional(),
   headingCase: z.enum(["uppercase", "capitalize"]).optional(),
+  headingIcons: z.enum(["none", "outline"]).optional(),
   entryStyle: z.enum(["inline", "academic"]).optional(),
+  dateLocationPosition: z.enum(["right", "left", "split"]).optional(),
+  subtitlePlacement: z.enum(["same-line", "below"]).optional(),
+  subtitleStyle: z.enum(["normal", "italic", "bold"]).optional(),
+  bulletStyle: z.enum(["disc", "hyphen"]).optional(),
+  dateLocationOrder: z.enum(["date-first", "location-first"]).optional(),
   sectionSpacingMm: z.number().min(2).max(10).optional(),
+  showPhoto: z.boolean().optional(),
+  photoSizePx: z.number().min(44).max(112).optional(),
+  photoShape: z.enum(["circle", "rounded", "square"]).optional(),
+  photoGrayscale: z.boolean().optional(),
+  linkUnderline: z.boolean().optional(),
+  linkAccentColor: z.boolean().optional(),
+  linkShowIcon: z.boolean().optional(),
   showPageNumbers: z.boolean().optional(),
+  footerShowName: z.boolean().optional(),
+  footerShowEmail: z.boolean().optional(),
+  footerCustomText: z.string().trim().max(120).optional(),
+  experienceOrder: z.enum(["role-company", "company-role"]).optional(),
+  educationOrder: z.enum(["degree-school", "school-degree"]).optional(),
+  skillsLayout: z.enum(SKILLS_DISPLAY_STYLES).optional(),
+  skillsColumns: z.union([z.literal(1), z.literal(2), z.literal(3)]).optional(),
 });
 
 export type CvStyleOverrides = z.infer<typeof cvStyleOverridesSchema>;

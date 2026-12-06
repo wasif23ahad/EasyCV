@@ -1,13 +1,11 @@
 import Link from "next/link";
 import { headers } from "next/headers";
-import {
-  FileUp,
-  KeyRound,
-  PenLine,
-} from "lucide-react";
+import { FileUp, KeyRound, PenLine } from "lucide-react";
 import { auth } from "@/lib/auth";
-import { NewVersionFromMasterButton } from "@/components/dashboard/new-version-button";
-import { ResumeThumbnailCard } from "@/components/dashboard/resume-thumbnail-card";
+import {
+  DashboardGalleryClient,
+  type DashboardVersionListItem,
+} from "@/components/dashboard/dashboard-gallery-client";
 import { Button } from "@/components/ui/button";
 import {
   Card,
@@ -54,7 +52,7 @@ export default async function DashboardPage() {
     ? await Promise.all([
         getAccountSummary(userId),
         getMasterCvSnapshot(userId),
-        listCvVersions(userId, 25),
+        listCvVersions(userId, 50),
         listMcpTokens(userId),
         listRecentAuditLogs(userId, 10),
       ])
@@ -83,8 +81,91 @@ export default async function DashboardPage() {
         masterCv.document.sections.length > 0),
   );
 
+  const masterItem: DashboardVersionListItem | null =
+    masterCv?.id && masterHasContent
+      ? {
+          id: "master-cv",
+          testId: "dashboard-master-cv-card",
+          href: "/master-cv",
+          pdfHref: "/api/v1/master-cv/pdf?download=1",
+          title: masterCv.document.basics.fullName || "Master CV",
+          subtitle: masterCv.document.basics.headline || null,
+          metaLine: [
+            masterCv.document.basics.email,
+            `Rev ${masterCv.revision}`,
+            masterCv.updatedAt
+              ? `Updated ${masterCv.updatedAt.toLocaleDateString()}`
+              : null,
+          ]
+            .filter(Boolean)
+            .join(" · "),
+          document: masterCv.document,
+          templateId: "classic-academic",
+          templateName: "Academic Classic",
+          pageSize: "A4",
+          revision: masterCv.revision,
+          updatedLabel: masterCv.updatedAt
+            ? masterCv.updatedAt.toLocaleDateString()
+            : "—",
+          badgeKind: "master",
+          sectionPills: masterCv.document.sections.map((section) => ({
+            id: section.id,
+            title: section.title,
+            count: section.entries.length,
+          })),
+        }
+      : null;
+
+  const versionItems: DashboardVersionListItem[] = [];
+  for (const version of versions) {
+    const parsedDoc = cvDocumentSchema.safeParse(version.document);
+    if (!parsedDoc.success) continue;
+
+    let styleOverrides: CvStyleOverrides | undefined;
+    if (version.styleConfig) {
+      const parsedStyle = cvStyleOverridesSchema.safeParse(version.styleConfig);
+      if (parsedStyle.success) {
+        styleOverrides = parsedStyle.data;
+      }
+    }
+
+    const warningCount = Array.isArray(version.validationWarnings)
+      ? version.validationWarnings.length
+      : 0;
+    const overallScore = extractOverallScore(version.scoreSnapshot);
+    const preset = getTemplateOrDefault(version.templateId);
+    const targetLine =
+      version.targetJobTitle && version.targetCompany
+        ? `${version.targetJobTitle} @ ${version.targetCompany}`
+        : version.targetCompany || version.targetJobTitle;
+
+    versionItems.push({
+      id: version.id,
+      href: `/versions/${version.id}`,
+      pdfHref: `/api/versions/${version.id}/pdf?download=1`,
+      title: version.title,
+      subtitle: targetLine,
+      metaLine: [
+        preset.name,
+        `Rev ${version.revision}`,
+        `Updated ${version.updatedAt.toLocaleDateString()}`,
+      ].join(" · "),
+      document: parsedDoc.data,
+      templateId: version.templateId,
+      templateName: preset.name,
+      pageSize: styleOverrides?.pageSize ?? preset.defaultStyle.pageSize,
+      revision: version.revision,
+      updatedLabel: version.updatedAt.toLocaleDateString(),
+      styleOverrides,
+      badgeKind: version.origin === "ai" ? "ai" : "manual",
+      warningCount,
+      overallScore,
+      versionIdForDelete: version.id,
+    });
+  }
+
   return (
-    <div className="space-y-10">
+    <div className="space-y-9">
       {/* Header */}
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div className="space-y-1">
@@ -99,8 +180,8 @@ export default async function DashboardPage() {
             <span className="font-medium text-foreground">
               {currentSession?.user.name ?? "User"}
             </span>
-            . Manage your canonical Master CV, tailored versions, and MCP
-            workflows.
+            . Unlimited free tailored versions backed by your canonical Master
+            CV and MCP.
           </p>
         </div>
 
@@ -126,127 +207,12 @@ export default async function DashboardPage() {
         </div>
       </div>
 
-      {/* Visual Resume Thumbnail Gallery */}
+      {/* Visual Resume Thumbnail Gallery & List Table */}
       <section aria-label="Resume gallery">
-        <div className="grid grid-cols-1 gap-7 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-          {/* Dashed creation card */}
-          <NewVersionFromMasterButton variant="tile" />
-
-          {/* Master CV Live Thumbnail Card */}
-          {masterCv?.id && masterHasContent ? (
-            <ResumeThumbnailCard
-              testId="dashboard-master-cv-card"
-              href="/master-cv"
-              pdfHref="/api/v1/master-cv/pdf?download=1"
-              title={masterCv.document.basics.fullName || "Master CV"}
-              subtitle={masterCv.document.basics.headline || null}
-              metaLine={[
-                masterCv.document.basics.email,
-                `Rev ${masterCv.revision}`,
-                masterCv.updatedAt
-                  ? `Updated ${masterCv.updatedAt.toLocaleDateString()}`
-                  : null,
-              ]
-                .filter(Boolean)
-                .join(" · ")}
-              document={masterCv.document}
-              templateId="classic-academic"
-              badgeKind="master"
-              sectionPills={masterCv.document.sections.map((section) => ({
-                id: section.id,
-                title: section.title,
-                count: section.entries.length,
-              }))}
-            />
-          ) : (
-            <div
-              data-testid="dashboard-master-cv-card"
-              className="flex flex-col gap-3"
-            >
-              <div className="flex aspect-[210/297] w-full flex-col items-center justify-center gap-4 rounded-xl border border-border/90 bg-white/85 p-6 text-center shadow-xs">
-                <div className="space-y-1.5">
-                  <p className="text-base font-semibold text-foreground">
-                    Set up your Master CV
-                  </p>
-                  <p className="text-xs leading-relaxed text-muted-foreground">
-                    Import an existing PDF or DOCX resume, or start building
-                    your single source of truth from scratch.
-                  </p>
-                </div>
-                <div className="flex flex-col gap-2 w-full max-w-[190px]">
-                  <Button size="sm" className="rounded-xl" asChild>
-                    <Link href="/import">
-                      <FileUp className="mr-1.5 size-3.5" />
-                      Import Resume
-                    </Link>
-                  </Button>
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    className="rounded-xl"
-                    asChild
-                  >
-                    <Link href="/master-cv">Start from Scratch</Link>
-                  </Button>
-                </div>
-              </div>
-              <div className="px-0.5">
-                <p className="text-[15px] font-semibold text-foreground">
-                  Master CV
-                </p>
-                <p className="text-xs text-muted-foreground">Not created yet</p>
-              </div>
-            </div>
-          )}
-
-          {/* Saved Tailored & Manual CV Version Thumbnail Cards */}
-          {versions.map((version) => {
-            const parsedDoc = cvDocumentSchema.safeParse(version.document);
-            if (!parsedDoc.success) return null;
-
-            let styleOverrides: CvStyleOverrides | undefined;
-            if (version.styleConfig) {
-              const parsedStyle = cvStyleOverridesSchema.safeParse(
-                version.styleConfig,
-              );
-              if (parsedStyle.success) {
-                styleOverrides = parsedStyle.data;
-              }
-            }
-
-            const warningCount = Array.isArray(version.validationWarnings)
-              ? version.validationWarnings.length
-              : 0;
-            const overallScore = extractOverallScore(version.scoreSnapshot);
-            const templateName = getTemplateOrDefault(version.templateId).name;
-            const targetLine =
-              version.targetJobTitle && version.targetCompany
-                ? `${version.targetJobTitle} @ ${version.targetCompany}`
-                : version.targetCompany || version.targetJobTitle;
-
-            return (
-              <ResumeThumbnailCard
-                key={version.id}
-                href={`/versions/${version.id}`}
-                pdfHref={`/api/versions/${version.id}/pdf?download=1`}
-                title={version.title}
-                subtitle={targetLine}
-                metaLine={[
-                  templateName,
-                  `Rev ${version.revision}`,
-                  `Updated ${version.updatedAt.toLocaleDateString()}`,
-                ].join(" · ")}
-                document={parsedDoc.data}
-                templateId={version.templateId}
-                styleOverrides={styleOverrides}
-                badgeKind={version.origin === "ai" ? "ai" : "manual"}
-                warningCount={warningCount}
-                overallScore={overallScore}
-                versionIdForDelete={version.id}
-              />
-            );
-          })}
-        </div>
+        <DashboardGalleryClient
+          masterItem={masterItem}
+          versions={versionItems}
+        />
       </section>
 
       {/* Compact Workspace Summary Strip */}

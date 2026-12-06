@@ -88,6 +88,7 @@ export function resolveTemplateStyle(
   return {
     ...base,
     pageSize: overrides.pageSize ?? base.pageSize,
+    dateFormat: overrides.dateFormat ?? base.dateFormat,
     bodyFont:
       overrides.bodyFont && isValidFontId(overrides.bodyFont)
         ? overrides.bodyFont
@@ -97,16 +98,48 @@ export function resolveTemplateStyle(
         ? overrides.headingFont
         : base.headingFont,
     baseFontSizePt: overrides.baseFontSizePt ?? base.baseFontSizePt,
+    nameSizeBoostPt: overrides.nameSizeBoostPt ?? base.nameSizeBoostPt,
+    headlineSizeBoostPt:
+      overrides.headlineSizeBoostPt ?? base.headlineSizeBoostPt,
+    headingSizeBoostPt: overrides.headingSizeBoostPt ?? base.headingSizeBoostPt,
+    entryTitleSizeBoostPt:
+      overrides.entryTitleSizeBoostPt ?? base.entryTitleSizeBoostPt,
     lineHeight: overrides.lineHeight ?? base.lineHeight,
     marginHorizontalMm:
       overrides.marginHorizontalMm ?? base.marginHorizontalMm,
     marginVerticalMm: overrides.marginVerticalMm ?? base.marginVerticalMm,
+    columnRatio: overrides.columnRatio ?? base.columnRatio,
     accentColor: overrides.accentColor ?? base.accentColor,
+    accentTargets: overrides.accentTargets ?? base.accentTargets,
     headerAlignment: overrides.headerAlignment ?? base.headerAlignment,
+    headerSeparator: overrides.headerSeparator ?? base.headerSeparator,
+    nameBold: overrides.nameBold ?? base.nameBold,
+    headlineItalic: overrides.headlineItalic ?? base.headlineItalic,
     headingStyle: overrides.headingStyle ?? base.headingStyle,
     headingCase: overrides.headingCase ?? base.headingCase,
+    headingIcons: overrides.headingIcons ?? base.headingIcons,
     entryStyle: overrides.entryStyle ?? base.entryStyle,
+    dateLocationPosition:
+      overrides.dateLocationPosition ?? base.dateLocationPosition,
+    subtitlePlacement: overrides.subtitlePlacement ?? base.subtitlePlacement,
+    subtitleStyle: overrides.subtitleStyle ?? base.subtitleStyle,
+    bulletStyle: overrides.bulletStyle ?? base.bulletStyle,
+    dateLocationOrder: overrides.dateLocationOrder ?? base.dateLocationOrder,
     sectionSpacingMm: overrides.sectionSpacingMm ?? base.sectionSpacingMm,
+    showPhoto: overrides.showPhoto ?? base.showPhoto,
+    photoSizePx: overrides.photoSizePx ?? base.photoSizePx,
+    photoShape: overrides.photoShape ?? base.photoShape,
+    photoGrayscale: overrides.photoGrayscale ?? base.photoGrayscale,
+    linkUnderline: overrides.linkUnderline ?? base.linkUnderline,
+    linkAccentColor: overrides.linkAccentColor ?? base.linkAccentColor,
+    linkShowIcon: overrides.linkShowIcon ?? base.linkShowIcon,
     showPageNumbers: overrides.showPageNumbers ?? base.showPageNumbers,
+    footerShowName: overrides.footerShowName ?? base.footerShowName,
+    footerShowEmail: overrides.footerShowEmail ?? base.footerShowEmail,
+    footerCustomText: overrides.footerCustomText ?? base.footerCustomText,
+    experienceOrder: overrides.experienceOrder ?? base.experienceOrder,
+    educationOrder: overrides.educationOrder ?? base.educationOrder,
+    skillsLayout: overrides.skillsLayout ?? base.skillsLayout,
+    skillsColumns: overrides.skillsColumns ?? base.skillsColumns,
   };
 }

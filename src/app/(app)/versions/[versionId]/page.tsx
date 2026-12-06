@@ -11,7 +11,11 @@ import {
   cvStyleOverridesSchema,
   type CvStyleOverrides,
 } from "@/lib/cv/schema";
-import { getCvVersionRow, getMasterCvSnapshot } from "@/lib/mcp/queries";
+import {
+  getCvVersionRow,
+  getMasterCvSnapshot,
+  listCvVersions,
+} from "@/lib/mcp/queries";
 
 export const dynamic = "force-dynamic";
 
@@ -30,9 +34,10 @@ export default async function VersionEditorPage({
     notFound();
   }
 
-  const [row, master] = await Promise.all([
+  const [row, master, versions] = await Promise.all([
     getCvVersionRow(session.user.id, versionId),
     getMasterCvSnapshot(session.user.id),
+    listCvVersions(session.user.id, 50),
   ]);
   if (!row) {
     notFound();
@@ -72,6 +77,11 @@ export default async function VersionEditorPage({
       targetJobTitle={row.targetJobTitle}
       targetCompany={row.targetCompany}
       initialWarnings={warnings}
+      allVersions={versions.map((v) => ({
+        id: v.id,
+        title: v.title,
+        templateId: v.templateId,
+      }))}
     />
   );
 }

@@ -80,6 +80,58 @@ test.describe("Milestone 5 Master CV, three-pane editor, and guest draft", () =>
     ).toBeVisible();
   });
 
+  test("dynamic per-entry hide/show, focused entry editor, multiple Skills sections via Add Content modal, and manual page break", async ({
+    page,
+  }) => {
+    await page.goto("/try");
+
+    // Expand Experience card and toggle first role hidden -> disappears from live preview
+    await page.getByRole("button", { name: /Expand Experience/i }).click();
+    await expect(
+      page.locator("[data-cv-preview-page]").first(),
+    ).toContainText("Northwind Systems");
+
+    await page
+      .getByRole("button", { name: /Hide Senior Software Engineer from CV/i })
+      .click();
+    await expect(
+      page.locator("[data-cv-preview-page]").first(),
+    ).not.toContainText("Northwind Systems");
+
+    // Re-include the role -> reappears in live preview
+    await page
+      .getByRole("button", { name: /Include Senior Software Engineer in CV/i })
+      .click();
+    await expect(
+      page.locator("[data-cv-preview-page]").first(),
+    ).toContainText("Northwind Systems");
+
+    // Click entry row -> opens focused in-place Edit Entry view -> Done returns cleanly
+    await page
+      .locator('[data-editor-entry-id="exp-1"] button')
+      .first()
+      .click();
+    await expect(page.getByTestId("focused-entry-editor")).toBeVisible();
+    await page.getByRole("button", { name: "Done" }).click();
+    await expect(page.getByTestId("focused-entry-editor")).toHaveCount(0);
+
+    // Open + Add Content modal and add a second Skills section
+    await page.getByRole("button", { name: "Add Content" }).click();
+    await page.getByRole("button", { name: /Skills/i }).click();
+    await expect(page.getByLabel("Section heading")).toHaveValue("Skills 2");
+
+    // Toggle Page break before Skills 2 -> forces a second page frame in Live Preview
+    await page.getByRole("button", { name: /Page break/i }).click();
+    await expect(page.locator("[data-cv-preview-page]")).toHaveCount(2);
+
+    // Open Browse templates modal inside Design showing all 18 templates
+    await page.getByRole("button", { name: "Design" }).click();
+    await page.getByRole("button", { name: "Browse templates" }).click();
+    await expect(
+      page.getByRole("heading", { name: /Browse Design Templates \(18\)/i }),
+    ).toBeVisible();
+  });
+
   test("v1 Master CV and version REST endpoints and /master-cv page require authentication", async ({
     page,
     request,

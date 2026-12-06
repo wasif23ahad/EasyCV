@@ -16,6 +16,7 @@ import type {
 import type { TemplateDefaultStyle } from "@/lib/cv/templates";
 import {
   buildCvCssVariables,
+  getTwoColumnGridTemplate,
   mmToPx,
   resolveCvRenderContext,
 } from "./cv-theme";
@@ -28,6 +29,7 @@ import {
 interface AtomicBlock {
   key: string;
   gapBeforePx: number;
+  forcePageBreakBefore?: boolean;
   node: ReactNode;
 }
 
@@ -51,9 +53,14 @@ function buildSectionAtomicBlocks(
       blocks.push({
         key: `sec-${section.id}-first-${first.id}`,
         gapBeforePx: sectionGapPx,
+        forcePageBreakBefore: section.pageBreakBefore === true,
         node: (
           <div className="cv-heading-first-entry break-inside-avoid">
-            <CvSectionHeading title={section.title} style={style} />
+            <CvSectionHeading
+              title={section.title}
+              sectionType={section.type}
+              style={style}
+            />
             {first.node}
           </div>
         ),
@@ -86,7 +93,10 @@ export function paginateBlocksByHeight(
     const blockHeight = heightsByKey.get(block.key) ?? 48;
     const gap = currentPage.length === 0 ? 0 : block.gapBeforePx;
 
-    if (currentPage.length > 0 && usedPx + gap + blockHeight > availableHeightPx) {
+    if (
+      currentPage.length > 0 &&
+      (block.forcePageBreakBefore || usedPx + gap + blockHeight > availableHeightPx)
+    ) {
       pages.push(currentPage);
       currentPage = [block];
       usedPx = blockHeight;
@@ -442,7 +452,15 @@ export function CvPaginatedPreview({
               {preset.layout === "header-two-column" ? (
                 <div className="space-y-4">
                   {page.header ? page.header.node : null}
-                  <div className="grid grid-cols-[minmax(0,1.85fr)_minmax(0,1fr)] gap-6">
+                  <div
+                    className="grid gap-6"
+                    style={{
+                      gridTemplateColumns: getTwoColumnGridTemplate(
+                        preset.layout,
+                        style,
+                      ),
+                    }}
+                  >
                     <div>{renderBlockStack(page.main)}</div>
                     <aside>{renderBlockStack(page.secondary)}</aside>
                   </div>
@@ -450,7 +468,15 @@ export function CvPaginatedPreview({
               ) : null}
 
               {preset.layout === "sidebar-left" ? (
-                <div className="grid grid-cols-[minmax(0,0.95fr)_minmax(0,1.95fr)] gap-6">
+                <div
+                  className="grid gap-6"
+                  style={{
+                    gridTemplateColumns: getTwoColumnGridTemplate(
+                      preset.layout,
+                      style,
+                    ),
+                  }}
+                >
                   <div className="col-start-2 row-start-1">
                     {renderBlockStack(page.main)}
                   </div>
@@ -466,7 +492,15 @@ export function CvPaginatedPreview({
               ) : null}
 
               {preset.layout === "sidebar-right" ? (
-                <div className="grid grid-cols-[minmax(0,1.95fr)_minmax(0,0.95fr)] gap-6">
+                <div
+                  className="grid gap-6"
+                  style={{
+                    gridTemplateColumns: getTwoColumnGridTemplate(
+                      preset.layout,
+                      style,
+                    ),
+                  }}
+                >
                   <div>{renderBlockStack(page.main)}</div>
                   {page.secondary.length > 0 ? (
                     <aside
@@ -480,20 +514,49 @@ export function CvPaginatedPreview({
               ) : null}
             </div>
 
-            {style.showPageNumbers ? (
-              <footer
-                className={
-                  style.entryStyle === "academic"
-                    ? "mt-4 pt-2 text-center text-slate-500"
-                    : "mt-4 pt-2 text-right text-slate-400"
-                }
-                style={{ fontSize: "0.82em" }}
-              >
-                {style.entryStyle === "academic"
+            {(() => {
+              const footerLeft = [
+                style.footerShowName ? document.basics.fullName : "",
+                style.footerShowEmail ? document.basics.email : "",
+                style.footerCustomText ?? "",
+              ]
+                .filter(Boolean)
+                .join(" · ");
+              const hasFooter = style.showPageNumbers || footerLeft.length > 0;
+              if (!hasFooter) return null;
+
+              const pageText =
+                style.entryStyle === "academic"
                   ? `${pageIndex + 1} / ${pages.length}`
-                  : `Page ${pageIndex + 1} of ${pages.length}`}
-              </footer>
-            ) : null}
+                  : `Page ${pageIndex + 1} of ${pages.length}`;
+
+              if (!footerLeft && style.showPageNumbers) {
+                return (
+                  <footer
+                    className={
+                      style.entryStyle === "academic"
+                        ? "mt-4 pt-2 text-center text-slate-500"
+                        : "mt-4 pt-2 text-right text-slate-400"
+                    }
+                    style={{ fontSize: "0.82em" }}
+                  >
+                    {pageText}
+                  </footer>
+                );
+              }
+
+              return (
+                <footer
+                  className="mt-4 flex items-center justify-between gap-4 border-t border-slate-100 pt-2 text-slate-500"
+                  style={{ fontSize: "0.82em" }}
+                >
+                  <span className="truncate">{footerLeft}</span>
+                  {style.showPageNumbers ? (
+                    <span className="shrink-0">{pageText}</span>
+                  ) : null}
+                </footer>
+              );
+            })()}
           </div>
         ))}
       </div>

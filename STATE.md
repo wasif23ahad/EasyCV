@@ -23,13 +23,13 @@ This file is the live handoff log shared across all coding agents (**ZAI / ZCode
 
 | Field | Value |
 |---|---|
-| **Last Updated** | `2026-12-07 01:20 +06:00` |
+| **Last Updated** | `2026-12-07 02:25 +06:00` |
 | **Last Active Agent** | Gemini Antigravity (`Gemini 4 Neon`) |
 | **Branch** | `development` |
-| **HEAD Commit** | FlowCV-inspired shadcn/ui redesign commit (see `git log -n 1`) |
+| **HEAD Commit** | Dynamic CV & full FlowCV-parity shadcn/ui upgrade commit (see `git log -n 1`) |
 | **Uncommitted Changes** | None (working tree clean after commit/push) |
-| **Active Milestone** | **All v1 Milestones (0–9) + shadcn/ui Studio Redesign are `done` and verified live against Docker PostgreSQL** |
-| **Verification Status** | `npm run check` (`tsc` + `eslint` + 37 test files / 142 Vitest tests): PASS; `npm run build`: PASS; `npm run test:e2e`: **27/27 PASS (0 skipped)**; live Docker (`http://localhost:3000`) visual verification of Sidebar Dashboard, Content Studio, and Customize Studio: PASS |
+| **Active Milestone** | **All v1 Milestones (0–9) + Dynamic CV & Full FlowCV-Parity shadcn/ui Studio are `done` and verified live against Docker PostgreSQL** |
+| **Verification Status** | `npm run check` (`tsc` + `eslint` + 37 test files / 143 Vitest tests): PASS; `npm run build`: PASS; `npm run test:e2e`: **28/28 PASS (0 skipped)**; live Docker (`http://localhost:3000`) visually verified across Dynamic Projects, Entry Editor, Add Content modal, 18-template Browse modal, and Dashboard Search/Grid/List |
 
 ---
 
@@ -70,6 +70,20 @@ This file is the live handoff log shared across all coding agents (**ZAI / ZCode
 ---
 
 ## Session Log (Newest First)
+
+### 2026-12-07 02:25 +06:00 — Antigravity (`Gemini 4 Neon`)
+
+- **Branch / HEAD:** `development` @ Dynamic CV & full FlowCV-parity shadcn/ui upgrade commit (pushed to `origin/development`)
+- **Completed:**
+  - Installed official shadcn/ui `dialog` and `checkbox` primitives (`src/components/ui/{dialog,checkbox}.tsx`) and extended `src/lib/cv/schema.ts`, `render-text.ts`, `editor-helpers.ts`, and `templates/*` with backwards-compatible optional JSONB dynamic fields (`pageBreakBefore`, `extraDetails`, bounded `photoUrl`, Skills `displayStyle`/`columns`, date formatting, granular font boosts, entry/heading/color/link/footer overrides) plus **18 clean-room templates** (`academic-minimal`, `oxford-banner`, `quartz-framed`, `nordic-split`, `studio-rail`).
+  - Upgraded shared CV Live Preview & Chromium PDF renderers (`cv-theme.ts`, `section-blocks.tsx`, `cv-document-renderer.tsx`, `cv-paginated-preview.tsx`, `render/cv/[renderId]/page.tsx`) for 100% parity across `pageBreakBefore`, Skills `grouped`/`grid`/`compact`/`pills` (1–3 cols), photo header, date formats, and rich footers.
+  - Built dynamic Content Studio: compact draggable per-entry rows with 1-click `Eye`/`EyeOff` show/hide toggles (`3/5` active counts), focused in-place `EntryEditorView` (`entry-editor-view.tsx`) with Markdown formatting toolbar & full Project/Experience/Skill fields, 4-column `+ Add Content` modal (`add-content-dialog.tsx`) supporting unlimited multiple `Skills` & `Custom` sections, `+ Pick from Master CV` dialog (`pick-from-master-dialog.tsx`), progressive `+ Add details` chips & Profile Photo upload (`section-forms.tsx`), and Studio Top-Bar Document Switcher.
+  - Upgraded `design-panel.tsx` to all 14 `IntersectionObserver` scroll-spy sections + wide 18-template `Browse templates` modal, dynamic sidebar column ratio, manual `Page break` scissors toggles, all 5 Font Size & 4 Spacing steppers, Entry Layout `Advanced settings`, 7-checkbox `Apply Accent Color` matrix, Photo/Link/Footer controls, and Skills section layout controls.
+  - Added `duplicateFromVersionId` to `POST /api/v1/versions`, Dashboard `Search resumes` + `Grid / List` toggle + `Duplicate` & inline `Edit title` (`dashboard-gallery-client.tsx`, `resume-thumbnail-card.tsx`), Cover Letter 1-click `Copy resume design` (`cover-letter-builder.tsx`), and warm Job Tracker Kanban polish (`job-tracker-client.tsx`).
+  - Added regression unit tests (`templates.test.ts`, `cv-render.test.ts`) and a new Playwright E2E test (`tests/e2e/editor.spec.ts`), rebuilt Docker `easycv-app-1`, and visually verified all screens live on `http://localhost:3000`.
+- **Uncommitted:** None after commit/push.
+- **Checks run:** `npm run check`: pass (`37/37` files, `143/143` tests); `npm run build`: pass; `npm run test:e2e`: **28/28 passed (0 skipped)**; live Docker visual verification (`http://localhost:3000`): **PASS**.
+- **Stopped at:** Ready for user testing on `http://localhost:3000` and merge to `main` when approved.
 
 ### 2026-12-07 01:20 +06:00 — Antigravity (`Gemini 4 Neon`)
 

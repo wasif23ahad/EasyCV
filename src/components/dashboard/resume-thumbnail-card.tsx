@@ -4,16 +4,25 @@ import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import {
   AlertTriangle,
+  Copy,
   Download,
   MoreVertical,
   PenLine,
   Sparkles,
   Trash2,
+  Type,
 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { CvDocumentRenderer } from "@/components/cv/cv-document-renderer";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -21,6 +30,8 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import type { CvDocument, CvStyleOverrides } from "@/lib/cv/schema";
 import { getTemplateOrDefault } from "@/lib/cv/templates";
 import { cn } from "@/lib/utils";
@@ -120,11 +131,13 @@ export function ResumeThumbnailCard({
   testId,
 }: ResumeThumbnailCardProps) {
   const router = useRouter();
-  const [deleting, setDeleting] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [renameOpen, setRenameOpen] = useState(false);
+  const [renameTitle, setRenameTitle] = useState(title);
 
   async function handleDelete() {
     if (!versionIdForDelete) return;
-    setDeleting(true);
+    setBusy(true);
     try {
       const response = await fetch(
         `/api/v1/versions/${encodeURIComponent(versionIdForDelete)}`,
@@ -134,7 +147,53 @@ export function ResumeThumbnailCard({
         router.refresh();
       }
     } finally {
-      setDeleting(false);
+      setBusy(false);
+    }
+  }
+
+  async function handleDuplicate() {
+    if (!versionIdForDelete) return;
+    setBusy(true);
+    try {
+      const response = await fetch("/api/v1/versions", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          duplicateFromVersionId: versionIdForDelete,
+        }),
+      });
+      if (response.ok) {
+        router.refresh();
+      }
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function handleRenameSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    if (!versionIdForDelete || !renameTitle.trim()) return;
+    setBusy(true);
+    try {
+      const response = await fetch(
+        `/api/v1/versions/${encodeURIComponent(versionIdForDelete)}`,
+        {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            title: renameTitle.trim(),
+            document,
+            templateId: templateId ?? undefined,
+            styleOverrides: styleOverrides ?? null,
+          }),
+        },
+      );
+      if (response.ok) {
+        setRenameOpen(false);
+        router.refresh();
+      }
+    } finally {
+      setBusy(false);
     }
   }
 
@@ -143,7 +202,7 @@ export function ResumeThumbnailCard({
       data-testid={testId}
       className={cn(
         "group flex flex-col gap-3",
-        deleting && "pointer-events-none opacity-60",
+        busy && "pointer-events-none opacity-60",
       )}
     >
       <Link
@@ -169,13 +228,13 @@ export function ResumeThumbnailCard({
 
           <div className="flex flex-wrap items-center gap-1.5">
             {badgeKind === "master" ? (
-              <Badge className="bg-primary text-primary-foreground px-2 py-0 text-[11px]">
+              <Badge className="bg-primary px-2 py-0 text-[11px] text-primary-foreground">
                 Master CV
               </Badge>
             ) : badgeKind === "ai" ? (
               <Badge
                 data-testid="version-origin-ai-badge"
-                className="bg-indigo-600 text-white px-2 py-0 text-[11px] hover:bg-indigo-600"
+                className="bg-indigo-600 px-2 py-0 text-[11px] text-white hover:bg-indigo-600"
               >
                 <Sparkles className="size-3" />
                 Tailored via MCP
@@ -183,7 +242,7 @@ export function ResumeThumbnailCard({
             ) : (
               <Badge
                 variant="secondary"
-                className="bg-white text-foreground/85 px-2 py-0 text-[11px] ring-1 ring-black/8"
+                className="bg-white px-2 py-0 text-[11px] text-foreground/85 ring-1 ring-black/8"
               >
                 Manual
               </Badge>
@@ -192,14 +251,14 @@ export function ResumeThumbnailCard({
             {overallScore !== null ? (
               <Badge
                 variant="secondary"
-                className="bg-emerald-50 text-emerald-900 px-2 py-0 text-[11px] ring-1 ring-emerald-200/80"
+                className="bg-emerald-50 px-2 py-0 text-[11px] text-emerald-900 ring-1 ring-emerald-200/80"
               >
                 {overallScore}/100
               </Badge>
             ) : null}
 
             {warningCount > 0 ? (
-              <Badge className="bg-amber-100 text-amber-950 px-2 py-0 text-[11px] ring-1 ring-amber-300/80 hover:bg-amber-100">
+              <Badge className="bg-amber-100 px-2 py-0 text-[11px] text-amber-950 ring-1 ring-amber-300/80 hover:bg-amber-100">
                 <AlertTriangle className="size-3" />
                 {warningCount}
               </Badge>
@@ -238,7 +297,7 @@ export function ResumeThumbnailCard({
               <MoreVertical className="size-4" />
             </Button>
           </DropdownMenuTrigger>
-          <DropdownMenuContent align="end" className="w-44 rounded-xl">
+          <DropdownMenuContent align="end" className="w-48 rounded-xl">
             <DropdownMenuItem asChild>
               <Link href={href}>
                 <PenLine className="mr-2 size-4" />
@@ -253,10 +312,26 @@ export function ResumeThumbnailCard({
             </DropdownMenuItem>
             {versionIdForDelete ? (
               <>
+                <DropdownMenuItem
+                  onClick={() => {
+                    setRenameTitle(title);
+                    setRenameOpen(true);
+                  }}
+                >
+                  <Type className="mr-2 size-4" />
+                  Edit title
+                </DropdownMenuItem>
+                <DropdownMenuItem
+                  disabled={busy}
+                  onClick={() => void handleDuplicate()}
+                >
+                  <Copy className="mr-2 size-4" />
+                  Duplicate
+                </DropdownMenuItem>
                 <DropdownMenuSeparator />
                 <DropdownMenuItem
                   className="text-destructive focus:text-destructive"
-                  disabled={deleting}
+                  disabled={busy}
                   onClick={() => void handleDelete()}
                 >
                   <Trash2 className="mr-2 size-4" />
@@ -267,6 +342,44 @@ export function ResumeThumbnailCard({
           </DropdownMenuContent>
         </DropdownMenu>
       </div>
+
+      {versionIdForDelete ? (
+        <Dialog open={renameOpen} onOpenChange={setRenameOpen}>
+          <DialogContent className="max-w-md rounded-2xl bg-white">
+            <DialogHeader>
+              <DialogTitle>Edit Resume Title</DialogTitle>
+            </DialogHeader>
+            <form onSubmit={handleRenameSubmit} className="space-y-4">
+              <div className="space-y-1.5">
+                <Label htmlFor={`rename-${versionIdForDelete}`}>Title</Label>
+                <Input
+                  id={`rename-${versionIdForDelete}`}
+                  value={renameTitle}
+                  onChange={(e) => setRenameTitle(e.target.value)}
+                  autoFocus
+                />
+              </div>
+              <DialogFooter>
+                <Button
+                  type="button"
+                  variant="outline"
+                  className="rounded-xl"
+                  onClick={() => setRenameOpen(false)}
+                >
+                  Cancel
+                </Button>
+                <Button
+                  type="submit"
+                  className="rounded-xl"
+                  disabled={busy || !renameTitle.trim()}
+                >
+                  Save title
+                </Button>
+              </DialogFooter>
+            </form>
+          </DialogContent>
+        </Dialog>
+      ) : null}
     </div>
   );
 }

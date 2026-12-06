@@ -202,5 +202,71 @@ describe("CV rendering components, theme geometry, and pagination", () => {
     expect(pages[0]?.map((b) => b.key)).toEqual(["b1", "b2"]);
     expect(pages[1]?.map((b) => b.key)).toEqual(["b3"]);
     expect(pages[2]?.map((b) => b.key)).toEqual(["b4"]);
+
+    // Explicit pageBreakBefore starts a new page even when ample vertical space remains
+    const forced = paginateBlocksByHeight(
+      [
+        { key: "p1", gapBeforePx: 0, node: "A" },
+        { key: "p2", gapBeforePx: 16, forcePageBreakBefore: true, node: "B" },
+      ],
+      new Map([
+        ["p1", 60],
+        ["p2", 60],
+      ]),
+      800,
+    );
+    expect(forced).toHaveLength(2);
+    expect(forced[0]?.map((b) => b.key)).toEqual(["p1"]);
+    expect(forced[1]?.map((b) => b.key)).toEqual(["p2"]);
+  });
+
+  it("suppresses section headings when all entries are hidden and renders Skills pills, extraDetails, and pageBreakBefore", () => {
+    const html = renderToStaticMarkup(
+      createElement(CvDocumentRenderer, {
+        document: {
+          schemaVersion: 1,
+          basics: {
+            ...richSampleDoc.basics,
+            extraDetails: [{ label: "Visa", value: "EU Blue Card" }],
+          },
+          sections: [
+            {
+              id: "sec-hidden-all",
+              type: "projects",
+              title: "Hidden Projects Section",
+              entries: [
+                { id: "p-h1", name: "Secret Project", hidden: true, bullets: [] },
+              ],
+            },
+            {
+              id: "sec-skills-pills",
+              type: "skills",
+              title: "Technical Stack",
+              pageBreakBefore: true,
+              displayStyle: "pills",
+              columns: 2,
+              entries: [
+                { id: "s-1", category: "AI", skills: ["LangChain", "FAISS"] },
+              ],
+            },
+          ],
+        },
+        templateId: "oxford-banner",
+        styleOverrides: {
+          bulletStyle: "hyphen",
+          headingIcons: "outline",
+          dateFormat: "MM/YYYY",
+        },
+        mode: "print",
+      }),
+    );
+
+    expect(html).toContain("Visa: EU Blue Card");
+    expect(html).not.toContain("Hidden Projects Section");
+    expect(html).not.toContain("Secret Project");
+    expect(html).toContain('data-page-break-before="true"');
+    expect(html).toContain("Technical Stack");
+    expect(html).toContain("LangChain");
+    expect(html).toContain("FAISS");
   });
 });

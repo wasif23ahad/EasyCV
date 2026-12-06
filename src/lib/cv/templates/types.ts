@@ -1,4 +1,10 @@
-import type { CvPageSize, CvSectionType } from "../schema";
+import type {
+  CvAccentTargets,
+  CvDateFormat,
+  CvPageSize,
+  CvSectionType,
+  SkillsDisplayStyle,
+} from "../schema";
 
 export const LAYOUT_PRIMITIVES = [
   "classic",
@@ -18,6 +24,8 @@ export const HEADING_STYLES = [
   "accent-bar",
   "minimal",
   "academic-rule",
+  "boxed-tint",
+  "left-border",
 ] as const;
 export type HeadingStyle = (typeof HEADING_STYLES)[number];
 
@@ -106,20 +114,50 @@ export interface TemplateSectionPlacement {
 
 export interface TemplateDefaultStyle {
   pageSize: CvPageSize;
+  dateFormat?: CvDateFormat;
   bodyFont: SelfHostedFontId;
   headingFont: SelfHostedFontId;
   baseFontSizePt: number;
+  nameSizeBoostPt?: number;
+  headlineSizeBoostPt?: number;
+  headingSizeBoostPt?: number;
+  entryTitleSizeBoostPt?: number;
   lineHeight: number;
   marginHorizontalMm: number;
   marginVerticalMm: number;
+  columnRatio?: number;
   accentColor: string;
+  accentTargets?: CvAccentTargets;
   secondaryBackground?: string;
   headerAlignment: HeaderAlignment;
+  headerSeparator?: "bullet" | "pipe" | "icons";
+  nameBold?: boolean;
+  headlineItalic?: boolean;
   headingStyle: HeadingStyle;
   headingCase?: HeadingCase;
+  headingIcons?: "none" | "outline";
   entryStyle?: EntryStyle;
+  dateLocationPosition?: "right" | "left" | "split";
+  subtitlePlacement?: "same-line" | "below";
+  subtitleStyle?: "normal" | "italic" | "bold";
+  bulletStyle?: "disc" | "hyphen";
+  dateLocationOrder?: "date-first" | "location-first";
   sectionSpacingMm?: number;
+  showPhoto?: boolean;
+  photoSizePx?: number;
+  photoShape?: "circle" | "rounded" | "square";
+  photoGrayscale?: boolean;
+  linkUnderline?: boolean;
+  linkAccentColor?: boolean;
+  linkShowIcon?: boolean;
   showPageNumbers: boolean;
+  footerShowName?: boolean;
+  footerShowEmail?: boolean;
+  footerCustomText?: string;
+  experienceOrder?: "role-company" | "company-role";
+  educationOrder?: "degree-school" | "school-degree";
+  skillsLayout?: SkillsDisplayStyle;
+  skillsColumns?: 1 | 2 | 3;
 }
 
 export interface CvTemplatePreset {

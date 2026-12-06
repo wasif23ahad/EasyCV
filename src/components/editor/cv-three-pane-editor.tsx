@@ -6,12 +6,14 @@ import {
   AlertTriangle,
   ArrowDown,
   ArrowUp,
+  ArrowUpDown,
   Award,
   BadgeCheck,
   BookOpen,
   Briefcase,
   Check,
   ChevronDown,
+  Copy,
   Eye,
   EyeOff,
   FileDown,
@@ -24,6 +26,7 @@ import {
   HeartHandshake,
   Layers,
   LayoutGrid,
+  Library,
   Mail,
   MapPin,
   Palette,
@@ -33,6 +36,8 @@ import {
   Redo2,
   RefreshCw,
   Save,
+  Scissors,
+  Sparkles,
   Trash2,
   Undo2,
   UserPlus,
@@ -40,6 +45,7 @@ import {
   Wrench,
 } from "lucide-react";
 import { CvPaginatedPreview } from "@/components/cv/cv-paginated-preview";
+import { StudioNavTrigger } from "@/components/shell/app-shell";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -48,8 +54,16 @@ import {
   CollapsibleContent,
   CollapsibleTrigger,
 } from "@/components/ui/collapsible";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
-import { StudioNavTrigger } from "@/components/shell/app-shell";
+import { Label } from "@/components/ui/label";
 import { NativeSelect } from "@/components/ui/native-select";
 import {
   Tooltip,
@@ -59,28 +73,40 @@ import {
 } from "@/components/ui/tooltip";
 import {
   SECTION_TYPES,
+  SKILLS_DISPLAY_STYLES,
   type CvDocument,
+  type CvEntry,
   type CvSection,
   type CvSectionType,
   type CvStyleOverrides,
+  type SkillsDisplayStyle,
 } from "@/lib/cv/schema";
 import {
   SECTION_LABELS,
-  createDefaultSection,
+  canSortSectionByDate,
+  createClientEntityId,
+  createCustomTitledSection,
+  createDefaultEntry,
   createHistoryState,
   createStarterCvDocument,
+  duplicateCvEntry,
+  getEntryDisplaySummary,
   pushHistory,
   redoHistory,
   reorderItems,
+  sortSectionEntriesByDate,
   undoHistory,
 } from "@/lib/cv/editor-helpers";
 import type { CvOmittedMasterEntry } from "@/lib/cv/diff";
 import { DEFAULT_TEMPLATE_ID } from "@/lib/cv/templates";
 import { loadGuestDraft, saveGuestDraft } from "@/lib/editor/guest-draft";
 import { cn } from "@/lib/utils";
+import { AddContentDialog } from "./add-content-dialog";
 import { DesignPanel } from "./design-panel";
 import { DiffPanel } from "./diff-panel";
-import { BasicsForm, SectionEntriesForm } from "./section-forms";
+import { EntryEditorView } from "./entry-editor-view";
+import { PickFromMasterDialog } from "./pick-from-master-dialog";
+import { BasicsForm } from "./section-forms";
 
 interface EditorSnapshot {
   title: string;
@@ -94,6 +120,12 @@ export interface StoredValidationWarning {
   path?: string;
   message?: string;
   suggestion?: string;
+}
+
+export interface SwitcherVersionItem {
+  id: string;
+  title: string;
+  templateId: string;
 }
 
 export interface CvThreePaneEditorProps {
@@ -110,6 +142,7 @@ export interface CvThreePaneEditorProps {
   targetJobTitle?: string | null;
   targetCompany?: string | null;
   initialWarnings?: StoredValidationWarning[];
+  allVersions?: readonly SwitcherVersionItem[];
 }
 
 type SaveStatus =
@@ -161,6 +194,7 @@ export function CvThreePaneEditor({
   targetJobTitle,
   targetCompany,
   initialWarnings = [],
+  allVersions = [],
 }: CvThreePaneEditorProps) {
   const [history, setHistory] = useState(() =>
     createHistoryState<EditorSnapshot>({
@@ -178,8 +212,21 @@ export function CvThreePaneEditor({
   const [expandedSectionId, setExpandedSectionId] = useState<string | null>(
     null,
   );
+  const [editingEntry, setEditingEntry] = useState<{
+    sectionId: string;
+    entryId: string;
+  } | null>(null);
+  const [addContentOpen, setAddContentOpen] = useState(false);
+  const [masterPickerSectionType, setMasterPickerSectionType] = useState<
+    CvSectionType | null | undefined
+  >(undefined);
+
   const [previewScale, setPreviewScale] = useState<number>(0.68);
   const [sectionDragIndex, setSectionDragIndex] = useState<number | null>(null);
+  const [entryDrag, setEntryDrag] = useState<{
+    sectionId: string;
+    index: number;
+  } | null>(null);
   const [addSectionType, setAddSectionType] =
     useState<CvSectionType>("projects");
 
@@ -424,8 +471,11 @@ export function CvThreePaneEditor({
     };
   }, [current, mode, persistNow, saveStatus]);
 
-  function handleAddSection() {
-    const newSection = createDefaultSection(addSectionType);
+  function handleAddSection(
+    type: CvSectionType = addSectionType,
+    customTitle?: string,
+  ) {
+    const newSection = createCustomTitledSection(type, customTitle);
     commitChange((prev) => ({
       ...prev,
       document: {
@@ -433,6 +483,7 @@ export function CvThreePaneEditor({
         sections: [...prev.document.sections, newSection],
       },
     }));
+    setEditingEntry(null);
     setExpandedSectionId(newSection.id);
     setActiveTab("content");
   }
@@ -459,6 +510,20 @@ export function CvThreePaneEditor({
     }));
   }
 
+  function handleTogglePageBreak(sectionId: string) {
+    commitChange((prev) => ({
+      ...prev,
+      document: {
+        ...prev.document,
+        sections: prev.document.sections.map((s) =>
+          s.id === sectionId
+            ? { ...s, pageBreakBefore: !s.pageBreakBefore }
+            : s,
+        ),
+      },
+    }));
+  }
+
   function handleDeleteSection(sectionId: string) {
     commitChange((prev) => ({
       ...prev,
@@ -469,6 +534,9 @@ export function CvThreePaneEditor({
     }));
     if (expandedSectionId === sectionId) {
       setExpandedSectionId(null);
+    }
+    if (editingEntry?.sectionId === sectionId) {
+      setEditingEntry(null);
     }
   }
 
@@ -484,22 +552,91 @@ export function CvThreePaneEditor({
     }));
   }
 
-  function handleRestoreOmittedEntry(omitted: CvOmittedMasterEntry) {
-    const restoredEntry = {
-      ...omitted.entry,
-      sourceEntryId: omitted.entry.id,
-    };
+  function handleAddEntryToSection(section: CvSection) {
+    const fresh = createDefaultEntry(section.type);
+    const updated = {
+      ...section,
+      entries: [...section.entries, fresh],
+    } as CvSection;
+    handleUpdateSection(updated);
+    setExpandedSectionId(section.id);
+    setEditingEntry({ sectionId: section.id, entryId: fresh.id });
+  }
+
+  function handlePatchEntry(
+    sectionId: string,
+    entryId: string,
+    patch: Record<string, unknown>,
+  ) {
+    commitChange((prev) => ({
+      ...prev,
+      document: {
+        ...prev.document,
+        sections: prev.document.sections.map((sec) => {
+          if (sec.id !== sectionId) return sec;
+          return {
+            ...sec,
+            entries: sec.entries.map((entry) =>
+              entry.id === entryId ? ({ ...entry, ...patch } as CvEntry) : entry,
+            ),
+          } as CvSection;
+        }),
+      },
+    }));
+  }
+
+  function handleDuplicateEntry(section: CvSection, entry: CvEntry) {
+    const copy = duplicateCvEntry(section.type, entry);
+    const idx = section.entries.findIndex((e) => e.id === entry.id);
+    const nextEntries = [...section.entries];
+    nextEntries.splice(idx >= 0 ? idx + 1 : nextEntries.length, 0, copy);
+    handleUpdateSection({ ...section, entries: nextEntries } as CvSection);
+    setEditingEntry({ sectionId: section.id, entryId: copy.id });
+  }
+
+  function handleDeleteEntry(section: CvSection, entryId: string) {
+    handleUpdateSection({
+      ...section,
+      entries: section.entries.filter((e) => e.id !== entryId),
+    } as CvSection);
+    if (editingEntry?.entryId === entryId) {
+      setEditingEntry(null);
+    }
+  }
+
+  function handleMoveEntryInSection(
+    section: CvSection,
+    fromIndex: number,
+    toIndex: number,
+  ) {
+    handleUpdateSection({
+      ...section,
+      entries: reorderItems<CvEntry>(section.entries, fromIndex, toIndex),
+    } as CvSection);
+  }
+
+  function handleIncludeEntryFromMaster(payload: {
+    sectionType: CvSectionType;
+    sectionTitle: string;
+    entry: CvEntry;
+  }) {
+    const cloned = structuredClone(payload.entry);
+    cloned.id = createClientEntityId(payload.sectionType.slice(0, 3));
+    cloned.sourceEntryId = payload.entry.id;
+    cloned.hidden = false;
 
     commitChange((prev) => {
       const existingIndex = prev.document.sections.findIndex(
-        (s) => s.type === omitted.sectionType,
+        (s) => s.type === payload.sectionType,
       );
       if (existingIndex === -1) {
-        const created = createDefaultSection(omitted.sectionType);
+        const created = createCustomTitledSection(
+          payload.sectionType,
+          payload.sectionTitle,
+        );
         const withEntry = {
           ...created,
-          title: omitted.sectionTitle,
-          entries: [restoredEntry],
+          entries: [cloned],
         } as CvSection;
         return {
           ...prev,
@@ -518,7 +655,7 @@ export function CvThreePaneEditor({
             idx === existingIndex
               ? ({
                   ...sec,
-                  entries: [...sec.entries, restoredEntry],
+                  entries: [...sec.entries, cloned],
                 } as CvSection)
               : sec,
           ),
@@ -526,6 +663,22 @@ export function CvThreePaneEditor({
       };
     });
   }
+
+  function handleRestoreOmittedEntry(omitted: CvOmittedMasterEntry) {
+    handleIncludeEntryFromMaster({
+      sectionType: omitted.sectionType,
+      sectionTitle: omitted.sectionTitle,
+      entry: omitted.entry,
+    });
+  }
+
+  const focusedSection = editingEntry
+    ? current.document.sections.find((s) => s.id === editingEntry.sectionId)
+    : undefined;
+  const focusedEntry =
+    focusedSection && editingEntry
+      ? focusedSection.entries.find((e) => e.id === editingEntry.entryId)
+      : undefined;
 
   const pdfViewHref =
     mode === "version" && versionId
@@ -620,17 +773,85 @@ export function CvThreePaneEditor({
             </div>
           </div>
 
-          {/* Right Document Title, Status & Primary CTA */}
+          {/* Right Document Switcher / Title, Status & Primary CTA */}
           <div className="flex flex-wrap items-center gap-2">
             {mode === "version" ? (
-              <Input
-                aria-label="CV version title"
-                value={current.title}
-                onChange={(e) =>
-                  commitChange((prev) => ({ ...prev, title: e.target.value }))
-                }
-                className="h-9 w-52 rounded-xl border-border/80 bg-muted/40 text-xs font-semibold sm:w-60"
-              />
+              <div className="flex items-center gap-1">
+                <Input
+                  aria-label="CV version title"
+                  value={current.title}
+                  onChange={(e) =>
+                    commitChange((prev) => ({ ...prev, title: e.target.value }))
+                  }
+                  className="h-9 w-48 rounded-xl border-border/80 bg-muted/40 text-xs font-semibold sm:w-56"
+                />
+                {allVersions.length > 0 ? (
+                  <DropdownMenu>
+                    <DropdownMenuTrigger asChild>
+                      <Button
+                        type="button"
+                        size="icon"
+                        variant="outline"
+                        className="size-9 rounded-xl"
+                        aria-label="Switch resume"
+                        title="Switch resume"
+                      >
+                        <ChevronDown className="size-3.5" />
+                      </Button>
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent align="end" className="w-60 rounded-xl">
+                      <DropdownMenuLabel className="text-xs text-muted-foreground">
+                        Switch Document
+                      </DropdownMenuLabel>
+                      <DropdownMenuItem asChild>
+                        <Link href="/master-cv">
+                          <FileText className="mr-2 size-3.5" />
+                          Master CV (Canonical)
+                        </Link>
+                      </DropdownMenuItem>
+                      <DropdownMenuSeparator />
+                      {allVersions.map((ver) => (
+                        <DropdownMenuItem key={ver.id} asChild>
+                          <Link
+                            href={`/versions/${ver.id}`}
+                            className={cn(
+                              ver.id === versionId && "font-semibold",
+                            )}
+                          >
+                            <span className="truncate">{ver.title}</span>
+                          </Link>
+                        </DropdownMenuItem>
+                      ))}
+                    </DropdownMenuContent>
+                  </DropdownMenu>
+                ) : null}
+              </div>
+            ) : mode === "master" && allVersions.length > 0 ? (
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    className="h-9 rounded-xl bg-muted/50 px-3 text-xs font-semibold"
+                  >
+                    <span>Master CV</span>
+                    <ChevronDown className="size-3.5 text-muted-foreground" />
+                  </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end" className="w-60 rounded-xl">
+                  <DropdownMenuLabel className="text-xs text-muted-foreground">
+                    Switch to Tailored Version
+                  </DropdownMenuLabel>
+                  {allVersions.map((ver) => (
+                    <DropdownMenuItem key={ver.id} asChild>
+                      <Link href={`/versions/${ver.id}`}>
+                        <span className="truncate">{ver.title}</span>
+                      </Link>
+                    </DropdownMenuItem>
+                  ))}
+                </DropdownMenuContent>
+              </DropdownMenu>
             ) : (
               <Badge
                 variant="secondary"
@@ -654,6 +875,7 @@ export function CvThreePaneEditor({
                 data-testid="version-origin-ai-badge"
                 className="h-7 rounded-full bg-indigo-100 px-2.5 text-[11px] font-medium text-indigo-800 hover:bg-indigo-100"
               >
+                <Sparkles className="size-3" />
                 Tailored via MCP
                 {policyVersion ? ` · Policy v${policyVersion}` : ""}
               </Badge>
@@ -853,7 +1075,7 @@ export function CvThreePaneEditor({
 
         {/* 2-Column Studio Workspace */}
         <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,0.95fr)_minmax(420px,1.05fr)]">
-          {/* Left Column: Content Cards / Customize Studio / Diff + Floating Undo/Redo */}
+          {/* Left Column: Content Cards / Focused Entry Editor / Customize Studio / Diff */}
           <div className="relative flex min-w-0 flex-col gap-3.5 pb-14">
             {activeTab === "design" ? (
               <DesignPanel
@@ -868,6 +1090,8 @@ export function CvThreePaneEditor({
                 sections={current.document.sections}
                 onMoveSection={handleMoveSection}
                 onToggleSectionVisible={handleToggleSectionVisible}
+                onTogglePageBreak={handleTogglePageBreak}
+                hasPhoto={Boolean(current.document.basics.photoUrl)}
               />
             ) : activeTab === "diff" && masterDocument ? (
               <Card className="rounded-2xl border-border/80 bg-white p-5 shadow-xs">
@@ -877,6 +1101,21 @@ export function CvThreePaneEditor({
                   onRestoreEntry={handleRestoreOmittedEntry}
                 />
               </Card>
+            ) : focusedSection && focusedEntry ? (
+              <EntryEditorView
+                section={focusedSection}
+                entry={focusedEntry}
+                onPatchEntry={(patch) =>
+                  handlePatchEntry(focusedSection.id, focusedEntry.id, patch)
+                }
+                onDuplicate={() =>
+                  handleDuplicateEntry(focusedSection, focusedEntry)
+                }
+                onDelete={() =>
+                  handleDeleteEntry(focusedSection, focusedEntry.id)
+                }
+                onDone={() => setEditingEntry(null)}
+              />
             ) : (
               <>
                 {/* Personal Details Summary + Collapsible Form Card */}
@@ -921,20 +1160,30 @@ export function CvThreePaneEditor({
                         </div>
                       </div>
 
-                      <CollapsibleTrigger asChild>
-                        <Button
-                          type="button"
-                          size="icon"
-                          aria-label={
-                            basicsExpanded
-                              ? "Collapse personal details"
-                              : "Edit personal details"
-                          }
-                          className="size-9 shrink-0 rounded-full bg-[var(--studio-accent)] text-[var(--studio-accent-foreground)] shadow-xs hover:bg-[var(--studio-accent)]/90"
-                        >
-                          <PenLine className="size-4" />
-                        </Button>
-                      </CollapsibleTrigger>
+                      <div className="flex items-center gap-2.5">
+                        {current.document.basics.photoUrl ? (
+                          // eslint-disable-next-line @next/next/no-img-element
+                          <img
+                            src={current.document.basics.photoUrl}
+                            alt="Profile"
+                            className="size-11 rounded-full object-cover ring-1 ring-border"
+                          />
+                        ) : null}
+                        <CollapsibleTrigger asChild>
+                          <Button
+                            type="button"
+                            size="icon"
+                            aria-label={
+                              basicsExpanded
+                                ? "Collapse personal details"
+                                : "Edit personal details"
+                            }
+                            className="size-9 shrink-0 rounded-full bg-[var(--studio-accent)] text-[var(--studio-accent-foreground)] shadow-xs hover:bg-[var(--studio-accent)]/90"
+                          >
+                            <PenLine className="size-4" />
+                          </Button>
+                        </CollapsibleTrigger>
+                      </div>
                     </div>
 
                     <CollapsibleContent>
@@ -947,17 +1196,42 @@ export function CvThreePaneEditor({
                               document: { ...prev.document, basics },
                             }))
                           }
+                          onEnablePhoto={() =>
+                            commitChange((prev) => ({
+                              ...prev,
+                              styleOverrides: {
+                                ...(prev.styleOverrides ?? {}),
+                                showPhoto: true,
+                              },
+                            }))
+                          }
                         />
+                        <div className="mt-4 flex justify-end border-t border-border/60 pt-3">
+                          <Button
+                            type="button"
+                            size="sm"
+                            className="rounded-xl px-4"
+                            onClick={() => setBasicsExpanded(false)}
+                          >
+                            <Check className="size-3.5" />
+                            Done
+                          </Button>
+                        </div>
                       </div>
                     </CollapsibleContent>
                   </Collapsible>
                 </Card>
 
-                {/* Stacked Accordion Section Cards */}
+                {/* Stacked Accordion Section Cards with Compact Dynamic Entry Rows */}
                 <div className="space-y-3" data-testid="section-nav-list">
                   {current.document.sections.map((section, idx) => {
                     const isOpen = expandedSectionId === section.id;
                     const Icon = getSectionIcon(section.type);
+                    const totalCount = section.entries.length;
+                    const activeCount = section.entries.filter(
+                      (e) => !e.hidden,
+                    ).length;
+                    const allHidden = totalCount > 0 && activeCount === 0;
 
                     return (
                       <Card
@@ -978,7 +1252,7 @@ export function CvThreePaneEditor({
                         onDragEnd={() => setSectionDragIndex(null)}
                         className={cn(
                           "overflow-hidden rounded-2xl border-border/80 bg-white shadow-xs transition-all",
-                          section.visible === false && "opacity-60",
+                          (section.visible === false || allHidden) && "opacity-65",
                         )}
                       >
                         <Collapsible
@@ -1004,11 +1278,22 @@ export function CvThreePaneEditor({
                                 <span className="min-w-0 flex-1 truncate text-[15px] font-semibold text-foreground">
                                   {section.title}
                                 </span>
+                                {section.pageBreakBefore ? (
+                                  <Badge
+                                    variant="outline"
+                                    className="hidden rounded-full border-indigo-200 bg-indigo-50 px-2 py-0 text-[10px] text-indigo-700 sm:inline-flex"
+                                  >
+                                    <Scissors className="size-2.5" />
+                                    New page
+                                  </Badge>
+                                ) : null}
                                 <Badge
                                   variant="secondary"
                                   className="rounded-full bg-muted/80 px-2 py-0 text-[11px] font-medium text-muted-foreground"
                                 >
-                                  {section.entries.length}
+                                  {activeCount === totalCount
+                                    ? totalCount
+                                    : `${activeCount}/${totalCount}`}
                                 </Badge>
                               </button>
                             </CollapsibleTrigger>
@@ -1092,11 +1377,326 @@ export function CvThreePaneEditor({
                           </div>
 
                           <CollapsibleContent>
-                            <div className="border-t border-border/70 px-5 pt-4 pb-5">
-                              <SectionEntriesForm
-                                section={section}
-                                onChangeSection={handleUpdateSection}
-                              />
+                            <div className="space-y-3 border-t border-border/70 px-4 pt-3.5 pb-4">
+                              {/* Inline Section Heading + Quick Tools */}
+                              <div className="flex flex-wrap items-end gap-2">
+                                <div className="min-w-[160px] flex-1 space-y-1">
+                                  <Label
+                                    htmlFor={`section-heading-${section.id}`}
+                                    className="text-[11px] font-semibold text-muted-foreground"
+                                  >
+                                    Section heading
+                                  </Label>
+                                  <Input
+                                    id={`section-heading-${section.id}`}
+                                    value={section.title}
+                                    onChange={(e) =>
+                                      handleUpdateSection({
+                                        ...section,
+                                        title: e.target.value || section.title,
+                                      })
+                                    }
+                                    className="h-8 rounded-lg text-xs font-medium"
+                                  />
+                                </div>
+
+                                {canSortSectionByDate(section.type) &&
+                                section.entries.length > 1 ? (
+                                  <Button
+                                    type="button"
+                                    size="sm"
+                                    variant="outline"
+                                    className="h-8 rounded-lg text-xs"
+                                    onClick={() =>
+                                      handleUpdateSection(
+                                        sortSectionEntriesByDate(section),
+                                      )
+                                    }
+                                  >
+                                    <ArrowUpDown className="size-3" />
+                                    Sort by date
+                                  </Button>
+                                ) : null}
+
+                                <Button
+                                  type="button"
+                                  size="sm"
+                                  variant={
+                                    section.pageBreakBefore
+                                      ? "secondary"
+                                      : "outline"
+                                  }
+                                  className="h-8 rounded-lg text-xs"
+                                  onClick={() =>
+                                    handleTogglePageBreak(section.id)
+                                  }
+                                >
+                                  <Scissors className="size-3" />
+                                  {section.pageBreakBefore
+                                    ? "Page break ON"
+                                    : "Page break"}
+                                </Button>
+                              </div>
+
+                              {/* Inline Skills Section Display Controls */}
+                              {section.type === "skills" ? (
+                                <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-muted/45 px-3 py-2 text-xs">
+                                  <span className="font-medium text-muted-foreground">
+                                    Skills style
+                                  </span>
+                                  <div className="flex flex-wrap items-center gap-1.5">
+                                    {SKILLS_DISPLAY_STYLES.map((st) => {
+                                      const active =
+                                        (section.displayStyle ?? "grouped") ===
+                                        st;
+                                      return (
+                                        <button
+                                          key={st}
+                                          type="button"
+                                          onClick={() =>
+                                            handleUpdateSection({
+                                              ...section,
+                                              displayStyle:
+                                                st as SkillsDisplayStyle,
+                                            })
+                                          }
+                                          className={cn(
+                                            "rounded-lg px-2 py-0.5 text-[11px] font-medium capitalize transition-colors",
+                                            active
+                                              ? "bg-primary text-primary-foreground"
+                                              : "bg-white text-foreground/80 hover:bg-muted",
+                                          )}
+                                        >
+                                          {st}
+                                        </button>
+                                      );
+                                    })}
+                                    <span className="mx-1 text-border">|</span>
+                                    {([1, 2, 3] as const).map((cols) => {
+                                      const active =
+                                        (section.columns ?? 1) === cols;
+                                      return (
+                                        <button
+                                          key={cols}
+                                          type="button"
+                                          onClick={() =>
+                                            handleUpdateSection({
+                                              ...section,
+                                              columns: cols,
+                                            })
+                                          }
+                                          className={cn(
+                                            "rounded-lg px-2 py-0.5 text-[11px] font-medium transition-colors",
+                                            active
+                                              ? "bg-indigo-600 text-white"
+                                              : "bg-white text-foreground/80 hover:bg-muted",
+                                          )}
+                                        >
+                                          {cols} col
+                                        </button>
+                                      );
+                                    })}
+                                  </div>
+                                </div>
+                              ) : null}
+
+                              {/* Compact Draggable Dynamic Entry Rows */}
+                              {section.entries.length === 0 ? (
+                                <p className="rounded-xl border border-dashed py-5 text-center text-xs text-muted-foreground">
+                                  No entries yet. Add an entry or pick from your
+                                  Master CV below.
+                                </p>
+                              ) : (
+                                <div className="space-y-1.5">
+                                  {section.entries.map((entry, entryIdx) => {
+                                    const summary = getEntryDisplaySummary(
+                                      section.type,
+                                      entry,
+                                    );
+                                    const isHidden = entry.hidden === true;
+
+                                    return (
+                                      <div
+                                        key={entry.id}
+                                        data-editor-entry-id={entry.id}
+                                        draggable
+                                        onDragStart={() =>
+                                          setEntryDrag({
+                                            sectionId: section.id,
+                                            index: entryIdx,
+                                          })
+                                        }
+                                        onDragOver={(ev) => ev.preventDefault()}
+                                        onDrop={() => {
+                                          if (
+                                            entryDrag &&
+                                            entryDrag.sectionId === section.id &&
+                                            entryDrag.index !== entryIdx
+                                          ) {
+                                            handleMoveEntryInSection(
+                                              section,
+                                              entryDrag.index,
+                                              entryIdx,
+                                            );
+                                          }
+                                          setEntryDrag(null);
+                                        }}
+                                        onDragEnd={() => setEntryDrag(null)}
+                                        className={cn(
+                                          "group flex items-center gap-2 rounded-xl border px-2.5 py-2 transition-colors",
+                                          isHidden
+                                            ? "border-dashed border-border/80 bg-muted/35 text-muted-foreground"
+                                            : "border-border/80 bg-white hover:border-foreground/25 hover:bg-muted/20",
+                                        )}
+                                      >
+                                        <GripVertical
+                                          className="size-3.5 shrink-0 cursor-grab text-muted-foreground/45"
+                                          aria-hidden="true"
+                                        />
+
+                                        <button
+                                          type="button"
+                                          onClick={() =>
+                                            setEditingEntry({
+                                              sectionId: section.id,
+                                              entryId: entry.id,
+                                            })
+                                          }
+                                          className="min-w-0 flex-1 text-left"
+                                        >
+                                          <div className="flex items-center gap-1.5">
+                                            <span
+                                              className={cn(
+                                                "truncate text-xs font-semibold",
+                                                isHidden
+                                                  ? "line-through text-muted-foreground"
+                                                  : "text-foreground",
+                                              )}
+                                            >
+                                              {summary.title}
+                                            </span>
+                                            {isHidden ? (
+                                              <Badge
+                                                variant="secondary"
+                                                className="shrink-0 rounded-full px-1.5 py-0 text-[10px] font-normal"
+                                              >
+                                                Hidden
+                                              </Badge>
+                                            ) : null}
+                                          </div>
+                                          {summary.subtitle || summary.meta ? (
+                                            <p className="truncate text-[11px] text-muted-foreground">
+                                              {[summary.subtitle, summary.meta]
+                                                .filter(Boolean)
+                                                .join(" · ")}
+                                            </p>
+                                          ) : null}
+                                        </button>
+
+                                        <div className="flex shrink-0 items-center gap-0.5">
+                                          <Button
+                                            type="button"
+                                            size="icon"
+                                            variant="ghost"
+                                            className={cn(
+                                              "size-7 rounded-lg",
+                                              isHidden
+                                                ? "text-muted-foreground hover:text-foreground"
+                                                : "text-foreground/75 hover:text-foreground",
+                                            )}
+                                            aria-label={
+                                              isHidden
+                                                ? `Include ${summary.title} in CV`
+                                                : `Hide ${summary.title} from CV`
+                                            }
+                                            title={
+                                              isHidden
+                                                ? "Include in CV"
+                                                : "Hide from CV (keeps saved)"
+                                            }
+                                            onClick={() =>
+                                              handlePatchEntry(
+                                                section.id,
+                                                entry.id,
+                                                { hidden: !isHidden },
+                                              )
+                                            }
+                                          >
+                                            {isHidden ? (
+                                              <EyeOff className="size-3.5" />
+                                            ) : (
+                                              <Eye className="size-3.5" />
+                                            )}
+                                          </Button>
+
+                                          <Button
+                                            type="button"
+                                            size="icon"
+                                            variant="ghost"
+                                            className="size-7 rounded-lg text-muted-foreground hover:text-foreground"
+                                            aria-label={`Duplicate ${summary.title}`}
+                                            onClick={() =>
+                                              handleDuplicateEntry(
+                                                section,
+                                                entry,
+                                              )
+                                            }
+                                          >
+                                            <Copy className="size-3" />
+                                          </Button>
+
+                                          <Button
+                                            type="button"
+                                            size="icon"
+                                            variant="ghost"
+                                            className="size-7 rounded-lg text-muted-foreground hover:text-destructive"
+                                            aria-label={`Delete ${summary.title}`}
+                                            onClick={() =>
+                                              handleDeleteEntry(
+                                                section,
+                                                entry.id,
+                                              )
+                                            }
+                                          >
+                                            <Trash2 className="size-3" />
+                                          </Button>
+                                        </div>
+                                      </div>
+                                    );
+                                  })}
+                                </div>
+                              )}
+
+                              {/* Card Footer: + Add Entry & + Pick from Master CV */}
+                              <div className="flex flex-wrap items-center gap-2 pt-1">
+                                <Button
+                                  type="button"
+                                  size="sm"
+                                  variant="outline"
+                                  className="h-8 flex-1 rounded-xl border-dashed bg-muted/20 text-xs font-medium hover:bg-muted/50"
+                                  onClick={() =>
+                                    handleAddEntryToSection(section)
+                                  }
+                                >
+                                  <Plus className="size-3.5" />
+                                  Add entry
+                                </Button>
+
+                                {mode === "version" && masterDocument ? (
+                                  <Button
+                                    type="button"
+                                    size="sm"
+                                    variant="outline"
+                                    className="h-8 rounded-xl bg-white text-xs"
+                                    onClick={() =>
+                                      setMasterPickerSectionType(section.type)
+                                    }
+                                  >
+                                    <Library className="size-3.5 text-indigo-600" />
+                                    Pick from Master CV
+                                  </Button>
+                                ) : null}
+                              </div>
                             </div>
                           </CollapsibleContent>
                         </Collapsible>
@@ -1105,34 +1705,60 @@ export function CvThreePaneEditor({
                   })}
                 </div>
 
-                {/* Add Section Control Bar */}
-                <Card className="flex flex-wrap items-center gap-2.5 rounded-2xl border-dashed border-foreground/20 bg-white/75 p-3.5 shadow-none">
-                  <NativeSelect
-                    aria-label="Section type to add"
-                    wrapperClassName="min-w-[180px] flex-1"
-                    className="h-9 rounded-xl bg-white text-xs font-medium"
-                    value={addSectionType}
-                    onChange={(e) =>
-                      setAddSectionType(e.target.value as CvSectionType)
-                    }
-                  >
-                    {SECTION_TYPES.map((type) => (
-                      <option key={type} value={type}>
-                        {SECTION_LABELS[type]}
-                      </option>
-                    ))}
-                  </NativeSelect>
+                {/* Add Content Modal Trigger + Quick Add Section Bar */}
+                <Card className="space-y-3 rounded-2xl border-dashed border-foreground/20 bg-white/80 p-3.5 shadow-none">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <Button
+                      type="button"
+                      size="sm"
+                      className="h-9 flex-1 rounded-xl font-semibold shadow-xs"
+                      onClick={() => setAddContentOpen(true)}
+                    >
+                      <Plus className="size-4" />
+                      Add Content
+                    </Button>
+                    {mode === "version" && masterDocument ? (
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="outline"
+                        className="h-9 rounded-xl bg-white"
+                        onClick={() => setMasterPickerSectionType(null)}
+                      >
+                        <Library className="size-3.5 text-indigo-600" />
+                        Pick from Master CV
+                      </Button>
+                    ) : null}
+                  </div>
 
-                  <Button
-                    type="button"
-                    size="sm"
-                    variant="default"
-                    className="h-9 rounded-xl px-4"
-                    onClick={handleAddSection}
-                  >
-                    <Plus className="size-4" />
-                    Add section
-                  </Button>
+                  <div className="flex flex-wrap items-center gap-2 border-t border-border/60 pt-2.5">
+                    <NativeSelect
+                      aria-label="Section type to add"
+                      wrapperClassName="min-w-[160px] flex-1"
+                      className="h-8 rounded-lg bg-white text-xs"
+                      value={addSectionType}
+                      onChange={(e) =>
+                        setAddSectionType(e.target.value as CvSectionType)
+                      }
+                    >
+                      {SECTION_TYPES.map((type) => (
+                        <option key={type} value={type}>
+                          {SECTION_LABELS[type]}
+                        </option>
+                      ))}
+                    </NativeSelect>
+
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      className="h-8 rounded-lg bg-white px-3 text-xs"
+                      onClick={() => handleAddSection(addSectionType)}
+                    >
+                      <Plus className="size-3.5" />
+                      Add section
+                    </Button>
+                  </div>
                 </Card>
               </>
             )}
@@ -1216,6 +1842,28 @@ export function CvThreePaneEditor({
             </div>
           </section>
         </div>
+
+        {/* Modals */}
+        <AddContentDialog
+          open={addContentOpen}
+          onOpenChange={setAddContentOpen}
+          existingSections={current.document.sections}
+          onAddSection={(type, title) => handleAddSection(type, title)}
+          showImportLink={mode !== "guest"}
+        />
+
+        {mode === "version" && masterDocument ? (
+          <PickFromMasterDialog
+            open={masterPickerSectionType !== undefined}
+            onOpenChange={(open) => {
+              if (!open) setMasterPickerSectionType(undefined);
+            }}
+            masterDocument={masterDocument}
+            currentDocument={current.document}
+            filterSectionType={masterPickerSectionType ?? null}
+            onIncludeEntry={handleIncludeEntryFromMaster}
+          />
+        ) : null}
       </div>
     </TooltipProvider>
   );

@@ -12,14 +12,14 @@ import {
 } from "./index";
 
 describe("CV template registry and presets", () => {
-  it("ships 13 original presets covering all 4 layout primitives with unique IDs and names", () => {
+  it("ships 18 original presets covering all 4 layout primitives with unique IDs and names", () => {
     const presets = listTemplates();
-    expect(presets).toHaveLength(13);
+    expect(presets).toHaveLength(18);
 
     const ids = new Set(presets.map((p) => p.id));
     const names = new Set(presets.map((p) => p.name));
-    expect(ids.size).toBe(13);
-    expect(names.size).toBe(13);
+    expect(ids.size).toBe(18);
+    expect(names.size).toBe(18);
 
     const academic = getTemplateById("classic-academic");
     expect(academic).toMatchObject({
@@ -96,17 +96,42 @@ describe("CV template registry and presets", () => {
     expect(resolved.accentColor).toBe("#0f766e");
   });
 
-  it("supports optional entryStyle, headingCase, and sectionSpacingMm style overrides", () => {
+  it("supports optional dynamic style overrides including typography boosts, entry layouts, and skills styles", () => {
     const parsed = cvStyleOverridesSchema.parse({
       entryStyle: "academic",
       headingCase: "capitalize",
       sectionSpacingMm: 6.5,
+      dateFormat: "MM/YYYY",
+      nameSizeBoostPt: 12,
+      headlineSizeBoostPt: 2,
+      headingSizeBoostPt: 1.5,
+      entryTitleSizeBoostPt: 1,
+      columnRatio: 34,
+      dateLocationPosition: "right",
+      subtitlePlacement: "below",
+      subtitleStyle: "italic",
+      bulletStyle: "hyphen",
+      dateLocationOrder: "location-first",
+      headingIcons: "outline",
+      accentTargets: { headings: true, links: true, name: false },
+      headerSeparator: "pipe",
+      linkUnderline: true,
+      linkShowIcon: true,
+      footerShowName: true,
+      footerCustomText: "Confidential Portfolio",
+      skillsLayout: "pills",
+      skillsColumns: 2,
     });
 
     const resolved = resolveTemplateStyle("classic-clean", parsed);
     expect(resolved.entryStyle).toBe("academic");
     expect(resolved.headingCase).toBe("capitalize");
     expect(resolved.sectionSpacingMm).toBe(6.5);
+    expect(resolved.dateFormat).toBe("MM/YYYY");
+    expect(resolved.nameSizeBoostPt).toBe(12);
+    expect(resolved.skillsLayout).toBe("pills");
+    expect(resolved.skillsColumns).toBe(2);
+    expect(resolved.bulletStyle).toBe("hyphen");
 
     const invalidSpacing = cvStyleOverridesSchema.safeParse({
       sectionSpacingMm: 25,

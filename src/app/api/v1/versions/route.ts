@@ -7,6 +7,7 @@ import { scoreCv } from "@/lib/cv/score";
 import { getTemplateOrDefault } from "@/lib/cv/templates";
 import { validateCv } from "@/lib/cv/validate";
 import {
+  getCvVersionRow,
   getMasterCvSnapshot,
   insertCvVersion,
   listCvVersions,
@@ -18,6 +19,7 @@ export const dynamic = "force-dynamic";
 const createVersionSchema = z.object({
   title: z.string().trim().min(1).max(120).optional(),
   fromMaster: z.boolean().optional(),
+  duplicateFromVersionId: z.uuid().optional(),
   document: cvDocumentSchema.optional(),
   templateId: z.string().max(120).optional(),
   styleOverrides: cvStyleOverridesSchema.optional(),
@@ -77,15 +79,44 @@ export async function POST(request: Request): Promise<Response> {
   }
 
   const master = await getMasterCvSnapshot(userId);
-  const document =
-    parsed.data.fromMaster || !parsed.data.document
-      ? createVersionFromMasterDocument(master.document)
-      : parsed.data.document;
 
-  const templateId = getTemplateOrDefault(parsed.data.templateId).id;
+  let sourceVersion: Awaited<ReturnType<typeof getCvVersionRow>> = null;
+  if (parsed.data.duplicateFromVersionId) {
+    sourceVersion = await getCvVersionRow(
+      userId,
+      parsed.data.duplicateFromVersionId,
+    );
+    if (!sourceVersion) {
+      return Response.json(
+        { error: "source_version_not_found" },
+        { status: 404 },
+      );
+    }
+  }
+
+  const duplicatedDoc = sourceVersion
+    ? cvDocumentSchema.safeParse(sourceVersion.document)
+    : null;
+
+  const document =
+    duplicatedDoc && duplicatedDoc.success
+      ? structuredClone(duplicatedDoc.data)
+      : parsed.data.fromMaster || !parsed.data.document
+        ? createVersionFromMasterDocument(master.document)
+        : parsed.data.document;
+
+  const templateId = getTemplateOrDefault(
+    parsed.data.templateId ?? sourceVersion?.templateId,
+  ).id;
   const title =
     parsed.data.title ??
-    `Tailored CV (${new Date().toISOString().slice(0, 10)})`;
+    (sourceVersion
+      ? `${sourceVersion.title} (Copy)`
+      : `Tailored CV (${new Date().toISOString().slice(0, 10)})`);
+
+  const styleConfig =
+    (parsed.data.styleOverrides as Record<string, unknown> | undefined) ??
+    (sourceVersion?.styleConfig ?? null);
 
   const validation = validateCv(document, { masterCv: master.document });
   const score = scoreCv(document, { templateId });
@@ -95,9 +126,7 @@ export async function POST(request: Request): Promise<Response> {
     title,
     document,
     templateId,
-    styleConfig:
-      (parsed.data.styleOverrides as Record<string, unknown> | undefined) ??
-      null,
+    styleConfig,
     origin: "user",
     policyVersion: validation.policyVersion,
     validationWarnings: validation.warnings,
@@ -106,8 +135,10 @@ export async function POST(request: Request): Promise<Response> {
       jobDescriptionProvided: false,
       computedAt: new Date().toISOString(),
     },
-    targetJobTitle: parsed.data.targetJobTitle ?? null,
-    targetCompany: parsed.data.targetCompany ?? null,
+    targetJobTitle:
+      parsed.data.targetJobTitle ?? sourceVersion?.targetJobTitle ?? null,
+    targetCompany:
+      parsed.data.targetCompany ?? sourceVersion?.targetCompany ?? null,
     clientRequestId: null,
   });
 

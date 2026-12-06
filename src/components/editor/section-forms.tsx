@@ -1,16 +1,21 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import {
   ArrowDown,
   ArrowUp,
+  Bold,
+  Camera,
   Eye,
   EyeOff,
   GripVertical,
+  Italic,
   Link2,
   Plus,
   Trash2,
+  X,
 } from "lucide-react";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -21,17 +26,87 @@ import {
   type CvBasics,
   type CvEntry,
   type CvSection,
+  type CvSectionType,
   type LanguageProficiency,
 } from "@/lib/cv/schema";
 import { createDefaultEntry, reorderItems } from "@/lib/cv/editor-helpers";
 
+const QUICK_LINK_PRESETS = [
+  { label: "LinkedIn", placeholder: "https://linkedin.com/in/username" },
+  { label: "GitHub", placeholder: "https://github.com/username" },
+  { label: "Portfolio", placeholder: "https://yourportfolio.dev" },
+  { label: "Website", placeholder: "https://example.com" },
+  { label: "ORCID", placeholder: "https://orcid.org/0000-0000-0000-0000" },
+  { label: "Medium", placeholder: "https://medium.com/@username" },
+  { label: "X", placeholder: "https://x.com/username" },
+] as const;
+
+const QUICK_EXTRA_DETAIL_LABELS = [
+  "Nationality",
+  "Visa / Work Auth",
+  "Availability",
+  "Date of Birth",
+  "Pronouns",
+] as const;
+
+async function resizePhotoToDataUrl(file: File): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onerror = () => reject(new Error("Could not read image file."));
+    reader.onload = () => {
+      const img = new Image();
+      img.onerror = () => reject(new Error("Invalid image file."));
+      img.onload = () => {
+        const maxDim = 256;
+        const scale = Math.min(1, maxDim / Math.max(img.width, img.height));
+        const w = Math.max(1, Math.round(img.width * scale));
+        const h = Math.max(1, Math.round(img.height * scale));
+        const canvas = document.createElement("canvas");
+        canvas.width = w;
+        canvas.height = h;
+        const ctx = canvas.getContext("2d");
+        if (!ctx) {
+          reject(new Error("Canvas unavailable."));
+          return;
+        }
+        ctx.drawImage(img, 0, 0, w, h);
+        resolve(canvas.toDataURL("image/jpeg", 0.82));
+      };
+      img.src = String(reader.result);
+    };
+    reader.readAsDataURL(file);
+  });
+}
+
+function wrapTextareaSelection(
+  textarea: HTMLTextAreaElement | null,
+  currentValue: string,
+  prefix: string,
+  suffix: string,
+  placeholder: string,
+): string {
+  if (!textarea) {
+    return `${currentValue}${currentValue ? " " : ""}${prefix}${placeholder}${suffix}`;
+  }
+  const start = textarea.selectionStart ?? currentValue.length;
+  const end = textarea.selectionEnd ?? currentValue.length;
+  const selected = currentValue.slice(start, end) || placeholder;
+  return `${currentValue.slice(0, start)}${prefix}${selected}${suffix}${currentValue.slice(end)}`;
+}
+
 export function BasicsForm({
   basics,
   onChange,
+  onEnablePhoto,
 }: {
   basics: CvBasics;
   onChange: (next: CvBasics) => void;
+  onEnablePhoto?: () => void;
 }) {
+  const [linkDragIdx, setLinkDragIdx] = useState<number | null>(null);
+  const [photoError, setPhotoError] = useState<string | null>(null);
+  const photoInputRef = useRef<HTMLInputElement | null>(null);
+
   function updateField<K extends keyof CvBasics>(key: K, value: CvBasics[K]) {
     onChange({ ...basics, [key]: value });
   }
@@ -43,11 +118,8 @@ export function BasicsForm({
     updateField("links", nextLinks);
   }
 
-  function addLink() {
-    updateField("links", [
-      ...basics.links,
-      { label: "Portfolio", url: "https://example.com" },
-    ]);
+  function addLink(label = "Portfolio", url = "https://example.com") {
+    updateField("links", [...basics.links, { label, url }]);
   }
 
   function removeLink(index: number) {
@@ -57,14 +129,116 @@ export function BasicsForm({
     );
   }
 
+  function moveLink(from: number, to: number) {
+    updateField("links", reorderItems(basics.links, from, to));
+  }
+
+  const extraDetails = basics.extraDetails ?? [];
+
+  function addExtraDetail(label: string) {
+    updateField("extraDetails", [...extraDetails, { label, value: "" }]);
+  }
+
+  function updateExtraDetail(
+    index: number,
+    field: "label" | "value",
+    value: string,
+  ) {
+    const next = extraDetails.map((item, idx) =>
+      idx === index ? { ...item, [field]: value } : item,
+    );
+    updateField("extraDetails", next);
+  }
+
+  function removeExtraDetail(index: number) {
+    const next = extraDetails.filter((_, idx) => idx !== index);
+    updateField("extraDetails", next.length > 0 ? next : undefined);
+  }
+
+  async function handlePhotoUpload(file: File | undefined) {
+    if (!file) return;
+    setPhotoError(null);
+    if (!file.type.startsWith("image/")) {
+      setPhotoError("Please select a PNG, JPEG, or WebP image.");
+      return;
+    }
+    try {
+      const dataUrl = await resizePhotoToDataUrl(file);
+      updateField("photoUrl", dataUrl);
+      onEnablePhoto?.();
+    } catch {
+      setPhotoError("Could not process image file.");
+    }
+  }
+
   return (
     <div className="space-y-4">
-      <div>
-        <h2 className="text-base font-semibold">Contact &amp; Basics</h2>
-        <p className="text-xs text-muted-foreground">
-          Header identity and contact links rendered at the top of your CV.
-        </p>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h2 className="text-base font-semibold">Contact &amp; Basics</h2>
+          <p className="text-xs text-muted-foreground">
+            Header identity, contact links, optional details, and photo.
+          </p>
+        </div>
+
+        {/* Optional Profile Photo Upload */}
+        <div className="flex items-center gap-2">
+          <input
+            ref={photoInputRef}
+            type="file"
+            accept="image/png,image/jpeg,image/webp"
+            className="hidden"
+            onChange={(e) => {
+              void handlePhotoUpload(e.target.files?.[0]);
+              e.target.value = "";
+            }}
+          />
+          {basics.photoUrl ? (
+            <div className="flex items-center gap-2">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src={basics.photoUrl}
+                alt="Profile thumbnail"
+                className="size-9 rounded-full object-cover ring-1 ring-border"
+              />
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                className="h-8 rounded-xl text-xs"
+                onClick={() => photoInputRef.current?.click()}
+              >
+                Change
+              </Button>
+              <Button
+                type="button"
+                size="icon"
+                variant="ghost"
+                className="size-8 rounded-xl text-muted-foreground hover:text-destructive"
+                aria-label="Remove profile photo"
+                onClick={() => updateField("photoUrl", undefined)}
+              >
+                <X className="size-3.5" />
+              </Button>
+            </div>
+          ) : (
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              className="h-8 rounded-xl text-xs"
+              onClick={() => photoInputRef.current?.click()}
+            >
+              <Camera className="size-3.5" />
+              Add photo
+            </Button>
+          )}
+        </div>
       </div>
+
+      {photoError ? (
+        <p className="text-xs text-destructive">{photoError}</p>
+      ) : null}
 
       <div className="grid gap-3 sm:grid-cols-2">
         <div className="space-y-1">
@@ -119,10 +293,17 @@ export function BasicsForm({
         </div>
       </div>
 
+      {/* Drag-Reorderable Links */}
       <div className="space-y-2 pt-2">
         <div className="flex items-center justify-between">
           <Label>Links</Label>
-          <Button type="button" size="sm" variant="outline" onClick={addLink}>
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            className="h-8 rounded-xl text-xs"
+            onClick={() => addLink()}
+          >
             <Plus className="mr-1 h-3.5 w-3.5" />
             Add link
           </Button>
@@ -134,8 +315,22 @@ export function BasicsForm({
             {basics.links.map((link, idx) => (
               <div
                 key={`link-${idx}`}
-                className="grid grid-cols-[1fr_1.6fr_auto] items-center gap-2"
+                draggable
+                onDragStart={() => setLinkDragIdx(idx)}
+                onDragOver={(ev) => ev.preventDefault()}
+                onDrop={() => {
+                  if (linkDragIdx !== null && linkDragIdx !== idx) {
+                    moveLink(linkDragIdx, idx);
+                  }
+                  setLinkDragIdx(null);
+                }}
+                onDragEnd={() => setLinkDragIdx(null)}
+                className="grid grid-cols-[auto_0.9fr_1.5fr_auto] items-center gap-1.5"
               >
+                <GripVertical
+                  className="size-4 cursor-grab text-muted-foreground/50"
+                  aria-hidden="true"
+                />
                 <Input
                   aria-label={`Link label ${idx + 1}`}
                   value={link.label}
@@ -162,6 +357,176 @@ export function BasicsForm({
           </div>
         )}
       </div>
+
+      {/* Extra Personal Details */}
+      {extraDetails.length > 0 ? (
+        <div className="space-y-2 pt-1">
+          <Label>Additional Details</Label>
+          <div className="space-y-2">
+            {extraDetails.map((item, idx) => (
+              <div
+                key={`extra-${idx}`}
+                className="grid grid-cols-[0.9fr_1.5fr_auto] items-center gap-2"
+              >
+                <Input
+                  aria-label={`Detail label ${idx + 1}`}
+                  value={item.label}
+                  onChange={(e) =>
+                    updateExtraDetail(idx, "label", e.target.value)
+                  }
+                  placeholder="Nationality"
+                />
+                <Input
+                  aria-label={`Detail value ${idx + 1}`}
+                  value={item.value}
+                  onChange={(e) =>
+                    updateExtraDetail(idx, "value", e.target.value)
+                  }
+                  placeholder="Value..."
+                />
+                <Button
+                  type="button"
+                  size="icon"
+                  variant="ghost"
+                  aria-label="Remove detail"
+                  onClick={() => removeExtraDetail(idx)}
+                >
+                  <Trash2 className="h-4 w-4 text-muted-foreground" />
+                </Button>
+              </div>
+            ))}
+          </div>
+        </div>
+      ) : null}
+
+      {/* Progressive + Add Details Chips */}
+      <div className="space-y-2 rounded-xl border border-border/70 bg-muted/30 p-3">
+        <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+          + Add details
+        </p>
+        <div className="flex flex-wrap gap-1.5">
+          {QUICK_LINK_PRESETS.filter(
+            (preset) =>
+              !basics.links.some(
+                (l) => l.label.toLowerCase() === preset.label.toLowerCase(),
+              ),
+          ).map((preset) => (
+            <button
+              key={preset.label}
+              type="button"
+              onClick={() => addLink(preset.label, preset.placeholder)}
+              className="inline-flex items-center gap-1 rounded-full border border-border/80 bg-white px-2.5 py-1 text-xs font-medium text-foreground/85 transition-colors hover:border-foreground/35 hover:bg-muted/60"
+            >
+              <Plus className="size-3 text-muted-foreground" />
+              {preset.label}
+            </button>
+          ))}
+          {QUICK_EXTRA_DETAIL_LABELS.filter(
+            (lbl) =>
+              !extraDetails.some(
+                (d) => d.label.toLowerCase() === lbl.toLowerCase(),
+              ),
+          ).map((lbl) => (
+            <button
+              key={lbl}
+              type="button"
+              onClick={() => addExtraDetail(lbl)}
+              className="inline-flex items-center gap-1 rounded-full border border-border/80 bg-white px-2.5 py-1 text-xs font-medium text-foreground/85 transition-colors hover:border-foreground/35 hover:bg-muted/60"
+            >
+              <Plus className="size-3 text-muted-foreground" />
+              {lbl}
+            </button>
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function FormattedTextarea({
+  value,
+  onChange,
+  rows = 3,
+  placeholder,
+  className,
+}: {
+  value: string;
+  onChange: (next: string) => void;
+  rows?: number;
+  placeholder?: string;
+  className?: string;
+}) {
+  const ref = useRef<HTMLTextAreaElement | null>(null);
+
+  return (
+    <div className="flex-1 space-y-1">
+      <div className="flex items-center gap-1">
+        <Button
+          type="button"
+          size="icon"
+          variant="ghost"
+          className="size-6 rounded-md text-muted-foreground hover:text-foreground"
+          title="Bold (**text**)"
+          aria-label="Wrap selection in bold"
+          onClick={() =>
+            onChange(
+              wrapTextareaSelection(ref.current, value, "**", "**", "bold text"),
+            )
+          }
+        >
+          <Bold className="size-3" />
+        </Button>
+        <Button
+          type="button"
+          size="icon"
+          variant="ghost"
+          className="size-6 rounded-md text-muted-foreground hover:text-foreground"
+          title="Italic (*text*)"
+          aria-label="Wrap selection in italic"
+          onClick={() =>
+            onChange(
+              wrapTextareaSelection(ref.current, value, "*", "*", "italic text"),
+            )
+          }
+        >
+          <Italic className="size-3" />
+        </Button>
+        <Button
+          type="button"
+          size="icon"
+          variant="ghost"
+          className="size-6 rounded-md text-muted-foreground hover:text-foreground"
+          title="Insert link ([label](https://...))"
+          aria-label="Insert markdown link"
+          onClick={() =>
+            onChange(
+              wrapTextareaSelection(
+                ref.current,
+                value,
+                "[",
+                "](https://example.com)",
+                "link label",
+              ),
+            )
+          }
+        >
+          <Link2 className="size-3" />
+        </Button>
+        <Badge
+          variant="secondary"
+          className="ml-auto rounded-full bg-muted/60 px-1.5 py-0 text-[10px] font-normal text-muted-foreground"
+        >
+          Markdown
+        </Badge>
+      </div>
+      <Textarea
+        ref={ref}
+        rows={rows}
+        className={className}
+        value={value}
+        placeholder={placeholder}
+        onChange={(e) => onChange(e.target.value)}
+      />
     </div>
   );
 }
@@ -190,19 +555,17 @@ function BulletsField({
           Add bullet
         </Button>
       </div>
-      <div className="space-y-1.5">
+      <div className="space-y-2">
         {bullets.map((bullet, idx) => (
           <div key={idx} className="flex items-start gap-1.5">
-            <Textarea
+            <FormattedTextarea
               rows={2}
               className="min-h-[52px] text-xs"
               value={bullet}
               placeholder="Quantified achievement or responsibility..."
-              onChange={(e) =>
+              onChange={(nextVal) =>
                 onChange(
-                  bullets.map((item, bIdx) =>
-                    bIdx === idx ? e.target.value : item,
-                  ),
+                  bullets.map((item, bIdx) => (bIdx === idx ? nextVal : item)),
                 )
               }
             />
@@ -210,7 +573,7 @@ function BulletsField({
               type="button"
               size="icon"
               variant="ghost"
-              className="mt-1 h-7 w-7 shrink-0"
+              className="mt-7 h-7 w-7 shrink-0"
               aria-label="Remove bullet"
               onClick={() =>
                 onChange(bullets.filter((_, bIdx) => bIdx !== idx))
@@ -225,44 +588,20 @@ function BulletsField({
   );
 }
 
-export function SectionEntriesForm({
-  section,
-  onChangeSection,
+export function SingleEntryFields({
+  sectionType,
+  entry,
+  onPatch,
 }: {
-  section: CvSection;
-  onChangeSection: (next: CvSection) => void;
+  sectionType: CvSectionType;
+  entry: CvEntry;
+  onPatch: (patch: Record<string, unknown>) => void;
 }) {
-  const [dragIndex, setDragIndex] = useState<number | null>(null);
+  const updateEntry = (_unusedIndex: number, patch: Record<string, unknown>) =>
+    onPatch(patch);
+  const index = 0;
 
-  function replaceEntries(nextEntries: CvEntry[]) {
-    onChangeSection({
-      ...section,
-      entries: nextEntries,
-    } as CvSection);
-  }
-
-  function updateEntry(index: number, patch: Record<string, unknown>) {
-    const nextEntries = section.entries.map((entry, idx) =>
-      idx === index ? ({ ...entry, ...patch } as CvEntry) : entry,
-    );
-    replaceEntries(nextEntries);
-  }
-
-  function addEntry() {
-    const fresh = createDefaultEntry(section.type);
-    replaceEntries([...section.entries, fresh]);
-  }
-
-  function removeEntry(index: number) {
-    replaceEntries(section.entries.filter((_, idx) => idx !== index));
-  }
-
-  function moveEntry(from: number, to: number) {
-    replaceEntries(reorderItems<CvEntry>(section.entries, from, to));
-  }
-
-  function renderEntryFields(entry: CvEntry, index: number) {
-    switch (section.type) {
+  switch (sectionType) {
       case "summary": {
         const e = entry as Extract<
           CvSection,
@@ -271,12 +610,10 @@ export function SectionEntriesForm({
         return (
           <div className="space-y-1">
             <Label className="text-xs">Summary text</Label>
-            <Textarea
+            <FormattedTextarea
               rows={4}
               value={e.content}
-              onChange={(ev) =>
-                updateEntry(index, { content: ev.target.value })
-              }
+              onChange={(content) => updateEntry(index, { content })}
               placeholder="Concise career summary..."
             />
           </div>
@@ -349,7 +686,7 @@ export function SectionEntriesForm({
                   </label>
                 </div>
               </div>
-              <div className="space-y-1 sm:col-span-2">
+              <div className="space-y-1">
                 <Label className="text-xs">Location</Label>
                 <Input
                   value={e.location ?? ""}
@@ -359,6 +696,18 @@ export function SectionEntriesForm({
                     })
                   }
                   placeholder="San Francisco, CA (or Remote)"
+                />
+              </div>
+              <div className="space-y-1">
+                <Label className="text-xs">Company URL (optional)</Label>
+                <Input
+                  value={e.url ?? ""}
+                  onChange={(ev) =>
+                    updateEntry(index, {
+                      url: ev.target.value.trim() || undefined,
+                    })
+                  }
+                  placeholder="https://company.com"
                 />
               </div>
             </div>
@@ -457,7 +806,7 @@ export function SectionEntriesForm({
           { type: "skills" }
         >["entries"][number];
         return (
-          <div className="space-y-2.5">
+          <div className="grid gap-2.5 sm:grid-cols-2">
             <div className="space-y-1">
               <Label className="text-xs">Category</Label>
               <Input
@@ -469,6 +818,18 @@ export function SectionEntriesForm({
               />
             </div>
             <div className="space-y-1">
+              <Label className="text-xs">Level / Proficiency (optional)</Label>
+              <Input
+                value={e.proficiency ?? ""}
+                onChange={(ev) =>
+                  updateEntry(index, {
+                    proficiency: ev.target.value || undefined,
+                  })
+                }
+                placeholder="Expert, Advanced, Familiar..."
+              />
+            </div>
+            <div className="space-y-1 sm:col-span-2">
               <Label className="text-xs">Skills (comma-separated)</Label>
               <Input
                 value={e.skills.join(", ")}
@@ -507,13 +868,68 @@ export function SectionEntriesForm({
                 />
               </div>
               <div className="space-y-1">
-                <Label className="text-xs">Role</Label>
+                <Label className="text-xs">Role / Subtitle (optional)</Label>
                 <Input
                   value={e.role ?? ""}
                   onChange={(ev) =>
                     updateEntry(index, { role: ev.target.value || undefined })
                   }
-                  placeholder="Creator"
+                  placeholder="Creator, QzenTech..."
+                />
+              </div>
+              <div className="space-y-1 sm:col-span-2">
+                <Label className="text-xs">
+                  Tech stack / Technologies (comma-separated)
+                </Label>
+                <Input
+                  value={(e.technologies ?? []).join(", ")}
+                  onChange={(ev) => {
+                    const technologies = ev.target.value
+                      .split(",")
+                      .map((t) => t.trim())
+                      .filter(Boolean);
+                    updateEntry(index, {
+                      technologies:
+                        technologies.length > 0 ? technologies : undefined,
+                    });
+                  }}
+                  placeholder="Python, LangChain, FAISS, FastAPI"
+                />
+              </div>
+              <div className="space-y-1">
+                <Label className="text-xs">Start date</Label>
+                <Input
+                  value={e.startDate ?? ""}
+                  onChange={(ev) =>
+                    updateEntry(index, {
+                      startDate: ev.target.value || undefined,
+                    })
+                  }
+                  placeholder="2025-01"
+                />
+              </div>
+              <div className="space-y-1">
+                <Label className="text-xs">End date</Label>
+                <Input
+                  value={e.endDate ?? ""}
+                  onChange={(ev) =>
+                    updateEntry(index, {
+                      endDate: ev.target.value || undefined,
+                    })
+                  }
+                  placeholder="2025-06"
+                />
+              </div>
+              <div className="space-y-1 sm:col-span-2">
+                <Label className="text-xs">Project URL (optional)</Label>
+                <Input
+                  value={e.url ?? ""}
+                  onChange={(ev) =>
+                    updateEntry(index, {
+                      url: ev.target.value.trim() || undefined,
+                    })
+                  }
+                  placeholder="https://github.com/username/project"
                 />
               </div>
               <div className="space-y-1 sm:col-span-2">
@@ -828,6 +1244,42 @@ export function SectionEntriesForm({
         );
       }
     }
+}
+
+export function SectionEntriesForm({
+  section,
+  onChangeSection,
+}: {
+  section: CvSection;
+  onChangeSection: (next: CvSection) => void;
+}) {
+  const [dragIndex, setDragIndex] = useState<number | null>(null);
+
+  function replaceEntries(nextEntries: CvEntry[]) {
+    onChangeSection({
+      ...section,
+      entries: nextEntries,
+    } as CvSection);
+  }
+
+  function updateEntry(index: number, patch: Record<string, unknown>) {
+    const nextEntries = section.entries.map((entry, idx) =>
+      idx === index ? ({ ...entry, ...patch } as CvEntry) : entry,
+    );
+    replaceEntries(nextEntries);
+  }
+
+  function addEntry() {
+    const fresh = createDefaultEntry(section.type);
+    replaceEntries([...section.entries, fresh]);
+  }
+
+  function removeEntry(index: number) {
+    replaceEntries(section.entries.filter((_, idx) => idx !== index));
+  }
+
+  function moveEntry(from: number, to: number) {
+    replaceEntries(reorderItems<CvEntry>(section.entries, from, to));
   }
 
   return (
@@ -951,7 +1403,11 @@ export function SectionEntriesForm({
                 </div>
               </div>
 
-              {renderEntryFields(entry, idx)}
+              <SingleEntryFields
+                sectionType={section.type}
+                entry={entry}
+                onPatch={(patch) => updateEntry(idx, patch)}
+              />
             </div>
           ))}
         </div>

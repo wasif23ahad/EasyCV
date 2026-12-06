@@ -53,7 +53,12 @@ export interface CoverLetterBuilderProps {
   initialRevision: number;
   origin: string;
   masterBasics: CvBasics;
-  cvVersions: ReadonlyArray<{ id: string; title: string; templateId: string }>;
+  cvVersions: ReadonlyArray<{
+    id: string;
+    title: string;
+    templateId: string;
+    styleOverrides?: CvStyleOverrides;
+  }>;
 }
 
 type SaveStatus = "idle" | "dirty" | "saving" | "saved" | "conflict" | "error";
@@ -191,6 +196,17 @@ export function CoverLetterBuilder({
         senderPhone: masterBasics.phone || undefined,
         senderLocation: masterBasics.location || undefined,
       },
+    }));
+  }
+
+  function handleCopyDesignFromResume() {
+    const linked =
+      cvVersions.find((v) => v.id === current.cvVersionId) ?? cvVersions[0];
+    if (!linked) return;
+    commitChange((prev) => ({
+      ...prev,
+      templateId: linked.templateId,
+      styleOverrides: linked.styleOverrides,
     }));
   }
 
@@ -368,6 +384,19 @@ export function CoverLetterBuilder({
               }
               onChangeStyle={(styleOverrides) =>
                 commitChange((prev) => ({ ...prev, styleOverrides }))
+              }
+              extraTemplateAction={
+                cvVersions.length > 0 ? (
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    className="h-8 rounded-xl bg-white text-xs"
+                    onClick={handleCopyDesignFromResume}
+                  >
+                    Copy resume design
+                  </Button>
+                ) : null
               }
             />
           ) : (

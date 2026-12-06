@@ -376,6 +376,204 @@ export function createStarterCvDocument(): CvDocument {
   };
 }
 
+export function createCustomTitledSection(
+  type: CvSectionType,
+  customTitle?: string,
+  id: string = createClientEntityId(`sec-${type.slice(0, 3)}`),
+): CvSection {
+  const base = createDefaultSection(type, id);
+  const trimmed = customTitle?.trim();
+  return trimmed ? { ...base, title: trimmed } : base;
+}
+
+export interface EntryDisplaySummary {
+  title: string;
+  subtitle?: string;
+  meta?: string;
+}
+
+export function getEntryDisplaySummary(
+  sectionType: CvSectionType,
+  entry: CvEntry,
+): EntryDisplaySummary {
+  switch (sectionType) {
+    case "summary": {
+      const e = entry as Extract<CvSection, { type: "summary" }>["entries"][number];
+      const text = e.content.replace(/\*\*|\*/g, "").trim();
+      return {
+        title: text ? text.slice(0, 80) + (text.length > 80 ? "…" : "") : "Untitled summary",
+      };
+    }
+    case "experience": {
+      const e = entry as Extract<CvSection, { type: "experience" }>["entries"][number];
+      const dates = [e.startDate, e.isCurrent ? "Present" : e.endDate]
+        .filter(Boolean)
+        .join(" – ");
+      return {
+        title: e.role || e.company || "Untitled role",
+        subtitle: e.role && e.company ? e.company : undefined,
+        meta: [dates, e.location].filter(Boolean).join(" · ") || undefined,
+      };
+    }
+    case "education": {
+      const e = entry as Extract<CvSection, { type: "education" }>["entries"][number];
+      const deg = [e.degree, e.field].filter(Boolean).join(", ");
+      const dates = [e.startDate, e.endDate].filter(Boolean).join(" – ");
+      return {
+        title: deg || e.institution || "Untitled education",
+        subtitle: deg && e.institution ? e.institution : undefined,
+        meta: [dates, e.gpa].filter(Boolean).join(" · ") || undefined,
+      };
+    }
+    case "skills": {
+      const e = entry as Extract<CvSection, { type: "skills" }>["entries"][number];
+      const list = e.skills.filter(Boolean).join(", ");
+      return {
+        title: e.category || "Skill group",
+        subtitle: list ? list.slice(0, 90) + (list.length > 90 ? "…" : "") : undefined,
+        meta: e.proficiency || undefined,
+      };
+    }
+    case "projects": {
+      const e = entry as Extract<CvSection, { type: "projects" }>["entries"][number];
+      const tech = e.technologies?.filter(Boolean).join(", ");
+      const dates = [e.startDate, e.endDate].filter(Boolean).join(" – ");
+      return {
+        title: e.name || "Untitled project",
+        subtitle: tech || e.role || undefined,
+        meta: dates || undefined,
+      };
+    }
+    case "certifications": {
+      const e = entry as Extract<CvSection, { type: "certifications" }>["entries"][number];
+      return {
+        title: e.name || "Untitled certification",
+        subtitle: e.issuer || undefined,
+        meta: e.issueDate || undefined,
+      };
+    }
+    case "publications": {
+      const e = entry as Extract<CvSection, { type: "publications" }>["entries"][number];
+      return {
+        title: e.title || "Untitled publication",
+        subtitle: e.publisher || undefined,
+        meta: e.date || undefined,
+      };
+    }
+    case "languages": {
+      const e = entry as Extract<CvSection, { type: "languages" }>["entries"][number];
+      return {
+        title: e.language || "Language",
+        subtitle: e.proficiency,
+        meta: e.certification || undefined,
+      };
+    }
+    case "awards": {
+      const e = entry as Extract<CvSection, { type: "awards" }>["entries"][number];
+      return {
+        title: e.title || "Untitled award",
+        subtitle: e.issuer || undefined,
+        meta: e.date || undefined,
+      };
+    }
+    case "volunteering": {
+      const e = entry as Extract<CvSection, { type: "volunteering" }>["entries"][number];
+      const dates = [e.startDate, e.isCurrent ? "Present" : e.endDate]
+        .filter(Boolean)
+        .join(" – ");
+      return {
+        title: e.role || e.organization || "Volunteering",
+        subtitle: e.role && e.organization ? e.organization : undefined,
+        meta: dates || undefined,
+      };
+    }
+    case "custom": {
+      const e = entry as Extract<CvSection, { type: "custom" }>["entries"][number];
+      return {
+        title: e.title || "Untitled item",
+        subtitle: e.subtitle || undefined,
+        meta: [e.date, e.location].filter(Boolean).join(" · ") || undefined,
+      };
+    }
+  }
+}
+
+export function canSortSectionByDate(type: CvSectionType): boolean {
+  return (
+    type === "experience" ||
+    type === "education" ||
+    type === "projects" ||
+    type === "certifications" ||
+    type === "publications" ||
+    type === "awards" ||
+    type === "volunteering"
+  );
+}
+
+function extractSortableDateScore(raw?: string, isCurrent?: boolean): number {
+  if (isCurrent) return 999999;
+  if (!raw) return 0;
+  const trimmed = raw.trim();
+  if (/present|current|now/i.test(trimmed)) return 999999;
+  const ym = /^(\d{4})-(\d{2})/.exec(trimmed);
+  if (ym) {
+    return Number(ym[1]) * 100 + Number(ym[2]);
+  }
+  const yearMatch = /\b((?:19|20)\d{2})\b/.exec(trimmed);
+  if (yearMatch) {
+    const months = [
+      "jan", "feb", "mar", "apr", "may", "jun",
+      "jul", "aug", "sep", "oct", "nov", "dec",
+    ];
+    const lower = trimmed.toLowerCase();
+    const monthIdx = months.findIndex((m) => lower.includes(m));
+    return Number(yearMatch[1]) * 100 + (monthIdx >= 0 ? monthIdx + 1 : 0);
+  }
+  return 0;
+}
+
+export function sortSectionEntriesByDate(section: CvSection): CvSection {
+  if (!canSortSectionByDate(section.type) || section.entries.length <= 1) {
+    return section;
+  }
+
+  const scored = section.entries.map((entry, idx) => {
+    let score = 0;
+    const rec = entry as Record<string, unknown>;
+    const isCurrent = rec.isCurrent === true;
+    const endDate = typeof rec.endDate === "string" ? rec.endDate : undefined;
+    const startDate =
+      typeof rec.startDate === "string"
+        ? rec.startDate
+        : typeof rec.issueDate === "string"
+          ? rec.issueDate
+          : typeof rec.date === "string"
+            ? rec.date
+            : undefined;
+    score = Math.max(
+      extractSortableDateScore(endDate, isCurrent),
+      extractSortableDateScore(startDate, false),
+    );
+    return { entry, score, idx };
+  });
+
+  scored.sort((a, b) => b.score - a.score || a.idx - b.idx);
+  return {
+    ...section,
+    entries: scored.map((item) => item.entry),
+  } as CvSection;
+}
+
+export function duplicateCvEntry<T extends CvEntry>(
+  sectionType: CvSectionType,
+  entry: T,
+): T {
+  const copy = structuredClone(entry);
+  copy.id = createClientEntityId(sectionType.slice(0, 3));
+  delete copy.sourceEntryId;
+  return copy;
+}
+
 export function reorderItems<T>(
   items: readonly T[],
   fromIndex: number,
