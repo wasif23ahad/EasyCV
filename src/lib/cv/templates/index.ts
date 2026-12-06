@@ -2,12 +2,14 @@ import type { CvStyleOverrides } from "../schema";
 import { DEFAULT_TEMPLATE_ID, TEMPLATE_PRESETS } from "./presets";
 import {
   ATS_COMPATIBILITY_TIERS,
+  ENTRY_STYLES,
   HEADER_ALIGNMENTS,
   HEADING_STYLES,
   LAYOUT_PRIMITIVES,
   SELF_HOSTED_FONTS,
   type AtsCompatibilityTier,
   type CvTemplatePreset,
+  type EntryStyle,
   type HeaderAlignment,
   type HeadingStyle,
   type LayoutPrimitive,
@@ -19,6 +21,7 @@ import {
 export {
   ATS_COMPATIBILITY_TIERS,
   DEFAULT_TEMPLATE_ID,
+  ENTRY_STYLES,
   HEADER_ALIGNMENTS,
   HEADING_STYLES,
   LAYOUT_PRIMITIVES,
@@ -29,6 +32,7 @@ export {
 export type {
   AtsCompatibilityTier,
   CvTemplatePreset,
+  EntryStyle,
   HeaderAlignment,
   HeadingStyle,
   LayoutPrimitive,
@@ -96,6 +100,7 @@ export function resolveTemplateStyle(
     accentColor: overrides.accentColor ?? base.accentColor,
     headerAlignment: overrides.headerAlignment ?? base.headerAlignment,
     headingStyle: overrides.headingStyle ?? base.headingStyle,
+    entryStyle: base.entryStyle,
     showPageNumbers: overrides.showPageNumbers ?? base.showPageNumbers,
   };
 }

@@ -35,6 +35,7 @@ import {
   type CvSection,
   type CvSectionType,
 } from "@/lib/cv/schema";
+import { TEMPLATE_PRESETS } from "@/lib/cv/templates";
 import type { ImportWarning } from "@/lib/import/heuristics";
 
 export interface RecentImportItem {
@@ -86,6 +87,8 @@ export function ImportReviewClient({
   const [saveMode, setSaveMode] = useState<"merge" | "replace">(
     hasExistingMasterCv ? "merge" : "replace",
   );
+  const [previewTemplateId, setPreviewTemplateId] =
+    useState<string>("classic-academic");
 
   function handleDrop(event: DragEvent<HTMLDivElement>) {
     event.preventDefault();
@@ -490,7 +493,28 @@ export function ImportReviewClient({
 
           {/* Right: Live Preview */}
           <section className="max-h-[calc(100vh-16rem)] overflow-auto rounded-lg border bg-slate-100/90 p-4">
-            <CvPaginatedPreview document={review.document} scale={0.62} />
+            <div className="mb-3 flex items-center justify-between gap-2">
+              <span className="text-xs font-medium text-muted-foreground">
+                Preview template
+              </span>
+              <select
+                aria-label="Preview template"
+                value={previewTemplateId}
+                onChange={(e) => setPreviewTemplateId(e.target.value)}
+                className="h-7 rounded-md border border-input bg-background px-2 text-xs"
+              >
+                {TEMPLATE_PRESETS.map((preset) => (
+                  <option key={preset.id} value={preset.id}>
+                    {preset.name}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <CvPaginatedPreview
+              document={review.document}
+              templateId={previewTemplateId}
+              scale={0.62}
+            />
           </section>
         </div>
       </div>

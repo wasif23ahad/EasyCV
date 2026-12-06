@@ -29,6 +29,7 @@ export async function parseResumeFile(
 ): Promise<ParsedResumeImport> {
   let extractedText = "";
   let nameHint: string | null = null;
+  let lineLinks: Record<string, string> | undefined;
   let pageCount: number | undefined;
   const extractorWarnings: ImportWarning[] = [];
 
@@ -42,11 +43,12 @@ export async function parseResumeFile(
     const pdf = await extractPdfText(input.bytes ?? new Uint8Array());
     extractedText = pdf.text;
     nameHint = pdf.nameHint;
+    lineLinks = pdf.lineLinks;
     pageCount = pdf.pageCount;
     extractorWarnings.push(...pdf.warnings);
   }
 
-  const parsed = parseResumeText(extractedText, { nameHint });
+  const parsed = parseResumeText(extractedText, { nameHint, lineLinks });
   const combinedWarnings: ImportWarning[] = [...extractorWarnings];
   const seenCodes = new Set(extractorWarnings.map((w) => w.code));
   for (const warning of parsed.warnings) {

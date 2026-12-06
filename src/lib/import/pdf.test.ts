@@ -46,6 +46,37 @@ describe("PDF layout reconstruction and extraction", () => {
     expect(idxSkills).toBeGreaterThan(idxMentored);
   });
 
+  it("keeps single-column resumes with right-aligned dates & locations intact, joins wrapped bullets, and strips page numbers", () => {
+    const items: PositionedTextItem[] = [
+      { str: "EXPERIENCE", x: 40, y: 740, width: 88, fontSize: 14 },
+      { str: "AI", x: 40, y: 710, width: 12, fontSize: 12 },
+      { str: "Engineer", x: 55, y: 710, width: 46, fontSize: 12 },
+      { str: ",", x: 101, y: 710, width: 3, fontSize: 12 },
+      { str: "Quanteron", x: 107, y: 710, width: 52, fontSize: 12 },
+      { str: "Jul 2025 – Jun 2026", x: 451, y: 710, width: 100, fontSize: 12 },
+      { str: "•", x: 58, y: 694, width: 0, fontSize: 0.7 },
+      { str: "Developed Python data pipelines for 50K+ records", x: 58, y: 694, width: 350, fontSize: 11 },
+      { str: "Dhaka, Bangladesh", x: 461, y: 694, width: 89, fontSize: 12 },
+      { str: "with validation and immutable telemetry.", x: 58, y: 679, width: 220, fontSize: 11 },
+      { str: "•", x: 58, y: 664, width: 0, fontSize: 0.7 },
+      { str: "Built modular PostgreSQL workflows across", x: 58, y: 664, width: 310, fontSize: 11 },
+      { str: "reproducible experiments.", x: 58, y: 649, width: 140, fontSize: 11 },
+      { str: "1 / 2", x: 287, y: 24, width: 20, fontSize: 9.9 },
+    ];
+
+    const { lines } = reconstructPageLines(items, 595, 842);
+    const text = lines.join("\n");
+    expect(text).toContain("AI Engineer, Quanteron Jul 2025 – Jun 2026");
+    expect(text).toContain("Dhaka, Bangladesh");
+    expect(text).toContain(
+      "• Developed Python data pipelines for 50K+ records with validation and immutable telemetry.",
+    );
+    expect(text).toContain(
+      "• Built modular PostgreSQL workflows across reproducible experiments.",
+    );
+    expect(text).not.toContain("1 / 2");
+  });
+
   it("polyfills DOMMatrix, ImageData, and Path2D cleanly when missing in Node", () => {
     const g = globalThis as unknown as Record<string, unknown>;
     const origDomMatrix = g.DOMMatrix;

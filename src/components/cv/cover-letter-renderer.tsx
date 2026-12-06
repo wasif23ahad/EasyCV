@@ -24,6 +24,7 @@ export function CoverLetterRenderer({
   const cssVars = buildCvCssVariables(style);
   const isSheet = mode === "sheet";
   const isCentered = style.headerAlignment === "center";
+  const isAcademic = style.entryStyle === "academic";
 
   const containerStyle = isSheet
     ? {
@@ -34,11 +35,17 @@ export function CoverLetterRenderer({
       }
     : cssVars;
 
-  const contactItems = [
-    content.senderEmail,
-    content.senderPhone,
-    content.senderLocation,
-  ].filter(Boolean) as string[];
+  const contactItems = isAcademic
+    ? [
+        content.senderLocation,
+        content.senderEmail,
+        content.senderPhone,
+      ].filter(Boolean) as string[]
+    : [
+        content.senderEmail,
+        content.senderPhone,
+        content.senderLocation,
+      ].filter(Boolean) as string[];
 
   const recipientLines = [
     content.recipientName,
@@ -65,18 +72,20 @@ export function CoverLetterRenderer({
     >
       {/* Sender Header — shares typography, accent color, and alignment with the CV template */}
       <header
-        className={`cv-header break-inside-avoid border-b pb-4 ${
-          isCentered ? "text-center" : "text-left"
-        }`}
+        className={`cv-header break-inside-avoid pb-4 ${
+          isAcademic ? "border-b-[1.5px]" : "border-b"
+        } ${isCentered ? "text-center" : "text-left"}`}
         style={{
-          borderColor: "color-mix(in srgb, var(--cv-accent) 30%, transparent)",
+          borderColor: isAcademic
+            ? "var(--cv-accent)"
+            : "color-mix(in srgb, var(--cv-accent) 30%, transparent)",
         }}
       >
         <h1
           className="font-bold tracking-tight"
           style={{
             fontFamily: "var(--cv-font-heading)",
-            fontSize: "1.75em",
+            fontSize: isAcademic ? "1.9em" : "1.75em",
             lineHeight: 1.15,
             color: "var(--cv-accent)",
           }}
@@ -85,7 +94,11 @@ export function CoverLetterRenderer({
         </h1>
         {content.senderHeadline ? (
           <p
-            className="mt-1 font-medium text-slate-700"
+            className={
+              isAcademic
+                ? "mt-1 font-normal tracking-[0.02em] text-slate-900"
+                : "mt-1 font-medium text-slate-700"
+            }
             style={{ fontSize: "1.05em", lineHeight: 1.3 }}
           >
             {content.senderHeadline}
@@ -93,16 +106,19 @@ export function CoverLetterRenderer({
         ) : null}
         {contactItems.length > 0 ? (
           <div
-            className={`mt-2 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-slate-600 ${
-              isCentered ? "justify-center" : "justify-start"
-            }`}
+            className={`mt-2 flex flex-wrap items-center gap-x-2.5 gap-y-1 ${
+              isAcademic ? "text-slate-800" : "text-slate-600"
+            } ${isCentered ? "justify-center" : "justify-start"}`}
             style={{ fontSize: "0.9em" }}
           >
             {contactItems.map((item, idx) => (
               <span key={`${item}-${idx}`} className="inline-flex items-center gap-2.5">
                 {idx > 0 ? (
-                  <span aria-hidden="true" className="text-slate-300">
-                    •
+                  <span
+                    aria-hidden="true"
+                    className={isAcademic ? "text-slate-400" : "text-slate-300"}
+                  >
+                    {isAcademic ? "|" : "•"}
                   </span>
                 ) : null}
                 <span>{item}</span>

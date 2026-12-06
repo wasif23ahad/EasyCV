@@ -17,8 +17,12 @@ export const HEADING_STYLES = [
   "uppercase-subtle",
   "accent-bar",
   "minimal",
+  "academic-rule",
 ] as const;
 export type HeadingStyle = (typeof HEADING_STYLES)[number];
+
+export const ENTRY_STYLES = ["inline", "academic"] as const;
+export type EntryStyle = (typeof ENTRY_STYLES)[number];
 
 export const HEADER_ALIGNMENTS = ["left", "center"] as const;
 export type HeaderAlignment = (typeof HEADER_ALIGNMENTS)[number];
@@ -109,6 +113,7 @@ export interface TemplateDefaultStyle {
   secondaryBackground?: string;
   headerAlignment: HeaderAlignment;
   headingStyle: HeadingStyle;
+  entryStyle?: EntryStyle;
   showPageNumbers: boolean;
 }
 

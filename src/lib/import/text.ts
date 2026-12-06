@@ -60,6 +60,22 @@ export interface ResumeParseResult {
 export interface ParseResumeTextOptions {
   /** A name suggested by the extractor (e.g. the largest-font line of a PDF). */
   nameHint?: string | null;
+  /** Optional map of normalized lowercase line text -> hyperlink URL extracted from PDF annotations. */
+  lineLinks?: Readonly<Record<string, string>>;
+}
+
+function lookupLineUrl(
+  candidates: readonly string[],
+  lineLinks?: Readonly<Record<string, string>>,
+): string {
+  if (!lineLinks) return "";
+  for (const candidate of candidates) {
+    const key = normalizeLine(candidate).toLowerCase();
+    if (key && lineLinks[key]) {
+      return lineLinks[key];
+    }
+  }
+  return "";
 }
 
 interface InputLine {
@@ -189,7 +205,8 @@ function parseBasics(header: InputLine[], nameHint?: string | null): ParsedBasic
     if (foundEmail && !email) email = clip(foundEmail, 254);
     text = text.replace(/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g, " ");
 
-    for (const url of findUrls(text)) {
+    const foundUrls = findUrls(text);
+    for (const url of foundUrls) {
       if (!seenUrls.has(url) && links.length < 10) {
         seenUrls.add(url);
         links.push({ label: clip(labelForUrl(url), 80), url });
@@ -203,9 +220,7 @@ function parseBasics(header: InputLine[], nameHint?: string | null): ParsedBasic
       text = text.replace(foundPhone, " ");
     }
 
-    // Split contact lines delimited by | / • / · / ▪ so location, headline, and
-    // name fragments on a single contact bar are evaluated independently.
-    const pieces = text
+    const rawFragments = text
       .split(/\s*[|•·▪]\s*/)
       .map((part) =>
         part
@@ -214,8 +229,26 @@ function parseBasics(header: InputLine[], nameHint?: string | null): ParsedBasic
           .trim(),
       )
       .filter(Boolean);
-    for (const piece of pieces) {
-      leftover.push(piece);
+
+    const hasContactToken =
+      Boolean(foundEmail) ||
+      foundUrls.length > 0 ||
+      Boolean(foundPhone) ||
+      rawFragments.some((part) => looksLikeLocation(part));
+
+    if (hasContactToken) {
+      // Split contact bars delimited by | / • / · / ▪ so location and leftover
+      // fragments are evaluated independently.
+      for (const piece of rawFragments) {
+        leftover.push(piece);
+      }
+    } else {
+      // Keep multi-part headlines like "AI ENGINEER | APPLIED AI | LLM & AGENTIC SYSTEMS" intact.
+      const intact = text
+        .replace(/^[\s|•·▪()/,;-]+|[\s|•·▪()/,;-]+$/g, "")
+        .replace(/\s+/g, " ")
+        .trim();
+      if (intact) leftover.push(intact);
     }
   }
 
@@ -273,6 +306,7 @@ function parseBasics(header: InputLine[], nameHint?: string | null): ParsedBasic
 
 interface DraftDatedEntry {
   header: string[];
+  rawLines: string[];
   locationAfterDate: string;
   start: string;
   end: string;
@@ -282,6 +316,20 @@ interface DraftDatedEntry {
   dated: boolean;
 }
 
+function looksLikeBulletContinuation(
+  line: InputLine,
+  previousBullet: string,
+): boolean {
+  if (line.bullet || line.startsParagraph) return false;
+  if (findDateRange(line.text)) return false;
+  if (looksLikeLocation(line.text)) return false;
+  if (looksLikeGpa(line.text)) return false;
+  if (/\s*\|\s*/.test(line.text)) return false;
+  if (/^[a-z]/.test(line.text)) return true;
+  if (!/[.!?]$/.test(previousBullet.trim())) return true;
+  return false;
+}
+
 function collectDatedEntries(lines: InputLine[]): DraftDatedEntry[] {
   const entries: DraftDatedEntry[] = [];
   let pending: string[] = [];
@@ -289,6 +337,7 @@ function collectDatedEntries(lines: InputLine[]): DraftDatedEntry[] {
 
   const undated = (header: string[]): DraftDatedEntry => ({
     header,
+    rawLines: [...header],
     locationAfterDate: "",
     start: "",
     end: "",
@@ -318,6 +367,7 @@ function collectDatedEntries(lines: InputLine[]): DraftDatedEntry[] {
       const after = normalizeLine(line.text.slice(range.to));
       current = {
         header: [...pending, ...(before ? [before] : [])],
+        rawLines: [...pending, line.text, ...(before ? [before] : [])],
         locationAfterDate: after,
         start: range.start,
         end: range.end,
@@ -339,16 +389,57 @@ function collectDatedEntries(lines: InputLine[]): DraftDatedEntry[] {
       current.bullets.push(clip(line.text, 1000));
       continue;
     }
+    // Capture a standalone location line right beneath a date header (e.g.
+    // right-aligned "Dhaka, Bangladesh" detached from line 2 of a PDF entry).
+    if (
+      current &&
+      current.dated &&
+      !current.locationAfterDate &&
+      current.bullets.length === 0 &&
+      pending.length === 0 &&
+      looksLikeLocation(line.text)
+    ) {
+      current.locationAfterDate = line.text;
+      continue;
+    }
+    // Capture GPA/honors immediately onto the active dated entry so they never
+    // drift into the next entry's header when there are no bullets.
+    if (
+      current &&
+      current.dated &&
+      pending.length === 0 &&
+      (looksLikeGpa(line.text) || looksLikeHonors(line.text))
+    ) {
+      current.plain.push(line.text);
+      continue;
+    }
+    // Join wrapped bullet continuation lines directly onto the active bullet.
+    if (
+      current &&
+      current.bullets.length > 0 &&
+      pending.length === 0 &&
+      looksLikeBulletContinuation(
+        line,
+        current.bullets[current.bullets.length - 1] ?? "",
+      )
+    ) {
+      const idx = current.bullets.length - 1;
+      current.bullets[idx] = clip(`${current.bullets[idx] ?? ""} ${line.text}`, 1000);
+      continue;
+    }
     pending.push(line.text);
   }
   flushPending();
   return entries;
 }
 
-function headerTokens(entry: DraftDatedEntry): { tokens: string[]; location: string; url: string } {
+function headerTokens(
+  entry: DraftDatedEntry,
+  lineLinks?: Readonly<Record<string, string>>,
+): { tokens: string[]; location: string; url: string } {
   const tokens: string[] = [];
   let location = "";
-  let url = "";
+  let url = lookupLineUrl(entry.rawLines, lineLinks);
   const paren = /^(.*?)\s*\(([^()]{2,80})\)\s*$/;
   for (const raw of entry.header) {
     let text = raw;
@@ -367,29 +458,47 @@ function headerTokens(entry: DraftDatedEntry): { tokens: string[]; location: str
       location = normalizeLine(dashed[2] ?? "");
       text = dashed[1] ?? "";
     }
-    if (!location) {
+    if (!location && entry.header.length > 1) {
       const loc = looksLikeLocation(text) ? text : "";
       if (loc) {
         location = loc;
         text = "";
       }
     }
-    const parts = splitHeaderParts(text);
-    if (parts.length === 1) {
-      const comma = /^(.{2,120}),\s+(.{2,120})$/.exec(parts[0] ?? "");
-      const placeOnly = /^[A-Z][A-Za-z'.-]+(?:\s+[A-Z][A-Za-z'.-]+)?$/.test(comma?.[2] ?? "");
-      if (comma && placeOnly && comma[0].length <= 60) {
-        // "University of Texas, Austin" / "Acme, Berlin": the part after the
-        // comma is a place, not a second field.
-        if (!location) location = normalizeLine(comma[2] ?? "");
-        tokens.push(normalizeLine(comma[1] ?? ""));
+
+    // Handle "Role, Company" and "Role - Internship, Company" before splitting
+    // on inner hyphens (" - "), while preserving "University of Texas, Austin"
+    // where the left side is a company/institution and the right side is a city.
+    const trimmedText = normalizeLine(text);
+    const hasMajorDelimiter = /\s+\|\s+|\t+|\s+at\s+|\s+[–—·]\s+|\s+\/\s+/.test(
+      trimmedText,
+    );
+    const commaMatch = !hasMajorDelimiter
+      ? /^(.{2,120}),\s+(.{2,120})$/.exec(trimmedText)
+      : null;
+    if (commaMatch && !looksLikeLocation(trimmedText)) {
+      const left = normalizeLine(commaMatch[1] ?? "");
+      const right = normalizeLine(commaMatch[2] ?? "");
+      const placeOnly = /^[A-Z][A-Za-z'.-]+(?:\s+[A-Z][A-Za-z'.-]+)?$/.test(right);
+      if (
+        placeOnly &&
+        trimmedText.length <= 60 &&
+        looksLikeCompany(left) &&
+        !looksLikeDegree(left) &&
+        !looksLikeCompany(right)
+      ) {
+        // "University of Texas, Austin" / "Acme Corp, Berlin"
+        if (!location) location = right;
+        tokens.push(left);
         continue;
       }
-      if (comma && !looksLikeLocation(parts[0] ?? "") && !/\b(inc|llc|ltd|corp|co|gmbh)\.?$/i.test(comma[1] ?? "")) {
-        tokens.push(normalizeLine(comma[1] ?? ""), normalizeLine(comma[2] ?? ""));
+      if (!/\b(inc|llc|ltd|corp|co|gmbh)\.?$/i.test(left)) {
+        tokens.push(left, right);
         continue;
       }
     }
+
+    const parts = splitHeaderParts(text);
     for (const part of parts) tokens.push(part);
   }
   if (!location && entry.locationAfterDate.length <= 80 && !/^\d/.test(entry.locationAfterDate)) {
@@ -398,10 +507,14 @@ function headerTokens(entry: DraftDatedEntry): { tokens: string[]; location: str
   return { tokens: tokens.slice(0, 3), location: clip(location, 200), url };
 }
 
-function buildExperienceSection(lines: InputLine[], warnings: ImportWarning[]): DraftSection {
+function buildExperienceSection(
+  lines: InputLine[],
+  warnings: ImportWarning[],
+  lineLinks?: Readonly<Record<string, string>>,
+): DraftSection {
   const entries: CvEntry[] = [];
   for (const draft of collectDatedEntries(lines)) {
-    const { tokens, location, url } = headerTokens(draft);
+    const { tokens, location, url } = headerTokens(draft, lineLinks);
     let role = tokens[0] ?? "";
     let company = tokens[1] ?? "";
     if (tokens[0] && !tokens[1] && looksLikeCompany(tokens[0])) {
@@ -497,6 +610,11 @@ function buildEducationSection(lines: InputLine[], warnings: ImportWarning[]): D
     }
     const honors = extras.find((text) => looksLikeHonors(text));
     const bullets = extras.filter((text) => text !== honors).slice(0, 20);
+    const resolvedEndDate = draft.end
+      ? clip(draft.end, 40)
+      : draft.isCurrent
+        ? "Present"
+        : undefined;
     entries.push({
       id: `imp-edu-${entries.length + 1}`,
       institution: clip(institution, 200),
@@ -504,7 +622,7 @@ function buildEducationSection(lines: InputLine[], warnings: ImportWarning[]): D
       field: field || undefined,
       location: location ? clip(location, 200) : undefined,
       startDate: draft.start ? clip(draft.start, 40) : undefined,
-      endDate: draft.end ? clip(draft.end, 40) : undefined,
+      endDate: resolvedEndDate,
       ...(gpa ? { gpa } : {}),
       ...(honors ? { honors: clip(honors, 300) } : {}),
       bullets,
@@ -559,21 +677,32 @@ function buildVolunteeringSection(lines: InputLine[], warnings: ImportWarning[])
 // ---------------------------------------------------------------------------
 
 function buildSkillsSection(lines: InputLine[], warnings: ImportWarning[]): DraftSection {
-  const groups: Array<{ category: string; skills: string[] }> = [];
+  const rawGroups: Array<{ category: string; rawText: string }> = [];
   for (const line of lines) {
-    const labeled = /^([^:]{2,60}):\s*(.+)$/.exec(line.text);
+    const labeled = /^([^:]{2,60}):\s*(.*)$/.exec(line.text);
     if (labeled) {
-      groups.push({ category: clip(normalizeLine(labeled[1] ?? ""), 120), skills: [] });
-    } else if (groups.length === 0) {
-      groups.push({ category: "", skills: [] });
-    }
-    const group = groups[groups.length - 1];
-    if (!group) continue;
-    const rest = labeled ? (labeled[2] ?? "") : line.text;
-    for (const skill of splitSkillList(rest)) {
-      if (!group.skills.includes(skill)) group.skills.push(skill);
+      rawGroups.push({
+        category: clip(normalizeLine(labeled[1] ?? ""), 120),
+        rawText: normalizeLine(labeled[2] ?? ""),
+      });
+    } else if (rawGroups.length === 0) {
+      rawGroups.push({ category: "", rawText: line.text });
+    } else {
+      const active = rawGroups[rawGroups.length - 1]!;
+      active.rawText = active.rawText
+        ? `${active.rawText} ${line.text}`
+        : line.text;
     }
   }
+  const groups: Array<{ category: string; skills: string[] }> = rawGroups.map(
+    (raw) => {
+      const skills: string[] = [];
+      for (const skill of splitSkillList(raw.rawText)) {
+        if (!skills.includes(skill)) skills.push(skill);
+      }
+      return { category: raw.category, skills };
+    },
+  );
   // Keep every group inside the schema's 60-skill limit.
   const flat: Array<{ category: string; skills: string[] }> = [];
   for (const group of groups) {
@@ -723,9 +852,33 @@ function buildPublicationsSection(lines: InputLine[]): DraftSection {
   };
 }
 
-function buildProjectsSection(lines: InputLine[]): DraftSection {
-  const drafts: Array<{ name: string; bullets: string[]; technologies: string[]; summary: string[] }> = [];
+function buildProjectsSection(
+  lines: InputLine[],
+  lineLinks?: Readonly<Record<string, string>>,
+): DraftSection {
+  const drafts: Array<{
+    name: string;
+    url: string;
+    bullets: string[];
+    technologies: string[];
+    summary: string[];
+  }> = [];
   let current: (typeof drafts)[number] | null = null;
+
+  const parseProjectHeader = (raw: string) => {
+    const pipeMatch = /^(.+?)\s*\|\s*(.+)$/.exec(raw);
+    if (pipeMatch) {
+      const name = stripQuotes(normalizeLine(pipeMatch[1] ?? ""));
+      const techText = normalizeLine(pipeMatch[2] ?? "").replace(/[,;]+$/, "");
+      const technologies = splitSkillList(techText).slice(0, 40);
+      const url = lookupLineUrl([raw, name], lineLinks);
+      return { name, technologies, url };
+    }
+    const name = stripQuotes(raw);
+    const url = lookupLineUrl([raw, name], lineLinks);
+    return { name, technologies: [] as string[], url };
+  };
+
   for (const line of lines) {
     const tech = /^(?:tech(?:nologies)?|stack|tools)\s*:\s*(.+)$/i.exec(line.text);
     if (tech && current) {
@@ -734,17 +887,48 @@ function buildProjectsSection(lines: InputLine[]): DraftSection {
     }
     if (line.bullet) {
       if (!current) {
-        current = { name: stripQuotes(line.text), bullets: [], technologies: [], summary: [] };
+        const parsed = parseProjectHeader(line.text);
+        current = {
+          name: parsed.name,
+          url: parsed.url,
+          bullets: [],
+          technologies: parsed.technologies,
+          summary: [],
+        };
         drafts.push(current);
       } else {
         current.bullets.push(clip(line.text, 1000));
       }
       continue;
     }
+    // Join wrapped bullet continuation lines cleanly onto the active bullet
+    // instead of starting a fake new project entry.
+    if (
+      current &&
+      current.bullets.length > 0 &&
+      looksLikeBulletContinuation(
+        line,
+        current.bullets[current.bullets.length - 1] ?? "",
+      )
+    ) {
+      const idx = current.bullets.length - 1;
+      current.bullets[idx] = clip(`${current.bullets[idx] ?? ""} ${line.text}`, 1000);
+      continue;
+    }
     const startsNew =
-      !current || current.bullets.length > 0 || (line.startsParagraph && current.summary.length > 0);
+      !current ||
+      current.bullets.length > 0 ||
+      (line.startsParagraph && current.summary.length > 0) ||
+      /\s*\|\s*/.test(line.text);
     if (startsNew) {
-      current = { name: stripQuotes(line.text), bullets: [], technologies: [], summary: [] };
+      const parsed = parseProjectHeader(line.text);
+      current = {
+        name: parsed.name,
+        url: parsed.url,
+        bullets: [],
+        technologies: parsed.technologies,
+        summary: [],
+      };
       drafts.push(current);
     } else if (current) {
       current.summary.push(line.text);
@@ -758,6 +942,7 @@ function buildProjectsSection(lines: InputLine[]): DraftSection {
     entries: drafts.slice(0, MAX_SECTION_ENTRIES.projects).map((draft, index) => ({
       id: `imp-prj-${index + 1}`,
       name: clip(draft.name, 200),
+      ...(draft.url ? { url: draft.url } : {}),
       ...(draft.technologies.length > 0
         ? { technologies: [...new Set(draft.technologies)].slice(0, 40) }
         : {}),
@@ -799,18 +984,22 @@ function buildCustomSection(lines: InputLine[]): DraftSection {
   };
 }
 
-function buildSection(section: ParsedSection, warnings: ImportWarning[]): DraftSection {
+function buildSection(
+  section: ParsedSection,
+  warnings: ImportWarning[],
+  lineLinks?: Readonly<Record<string, string>>,
+): DraftSection {
   switch (section.type) {
     case "summary":
       return buildSummarySection(section.lines);
     case "experience":
-      return buildExperienceSection(section.lines, warnings);
+      return buildExperienceSection(section.lines, warnings, lineLinks);
     case "education":
       return buildEducationSection(section.lines, warnings);
     case "skills":
       return buildSkillsSection(section.lines, warnings);
     case "projects":
-      return buildProjectsSection(section.lines);
+      return buildProjectsSection(section.lines, lineLinks);
     case "certifications":
       return buildCertificationsSection(section.lines);
     case "publications":
@@ -882,7 +1071,7 @@ export function parseResumeText(text: string, options: ParseResumeTextOptions = 
   } else {
     for (const section of sections) {
       if (section.lines.length === 0) continue;
-      built.push(buildSection(section, warnings));
+      built.push(buildSection(section, warnings, options.lineLinks));
     }
     if (!built.some((section) => section.type === "summary") && parsedBasics.summaryText.length > 0) {
       built.unshift({

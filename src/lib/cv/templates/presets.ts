@@ -51,6 +51,33 @@ export const TEMPLATE_PRESETS: readonly CvTemplatePreset[] = [
     },
   },
   {
+    id: "classic-academic",
+    name: "Academic Classic",
+    summary:
+      "Crisp centered serif header, dark full-width rules, right-stacked dates & locations, inline project tech stacks, and 1 / 2 page footers.",
+    layout: "classic",
+    atsCompatibility: "strict",
+    atsNote: "Single-column linear flow compatible with strict and legacy ATS parsers.",
+    sectionPlacement: {
+      main: SECTION_TYPES,
+      secondary: [],
+    },
+    defaultStyle: {
+      pageSize: "A4",
+      bodyFont: "source-serif-4",
+      headingFont: "source-serif-4",
+      baseFontSizePt: 10.5,
+      lineHeight: 1.38,
+      marginHorizontalMm: 14,
+      marginVerticalMm: 14,
+      accentColor: "#111111",
+      headerAlignment: "center",
+      headingStyle: "academic-rule",
+      entryStyle: "academic",
+      showPageNumbers: true,
+    },
+  },
+  {
     id: "alder-serif",
     name: "Alder Serif",
     summary:

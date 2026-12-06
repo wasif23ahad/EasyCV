@@ -39,8 +39,10 @@ function buildSectionAtomicBlocks(
 
   for (const section of sections) {
     if (section.visible === false) continue;
-    const entries = renderVisibleSectionEntries(section);
+    const entries = renderVisibleSectionEntries(section, style);
     if (entries.length === 0) continue;
+    const isCompactList =
+      style.entryStyle === "academic" && section.type === "skills";
 
     const [first, ...rest] = entries;
     if (first) {
@@ -59,7 +61,7 @@ function buildSectionAtomicBlocks(
     for (const item of rest) {
       blocks.push({
         key: `sec-${section.id}-entry-${item.id}`,
-        gapBeforePx: 10,
+        gapBeforePx: isCompactList ? 6 : 10,
         node: item.node,
       });
     }
@@ -478,10 +480,16 @@ export function CvPaginatedPreview({
 
             {style.showPageNumbers ? (
               <footer
-                className="mt-4 pt-2 text-right text-slate-400"
-                style={{ fontSize: "0.8em" }}
+                className={
+                  style.entryStyle === "academic"
+                    ? "mt-4 pt-2 text-center text-slate-500"
+                    : "mt-4 pt-2 text-right text-slate-400"
+                }
+                style={{ fontSize: "0.82em" }}
               >
-                Page {pageIndex + 1} of {pages.length}
+                {style.entryStyle === "academic"
+                  ? `${pageIndex + 1} / ${pages.length}`
+                  : `Page ${pageIndex + 1} of ${pages.length}`}
               </footer>
             ) : null}
           </div>

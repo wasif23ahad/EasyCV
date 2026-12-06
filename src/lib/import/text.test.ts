@@ -326,4 +326,94 @@ describe("parseResumeText: other layouts", () => {
     expect(sectionOf(document, "volunteering")?.entries).toHaveLength(1);
     expect(cvDocumentSchema.safeParse(document).success).toBe(true);
   });
+
+  it("preserves piped headlines, Role-Company pairs, Project tech stacks, wrapped skills, and ongoing education with CGPA", () => {
+    const { document, warnings } = parseResumeText(
+      [
+        "Mohammad Wasif Ahad",
+        "AI ENGINEER | APPLIED AI | LLM & AGENTIC SYSTEMS",
+        "Khilgaon, Dhaka | wasifahad300@gmail.com | +8801973116555 | linkedin.com/in/wasifahad",
+        "github.com/wasif23ahad",
+        "",
+        "EXPERIENCE",
+        "AI Engineer, EMEC Jun 2026 – Aug 2026",
+        "• Processed QA/QC datasets using Python and",
+        "Pandas for downstream analysis.",
+        "",
+        "Machine Learning Engineer - Internship, Bondstein Technologies Limited Apr 2024 – Jul 2024",
+        "Dhaka, Bangladesh",
+        "• Prepared and annotated image datasets.",
+        "",
+        "PROJECTS",
+        "RAG-Based Document Pipeline | Python, LangChain, FAISS, FastAPI,",
+        "• Built semantic retrieval workflows using",
+        "embeddings and vector indexing.",
+        "",
+        "SKILLS",
+        "AI Data Pipelines: Pandas, NumPy, ETL/ELT, Data",
+        "Validation",
+        "",
+        "EDUCATION",
+        "M.Sc. in Computer Science and Engineering, Brac University 2025 – present",
+        "Dhaka, Bangladesh",
+        "CGPA: 3.45/4.00",
+      ].join("\n"),
+      {
+        lineLinks: {
+          "rag-based document pipeline": "https://github.com/wasif23ahad/AI-CHATLOG-SUMMARIZER",
+        },
+      },
+    );
+
+    expect(warnings).toEqual([]);
+    expect(document.basics.headline).toBe("AI ENGINEER | APPLIED AI | LLM & AGENTIC SYSTEMS");
+    expect(document.basics.location).toBe("Khilgaon, Dhaka");
+
+    const exp = sectionOf(document, "experience");
+    if (exp?.type !== "experience") throw new Error("expected experience");
+    expect(exp.entries).toHaveLength(2);
+    expect(exp.entries[0]).toMatchObject({
+      role: "AI Engineer",
+      company: "EMEC",
+      startDate: "2026-06",
+      endDate: "2026-08",
+      bullets: ["Processed QA/QC datasets using Python and Pandas for downstream analysis."],
+    });
+    expect(exp.entries[1]).toMatchObject({
+      role: "Machine Learning Engineer - Internship",
+      company: "Bondstein Technologies Limited",
+      location: "Dhaka, Bangladesh",
+    });
+
+    const proj = sectionOf(document, "projects");
+    if (proj?.type !== "projects") throw new Error("expected projects");
+    expect(proj.entries).toHaveLength(1);
+    expect(proj.entries[0]).toMatchObject({
+      name: "RAG-Based Document Pipeline",
+      url: "https://github.com/wasif23ahad/AI-CHATLOG-SUMMARIZER",
+      technologies: ["Python", "LangChain", "FAISS", "FastAPI"],
+      bullets: ["Built semantic retrieval workflows using embeddings and vector indexing."],
+    });
+
+    const skills = sectionOf(document, "skills");
+    if (skills?.type !== "skills") throw new Error("expected skills");
+    expect(skills.entries[0]?.skills).toEqual([
+      "Pandas",
+      "NumPy",
+      "ETL/ELT",
+      "Data Validation",
+    ]);
+
+    const edu = sectionOf(document, "education");
+    if (edu?.type !== "education") throw new Error("expected education");
+    expect(edu.entries[0]).toMatchObject({
+      degree: "M.Sc.",
+      field: "Computer Science and Engineering",
+      institution: "Brac University",
+      location: "Dhaka, Bangladesh",
+      startDate: "2025",
+      endDate: "Present",
+      gpa: "CGPA: 3.45/4.00",
+    });
+  });
 });

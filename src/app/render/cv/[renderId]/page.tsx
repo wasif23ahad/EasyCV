@@ -55,7 +55,12 @@ export default async function RenderCvPage({
 
   const style = resolveTemplateStyle(job.templateId, job.styleOverrides);
   const dims = getPageDimensions(style.pageSize);
-  const pageRule = `@page { size: ${dims.widthMm}mm ${dims.heightMm}mm; margin: ${style.marginVerticalMm}mm ${style.marginHorizontalMm}mm; }`;
+  const pageFooterCss = style.showPageNumbers
+    ? style.entryStyle === "academic"
+      ? ` @bottom-center { content: counter(page) " / " counter(pages); font-size: 9pt; color: #64748b; }`
+      : ` @bottom-right { content: "Page " counter(page) " of " counter(pages); font-size: 8.5pt; color: #94a3b8; }`
+    : "";
+  const pageRule = `@page { size: ${dims.widthMm}mm ${dims.heightMm}mm; margin: ${style.marginVerticalMm}mm ${style.marginHorizontalMm}mm;${pageFooterCss} }`;
 
   return (
     <div className="min-h-screen bg-white">

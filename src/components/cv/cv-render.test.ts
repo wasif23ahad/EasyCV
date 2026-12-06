@@ -146,6 +146,40 @@ describe("CV rendering components, theme geometry, and pagination", () => {
       expect(idxCompany).toBeGreaterThan(idxName);
       expect(idxSkill).toBeGreaterThan(idxCompany);
     }
+
+    // Verify classic-academic renders centered serif layout, formatted dates,
+    // and inline project tech stacks without doubling GPA prefixes
+    const academicHtml = renderToStaticMarkup(
+      createElement(CvDocumentRenderer, {
+        document: {
+          ...richSampleDoc,
+          sections: [
+            ...richSampleDoc.sections,
+            {
+              id: "sec-proj",
+              type: "projects",
+              title: "Projects",
+              entries: [
+                {
+                  id: "p1",
+                  name: "Vector Engine",
+                  url: "https://github.com/example/vector",
+                  technologies: ["Rust", "FAISS"],
+                  bullets: ["Indexed 10M embeddings."],
+                },
+              ],
+            },
+          ],
+        },
+        templateId: "classic-academic",
+        mode: "print",
+      }),
+    );
+    expect(academicHtml).toContain('data-cv-template="classic-academic"');
+    expect(academicHtml).toContain("Apr 2022 – Present");
+    expect(academicHtml).toContain("Vector Engine");
+    expect(academicHtml).toContain("Rust, FAISS");
+    expect(academicHtml).toContain("nadiarahman.dev");
   });
 
   it("paginates atomic blocks across pages without splitting any block", () => {

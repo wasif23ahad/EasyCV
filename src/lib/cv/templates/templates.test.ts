@@ -12,14 +12,28 @@ import {
 } from "./index";
 
 describe("CV template registry and presets", () => {
-  it("ships 12 original presets covering all 4 layout primitives with unique IDs and names", () => {
+  it("ships 13 original presets covering all 4 layout primitives with unique IDs and names", () => {
     const presets = listTemplates();
-    expect(presets).toHaveLength(12);
+    expect(presets).toHaveLength(13);
 
     const ids = new Set(presets.map((p) => p.id));
     const names = new Set(presets.map((p) => p.name));
-    expect(ids.size).toBe(12);
-    expect(names.size).toBe(12);
+    expect(ids.size).toBe(13);
+    expect(names.size).toBe(13);
+
+    const academic = getTemplateById("classic-academic");
+    expect(academic).toMatchObject({
+      layout: "classic",
+      atsCompatibility: "strict",
+      defaultStyle: {
+        bodyFont: "source-serif-4",
+        headingFont: "source-serif-4",
+        headerAlignment: "center",
+        headingStyle: "academic-rule",
+        entryStyle: "academic",
+        showPageNumbers: true,
+      },
+    });
 
     for (const primitive of LAYOUT_PRIMITIVES) {
       const count = presets.filter((p) => p.layout === primitive).length;

@@ -23,13 +23,13 @@ This file is the live handoff log shared across all coding agents (**ZAI / ZCode
 
 | Field | Value |
 |---|---|
-| **Last Updated** | `2026-12-06 22:04 +06:00` |
+| **Last Updated** | `2026-12-06 23:19 +06:00` |
 | **Last Active Agent** | Gemini Antigravity (`Gemini 4 Neon`) |
 | **Branch** | `development` |
-| **HEAD Commit** | PDF import DOMMatrix fix + Dashboard Master CV overview commit (see `git log -n 1`) |
+| **HEAD Commit** | Accurate PDF parsing + Academic Classic template commit (see `git log -n 1`) |
 | **Uncommitted Changes** | None (working tree clean after commit/push) |
 | **Active Milestone** | **All v1 Milestones (0–9) are `done` and verified live against Docker PostgreSQL** |
-| **Verification Status** | `npm run check` (`tsc` + `eslint` + 37 test files / 139 Vitest tests): PASS; `npm run build`: PASS; `npm run test:e2e`: **27/27 PASS (0 skipped)** against live Docker Postgres; live Docker container (`http://localhost:3000`) PDF import E2E: **3/3 PASS** |
+| **Verification Status** | `npm run check` (`tsc` + `eslint` + 37 test files / 141 Vitest tests): PASS; `npm run build`: PASS; `npm run test:e2e`: **27/27 PASS (0 skipped)**; live Docker (`http://localhost:3000`) upload & `classic-academic` PDF export on user's 2-page PDF: PASS (0 warnings) |
 
 ---
 
@@ -70,6 +70,17 @@ This file is the live handoff log shared across all coding agents (**ZAI / ZCode
 ---
 
 ## Session Log (Newest First)
+
+### 2026-12-06 23:19 +06:00 — Antigravity (`Gemini 4 Neon`)
+
+- **Branch / HEAD:** `development` @ accurate PDF parsing & Academic Classic template commit (pushed to `origin/development`)
+- **Completed:**
+  - Fixed all 6 deterministic PDF layout and text-parsing inaccuracies found against the user's 2-page resume (`src/lib/import/{pdf,heuristics,text,index}.ts`): line-level 2-column gutter detection, exact `item.width` spacing, detached right-aligned locations on line 2, stripped bottom page counters (`1 / 2`), joined wrapped bullets & wrapped skill lines, extracted PDF hyperlink annotations (`page.getAnnotations()`), preserved piped headlines & `Role, Company` pairs, split `Project | Tech Stack`, and preserved Education `Present` + `CGPA`.
+  - Added 13th strict-ATS template preset `classic-academic` (**"Academic Classic"**) with `academic-rule` headings, `academic` entry styling (bold role + italic company, right-stacked dates/locations, inline project tech stacks with `↗` links, centered `1 / 2` page footers in preview and `@page` print CSS), cover letter parity, and a preview template picker on `/import`.
+  - Added regression unit tests (`templates.test.ts`, `cv-render.test.ts`, `pdf.test.ts`, `text.test.ts`), rebuilt `easycv-app-1`, and verified the user's exact 2-page PDF end-to-end against `http://localhost:3000` (0 warnings, 4/5/7/2 exact entries, valid `classic-academic` PDF export).
+- **Uncommitted:** None after commit/push.
+- **Checks run:** `npm run check`: pass (`37/37` files, `141/141` tests); `npm run build`: pass; `npm run test:e2e`: **27/27 passed (0 skipped)**; live Docker smoke test against `http://localhost:3000`: **PASS** (0 warnings, `78 KB` `classic-academic` PDF).
+- **Stopped at:** Ready for user testing on `http://localhost:3000` and merge to `main` when approved.
 
 ### 2026-12-06 22:04 +06:00 — Antigravity (`Gemini 4 Neon`)
 

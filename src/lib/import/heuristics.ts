@@ -295,11 +295,15 @@ export function labelForUrl(url: string): string {
 }
 
 const LOCATION_RE = /^([A-Z][A-Za-z'.-]+(?:\s+[A-Z][A-Za-z'.-]+){0,3}),\s*((?:[A-Z]{2})|(?:[A-Z][A-Za-z'.-]+(?:\s+[A-Z][A-Za-z'.-]+){0,2}))$/;
+const ROLE_KEYWORD_RE =
+  /\b(engineer|developer|architect|manager|director|lead|intern|internship|scientist|analyst|designer|consultant|specialist|researcher|coordinator|officer|president|founder|ceo|cto|vp|professor|instructor|student|assistant|associate)\b/i;
 
 /** True for lines like "Berlin, Germany" or "Austin, TX". */
 export function looksLikeLocation(line: string): boolean {
   const trimmed = normalizeLine(line);
-  return trimmed.length <= 60 && LOCATION_RE.test(trimmed);
+  if (trimmed.length > 60 || !LOCATION_RE.test(trimmed)) return false;
+  if (ROLE_KEYWORD_RE.test(trimmed)) return false;
+  return true;
 }
 
 /** True for a plausible person name: 1–5 letter-only words. */
@@ -319,7 +323,7 @@ export function looksLikePersonName(line: string): boolean {
 const COMPANY_SUFFIX_RE =
   /\b(inc|llc|ltd|limited|gmbh|co|corp|corporation|company|group|labs|lab|technologies|systems|solutions|consulting|consultancy|agency|studio|partners|ventures|holdings|bank|university|college|institute|foundation|s.a\.|s\.l\.|ag|bv|pty|plc)\b\.?$/i;
 const ORG_KEYWORD_RE =
-  /\b(society|association|club|charity|ngo|non-?profit|foundation|community|church|volunteer(s|ing)?|red cross|scouts|trust|initiative|outreach|foundation)\b/i;
+  /\b(society|association|club|charity|ngo|non-?profit|foundation|community|church|volunteer(s|ing)?|red cross|scouts|trust|initiative|outreach|university|college|institute)\b/i;
 const DEGREE_RE =
   /\b(ph\.?d|m\.?d|mba|msc|m\.?sc|m\.?s\.?|ms|ma|m\.?a\.?|m\.?eng|m\.?ed|b\.?sc|bsc|bs|b\.?s\.?|b\.?a\.?|ba|b\.?eng|b\.?e\.?|b\.?b\.?a|bba|b\.?tech|btech|m\.?tech|mtech|b\.?com|m\.?com|b\.?ca|ca|associate|bachelor|master|diploma|high\s+school|ged|a-?levels?|abitur|matura|baccalaureate|licenc[ei]|ingenieur|certificate|fellowship)\b/i;
 const GPA_RE = /\bGPA\b|grade\s+point|\bC?GPA\b/i;
@@ -394,7 +398,7 @@ export function splitDegree(text: string): { degree: string; field: string } {
 /** Split a skills line into individual skills. */
 export function splitSkillList(text: string): string[] {
   return text
-    .split(/\s*(?:,|;|•|▪|◦|\||·|\/)\s*|\s{2,}/)
+    .split(/\s*(?:,|;|•|▪|◦|\||·)\s*|\s+\/\s+|\s{2,}/)
     .map((skill) => normalizeLine(skill).replace(/\s+/g, " ").replace(/^[-–—]+|[-–—]+$/g, "").trim())
     .filter((skill) => skill.length > 0 && skill.length <= 100);
 }
