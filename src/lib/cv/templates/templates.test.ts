@@ -1,0 +1,84 @@
+import { describe, expect, it } from "vitest";
+import { SECTION_TYPES } from "../schema";
+import {
+  DEFAULT_TEMPLATE_ID,
+  LAYOUT_PRIMITIVES,
+  SELF_HOSTED_FONTS,
+  getTemplateById,
+  getTemplateOrDefault,
+  isValidFontId,
+  listTemplates,
+  resolveTemplateStyle,
+} from "./index";
+
+describe("CV template registry and presets", () => {
+  it("ships 12 original presets covering all 4 layout primitives with unique IDs and names", () => {
+    const presets = listTemplates();
+    expect(presets).toHaveLength(12);
+
+    const ids = new Set(presets.map((p) => p.id));
+    const names = new Set(presets.map((p) => p.name));
+    expect(ids.size).toBe(12);
+    expect(names.size).toBe(12);
+
+    for (const primitive of LAYOUT_PRIMITIVES) {
+      const count = presets.filter((p) => p.layout === primitive).length;
+      expect(count).toBeGreaterThanOrEqual(1);
+    }
+
+    expect(getTemplateById(DEFAULT_TEMPLATE_ID)).toBeDefined();
+  });
+
+  it("flags all sidebar-left and sidebar-right presets as modern-only ATS compatibility", () => {
+    for (const preset of listTemplates()) {
+      if (preset.layout === "sidebar-left" || preset.layout === "sidebar-right") {
+        expect(preset.atsCompatibility).toBe("modern-only");
+        expect(preset.atsNote.toLowerCase()).toContain("modern ats only");
+      }
+    }
+  });
+
+  it("places every CvSectionType exactly once across main and secondary columns for all presets", () => {
+    for (const preset of listTemplates()) {
+      const combined = [
+        ...preset.sectionPlacement.main,
+        ...preset.sectionPlacement.secondary,
+      ];
+      expect(combined).toHaveLength(SECTION_TYPES.length);
+      expect(new Set(combined)).toEqual(new Set(SECTION_TYPES));
+
+      if (preset.layout === "classic") {
+        expect(preset.sectionPlacement.secondary).toHaveLength(0);
+      } else {
+        expect(preset.sectionPlacement.secondary.length).toBeGreaterThan(0);
+      }
+    }
+  });
+
+  it("uses only registered SIL OFL self-hosted fonts and resolves overrides safely", () => {
+    for (const font of SELF_HOSTED_FONTS) {
+      expect(font.license).toContain("SIL OFL");
+      expect(font.fontsourcePackage.startsWith("@fontsource/")).toBe(true);
+    }
+
+    for (const preset of listTemplates()) {
+      expect(isValidFontId(preset.defaultStyle.bodyFont)).toBe(true);
+      expect(isValidFontId(preset.defaultStyle.headingFont)).toBe(true);
+    }
+
+    const fallback = getTemplateOrDefault("unknown-template-id");
+    expect(fallback.id).toBe(DEFAULT_TEMPLATE_ID);
+
+    const resolved = resolveTemplateStyle("classic-clean", {
+      pageSize: "Letter",
+      bodyFont: "not-a-registered-font",
+      headingFont: "source-serif-4",
+      accentColor: "#0f766e",
+    });
+
+    expect(resolved.pageSize).toBe("Letter");
+    expect(resolved.bodyFont).toBe("inter");
+    expect(resolved.headingFont).toBe("source-serif-4");
+    expect(resolved.accentColor).toBe("#0f766e");
+  });
+});

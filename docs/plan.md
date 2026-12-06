@@ -9,7 +9,7 @@ tick the checklists, and update the "Status" table after each milestone is pushe
 |---|---|---|
 | 0. Study FlowCV with REA | done | Spec and decisions written in `docs/research/`; REA skill installed; authenticated/Pro-only details explicitly marked unknown/not observed under time-box |
 | 1. Foundation | done | Next.js/Tailwind/shadcn scaffold, Drizzle schema + `0000_flashy_alice.sql`, Better Auth, Docker Compose, `no-ai`/`boundaries` tests, `npm run check` + `build` + Playwright E2E passing (1 DB-dependent auth E2E skipped and `db:migrate` pending Docker Desktop startup) |
-| 2. CV domain core | not started | |
+| 2. CV domain core | done | Pure TS `src/lib/cv/*` implemented with Zod + JSON Schema, policy v1, validation, keywords, scoring, Markdown/plain-text rendering, 12 templates across 4 primitives, and full Vitest suite |
 | 3. Rendering | not started | |
 | 4. MCP server | not started | |
 | 5. Master CV and editor | not started | |
@@ -179,14 +179,14 @@ the revision it supports, since the transport and auth design are the same.
 
 ### Milestone 2: CV domain core
 
-- [ ] `src/lib/cv/schema.ts`: zod schema plus JSON Schema
-- [ ] `src/lib/cv/policy.ts`: policy v1 and scoring rubric
-- [ ] `src/lib/cv/validate.ts`: deterministic policy checks
-- [ ] `src/lib/cv/keywords.ts`: keyword extraction
-- [ ] `src/lib/cv/score.ts`: deterministic scoring
-- [ ] `src/lib/cv/render-text.ts`: CV to Markdown and plain text
-- [ ] `src/lib/cv/templates/`: template registry
-- [ ] Full unit tests for all of the above
+- [x] `src/lib/cv/schema.ts`: zod schema plus JSON Schema
+- [x] `src/lib/cv/policy.ts`: policy v1 and scoring rubric
+- [x] `src/lib/cv/validate.ts`: deterministic policy checks
+- [x] `src/lib/cv/keywords.ts`: keyword extraction
+- [x] `src/lib/cv/score.ts`: deterministic scoring
+- [x] `src/lib/cv/render-text.ts`: CV to Markdown and plain text
+- [x] `src/lib/cv/templates/`: template registry
+- [x] Full unit tests for all of the above
 
 ### Milestone 3: Rendering
 
