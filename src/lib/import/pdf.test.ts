@@ -1,0 +1,107 @@
+import { chromium } from "playwright";
+import { describe, expect, it } from "vitest";
+import {
+  PDF_MAX_BYTES,
+  extractPdfText,
+  pickNameHintFromFirstPage,
+  reconstructPageLines,
+  type PositionedTextItem,
+} from "./pdf";
+import { parseResumeFile } from "./index";
+
+describe("PDF layout reconstruction and extraction", () => {
+  it("reads full-width header first, then left column, then right column on two-column layouts", () => {
+    const items: PositionedTextItem[] = [
+      // Full-width top header
+      { str: "Maya Lin", x: 180, y: 780, width: 220, fontSize: 22 },
+      { str: "maya.lin@example.com | Seattle, WA", x: 140, y: 755, width: 300, fontSize: 10 },
+      // Left column (x around 40..220)
+      { str: "EXPERIENCE", x: 40, y: 700, width: 80, fontSize: 12 },
+      { str: "Senior Engineer — Orbit", x: 40, y: 680, width: 150, fontSize: 10 },
+      { str: "2022 - Present", x: 40, y: 664, width: 90, fontSize: 10 },
+      { str: "- Scaled pipelines by 40%.", x: 40, y: 648, width: 150, fontSize: 10 },
+      { str: "- Built distributed queues.", x: 40, y: 632, width: 150, fontSize: 10 },
+      { str: "- Mentored 5 engineers.", x: 40, y: 616, width: 150, fontSize: 10 },
+      // Right column (x around 380..540)
+      { str: "SKILLS", x: 380, y: 700, width: 60, fontSize: 12 },
+      { str: "TypeScript, Go, Rust", x: 380, y: 680, width: 140, fontSize: 10 },
+      { str: "PostgreSQL, Redis", x: 380, y: 664, width: 130, fontSize: 10 },
+      { str: "EDUCATION", x: 380, y: 640, width: 80, fontSize: 12 },
+      { str: "B.S. Computer Science", x: 380, y: 624, width: 140, fontSize: 10 },
+      { str: "University of Washington", x: 380, y: 608, width: 150, fontSize: 10 },
+    ];
+
+    const { lines, allLines } = reconstructPageLines(items, 595);
+    const joined = lines.join("\n");
+    expect(pickNameHintFromFirstPage(allLines)).toBe("Maya Lin");
+
+    const idxName = joined.indexOf("Maya Lin");
+    const idxExp = joined.indexOf("EXPERIENCE");
+    const idxMentored = joined.indexOf("Mentored 5 engineers");
+    const idxSkills = joined.indexOf("SKILLS");
+    expect(idxName).toBeGreaterThan(-1);
+    expect(idxExp).toBeGreaterThan(idxName);
+    expect(idxMentored).toBeGreaterThan(idxExp);
+    expect(idxSkills).toBeGreaterThan(idxMentored);
+  });
+
+  it("extracts text and nameHint from a real Chromium-rendered resume PDF and warns on scanned/empty/corrupt PDFs", async () => {
+    const browser = await chromium.launch({ headless: true });
+    let resumePdf: Uint8Array;
+    let emptyPagePdf: Uint8Array;
+    try {
+      const page = await browser.newPage();
+      await page.setContent(`
+        <body style="font-family: sans-serif; padding: 32px; font-size: 11pt;">
+          <h1 style="font-size: 24pt; margin: 0;">Hannah Okafor</h1>
+          <p style="margin: 4px 0 16px;">Principal Product Engineer · hannah.okafor@example.com · +1 206 555 0144 · Seattle, WA</p>
+          <h2 style="font-size: 13pt;">Experience</h2>
+          <p><strong>Principal Engineer — Cascade Labs</strong> | 2021-05 - Present</p>
+          <ul>
+            <li>Architected multi-region billing API serving 2M active accounts.</li>
+            <li>Cut p95 response times by 37% with PostgreSQL read replicas.</li>
+          </ul>
+          <h2 style="font-size: 13pt;">Education</h2>
+          <p>M.S. Computer Science — Carnegie Mellon University | 2014 - 2016</p>
+          <h2 style="font-size: 13pt;">Skills</h2>
+          <p>TypeScript, Next.js, PostgreSQL, Kubernetes</p>
+        </body>
+      `);
+      resumePdf = new Uint8Array(await page.pdf({ format: "A4" }));
+
+      await page.setContent("<body style='background:white'></body>");
+      emptyPagePdf = new Uint8Array(await page.pdf({ format: "A4" }));
+    } finally {
+      await browser.close();
+    }
+
+    const parsed = await parseResumeFile({
+      sourceType: "pdf",
+      bytes: resumePdf,
+      fileName: "hannah-okafor.pdf",
+    });
+    expect(parsed.pageCount).toBe(1);
+    expect(parsed.document.basics.fullName).toBe("Hannah Okafor");
+    expect(parsed.document.basics.email).toBe("hannah.okafor@example.com");
+    expect(parsed.document.sections.some((s) => s.type === "experience")).toBe(true);
+    expect(parsed.document.sections.some((s) => s.type === "education")).toBe(true);
+    expect(parsed.document.sections.some((s) => s.type === "skills")).toBe(true);
+
+    // Scanned / no-text PDF emits PDF_NO_TEXT warning
+    const scanned = await extractPdfText(emptyPagePdf);
+    expect(scanned.warnings.some((w) => w.code === "PDF_NO_TEXT")).toBe(true);
+
+    // Empty, oversized, and corrupt PDFs
+    expect((await extractPdfText(new Uint8Array())).warnings[0]?.code).toBe(
+      "PDF_EMPTY",
+    );
+    expect(
+      (await extractPdfText(new Uint8Array(PDF_MAX_BYTES + 1))).warnings[0]
+        ?.code,
+    ).toBe("FILE_TOO_LARGE");
+    expect(
+      (await extractPdfText(new TextEncoder().encode("not a pdf"))).warnings[0]
+        ?.code,
+    ).toBe("PDF_UNREADABLE");
+  }, 25_000);
+});

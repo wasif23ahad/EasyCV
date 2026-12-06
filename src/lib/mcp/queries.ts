@@ -6,18 +6,28 @@
  * account's rows.
  */
 
-import { and, desc, eq, isNull, sql } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, isNull, sql } from "drizzle-orm";
 import { db } from "@/lib/db";
 import {
   coverLetter,
   cvVersion,
+  importJob,
   job,
   jobDocument,
+  jobTask,
   masterCv,
   mcpAuditLog,
   mcpToken,
+  pdfRender,
   user,
+  verification,
 } from "@/lib/db/schema";
+import { deleteCachedPdfByKey } from "@/lib/pdf/cache";
+import {
+  isJobStatus,
+  type JobStatus,
+  type TrackedJobSummary,
+} from "@/lib/jobs/stats";
 import {
   cvDocumentSchema,
   createEmptyCvDocument,
@@ -574,7 +584,9 @@ export async function findCoverLetterByClientRequestId(
 export async function insertCoverLetter(input: {
   userId: string;
   title: string;
+  templateId?: string;
   content: Record<string, unknown>;
+  styleConfig?: Record<string, unknown> | null;
   cvVersionId: string | null;
   origin: "user" | "ai";
   clientRequestId: string | null;
@@ -584,7 +596,9 @@ export async function insertCoverLetter(input: {
     .values({
       userId: input.userId,
       title: input.title,
+      templateId: input.templateId ?? "classic-clean",
       content: input.content,
+      styleConfig: input.styleConfig ?? null,
       cvVersionId: input.cvVersionId,
       origin: input.origin,
       clientRequestId: input.clientRequestId,
@@ -595,6 +609,18 @@ export async function insertCoverLetter(input: {
     throw new Error("Failed to create cover letter: insert returned no row.");
   }
   return row;
+}
+
+export async function listCoverLetters(
+  userId: string,
+  limit = 50,
+): Promise<CoverLetterRow[]> {
+  return db
+    .select()
+    .from(coverLetter)
+    .where(eq(coverLetter.userId, userId))
+    .orderBy(desc(coverLetter.updatedAt))
+    .limit(limit);
 }
 
 export async function getCoverLetterRow(
@@ -609,6 +635,75 @@ export async function getCoverLetterRow(
     )
     .limit(1);
   return row ?? null;
+}
+
+export interface CoverLetterPatch {
+  title?: string;
+  templateId?: string;
+  content?: Record<string, unknown>;
+  styleConfig?: Record<string, unknown> | null;
+  cvVersionId?: string | null;
+}
+
+export async function updateCoverLetterRow(
+  userId: string,
+  coverLetterId: string,
+  patch: CoverLetterPatch,
+  expectedRevision?: number,
+): Promise<CoverLetterRow> {
+  const current = await getCoverLetterRow(userId, coverLetterId);
+  if (!current) {
+    throw new Error("Cover letter not found.");
+  }
+  if (expectedRevision !== undefined && current.revision !== expectedRevision) {
+    throw new RevisionConflictError(current.revision, expectedRevision);
+  }
+
+  const rows = await db
+    .update(coverLetter)
+    .set({
+      ...(patch.title !== undefined ? { title: patch.title } : {}),
+      ...(patch.templateId !== undefined ? { templateId: patch.templateId } : {}),
+      ...(patch.content !== undefined ? { content: patch.content } : {}),
+      ...(patch.styleConfig !== undefined
+        ? { styleConfig: patch.styleConfig }
+        : {}),
+      ...(patch.cvVersionId !== undefined
+        ? { cvVersionId: patch.cvVersionId }
+        : {}),
+      revision: current.revision + 1,
+      updatedAt: new Date(),
+    })
+    .where(
+      and(
+        eq(coverLetter.userId, userId),
+        eq(coverLetter.id, coverLetterId),
+        eq(coverLetter.revision, current.revision),
+      ),
+    )
+    .returning();
+  const row = rows[0];
+  if (!row) {
+    const latest = await getCoverLetterRow(userId, coverLetterId);
+    throw new RevisionConflictError(
+      latest?.revision ?? current.revision + 1,
+      expectedRevision ?? current.revision,
+    );
+  }
+  return row;
+}
+
+export async function deleteCoverLetterRow(
+  userId: string,
+  coverLetterId: string,
+): Promise<boolean> {
+  const deleted = await db
+    .delete(coverLetter)
+    .where(
+      and(eq(coverLetter.userId, userId), eq(coverLetter.id, coverLetterId)),
+    )
+    .returning({ id: coverLetter.id });
+  return deleted.length > 0;
 }
 
 // ---------------------------------------------------------------------------
@@ -729,6 +824,212 @@ export async function linkJobDocument(input: {
   });
 }
 
+export async function unlinkJobDocument(
+  userId: string,
+  jobId: string,
+  linkId: string,
+): Promise<boolean> {
+  const ownedJob = await getJobRow(userId, jobId);
+  if (!ownedJob) return false;
+  const deleted = await db
+    .delete(jobDocument)
+    .where(and(eq(jobDocument.id, linkId), eq(jobDocument.jobId, jobId)))
+    .returning({ id: jobDocument.id });
+  return deleted.length > 0;
+}
+
+export async function deleteJobRow(
+  userId: string,
+  jobId: string,
+): Promise<boolean> {
+  const deleted = await db
+    .delete(job)
+    .where(and(eq(job.userId, userId), eq(job.id, jobId)))
+    .returning({ id: job.id });
+  return deleted.length > 0;
+}
+
+export type JobTaskRow = typeof jobTask.$inferSelect;
+
+export async function insertJobTask(input: {
+  userId: string;
+  jobId: string;
+  title: string;
+  dueAt?: Date | null;
+}): Promise<JobTaskRow> {
+  const rows = await db
+    .insert(jobTask)
+    .values({
+      userId: input.userId,
+      jobId: input.jobId,
+      title: input.title,
+      dueAt: input.dueAt ?? null,
+    })
+    .returning();
+  const row = rows[0];
+  if (!row) {
+    throw new Error("Failed to create job task: insert returned no row.");
+  }
+  return row;
+}
+
+export async function updateJobTask(
+  userId: string,
+  jobId: string,
+  taskId: string,
+  patch: Partial<{ title: string; dueAt: Date | null; completed: boolean }>,
+): Promise<JobTaskRow | null> {
+  const [row] = await db
+    .update(jobTask)
+    .set({ ...patch, updatedAt: new Date() })
+    .where(
+      and(
+        eq(jobTask.id, taskId),
+        eq(jobTask.jobId, jobId),
+        eq(jobTask.userId, userId),
+      ),
+    )
+    .returning();
+  return row ?? null;
+}
+
+export async function deleteJobTask(
+  userId: string,
+  jobId: string,
+  taskId: string,
+): Promise<boolean> {
+  const deleted = await db
+    .delete(jobTask)
+    .where(
+      and(
+        eq(jobTask.id, taskId),
+        eq(jobTask.jobId, jobId),
+        eq(jobTask.userId, userId),
+      ),
+    )
+    .returning({ id: jobTask.id });
+  return deleted.length > 0;
+}
+
+function toJobStatus(raw: string): JobStatus {
+  return isJobStatus(raw) ? raw : "wishlist";
+}
+
+export async function listJobsWithDetails(
+  userId: string,
+  options?: { status?: string; limit?: number },
+): Promise<TrackedJobSummary[]> {
+  const rows = await listJobRows(userId, options);
+  if (rows.length === 0) return [];
+
+  const jobIds = rows.map((r) => r.id);
+  const [links, tasks] = await Promise.all([
+    db
+      .select()
+      .from(jobDocument)
+      .where(inArray(jobDocument.jobId, jobIds))
+      .orderBy(asc(jobDocument.createdAt)),
+    db
+      .select()
+      .from(jobTask)
+      .where(and(eq(jobTask.userId, userId), inArray(jobTask.jobId, jobIds)))
+      .orderBy(asc(jobTask.completed), asc(jobTask.createdAt)),
+  ]);
+
+  const linksByJob = new Map<string, TrackedJobSummary["linkedDocuments"]>();
+  for (const link of links) {
+    const arr = linksByJob.get(link.jobId) ?? [];
+    arr.push({
+      id: link.id,
+      cvVersionId: link.cvVersionId ?? null,
+      coverLetterId: link.coverLetterId ?? null,
+    });
+    linksByJob.set(link.jobId, arr);
+  }
+
+  const tasksByJob = new Map<string, TrackedJobSummary["tasks"]>();
+  for (const t of tasks) {
+    const arr = tasksByJob.get(t.jobId) ?? [];
+    arr.push({
+      id: t.id,
+      jobId: t.jobId,
+      title: t.title,
+      dueAt: t.dueAt?.toISOString() ?? null,
+      completed: t.completed,
+      createdAt: t.createdAt.toISOString(),
+    });
+    tasksByJob.set(t.jobId, arr);
+  }
+
+  return rows.map((row) => ({
+    id: row.id,
+    company: row.company,
+    role: row.role,
+    status: toJobStatus(row.status),
+    location: row.location ?? null,
+    url: row.url ?? null,
+    salaryRange: row.salaryRange ?? null,
+    description: row.description ?? null,
+    notes: row.notes ?? null,
+    appliedAt: row.appliedAt?.toISOString() ?? null,
+    sortOrder: row.sortOrder,
+    createdAt: row.createdAt.toISOString(),
+    updatedAt: row.updatedAt.toISOString(),
+    linkedDocuments: linksByJob.get(row.id) ?? [],
+    tasks: tasksByJob.get(row.id) ?? [],
+  }));
+}
+
+export async function getJobWithDetails(
+  userId: string,
+  jobId: string,
+): Promise<TrackedJobSummary | null> {
+  const row = await getJobRow(userId, jobId);
+  if (!row) return null;
+
+  const [links, tasks] = await Promise.all([
+    db
+      .select()
+      .from(jobDocument)
+      .where(eq(jobDocument.jobId, jobId))
+      .orderBy(asc(jobDocument.createdAt)),
+    db
+      .select()
+      .from(jobTask)
+      .where(and(eq(jobTask.userId, userId), eq(jobTask.jobId, jobId)))
+      .orderBy(asc(jobTask.completed), asc(jobTask.createdAt)),
+  ]);
+
+  return {
+    id: row.id,
+    company: row.company,
+    role: row.role,
+    status: toJobStatus(row.status),
+    location: row.location ?? null,
+    url: row.url ?? null,
+    salaryRange: row.salaryRange ?? null,
+    description: row.description ?? null,
+    notes: row.notes ?? null,
+    appliedAt: row.appliedAt?.toISOString() ?? null,
+    sortOrder: row.sortOrder,
+    createdAt: row.createdAt.toISOString(),
+    updatedAt: row.updatedAt.toISOString(),
+    linkedDocuments: links.map((link) => ({
+      id: link.id,
+      cvVersionId: link.cvVersionId ?? null,
+      coverLetterId: link.coverLetterId ?? null,
+    })),
+    tasks: tasks.map((t) => ({
+      id: t.id,
+      jobId: t.jobId,
+      title: t.title,
+      dueAt: t.dueAt?.toISOString() ?? null,
+      completed: t.completed,
+      createdAt: t.createdAt.toISOString(),
+    })),
+  };
+}
+
 // ---------------------------------------------------------------------------
 // Account summary
 // ---------------------------------------------------------------------------
@@ -776,4 +1077,330 @@ export async function getUserName(userId: string): Promise<string | null> {
     .where(eq(user.id, userId))
     .limit(1);
   return row?.name ?? null;
+}
+
+// ---------------------------------------------------------------------------
+// Import jobs (Milestone 6)
+// ---------------------------------------------------------------------------
+
+export type ImportJobRow = typeof importJob.$inferSelect;
+
+export async function insertImportJob(input: {
+  userId: string;
+  sourceType: "pdf" | "docx" | "paste";
+  fileName: string | null;
+  status: "pending" | "ready" | "applied" | "failed";
+  parsedDocument: CvDocument | null;
+  warnings: unknown[] | null;
+  errorMessage?: string | null;
+}): Promise<ImportJobRow> {
+  const rows = await db
+    .insert(importJob)
+    .values({
+      userId: input.userId,
+      sourceType: input.sourceType,
+      fileName: input.fileName,
+      status: input.status,
+      parsedDocument: input.parsedDocument
+        ? (input.parsedDocument as unknown as Record<string, unknown>)
+        : null,
+      warnings: input.warnings,
+      errorMessage: input.errorMessage ?? null,
+    })
+    .returning();
+  const row = rows[0];
+  if (!row) {
+    throw new Error("Failed to create import job: insert returned no row.");
+  }
+  return row;
+}
+
+export async function getImportJobRow(
+  userId: string,
+  importJobId: string,
+): Promise<ImportJobRow | null> {
+  const [row] = await db
+    .select()
+    .from(importJob)
+    .where(and(eq(importJob.userId, userId), eq(importJob.id, importJobId)))
+    .limit(1);
+  return row ?? null;
+}
+
+export async function markImportJobApplied(
+  userId: string,
+  importJobId: string,
+  document: CvDocument,
+): Promise<ImportJobRow | null> {
+  const [row] = await db
+    .update(importJob)
+    .set({
+      status: "applied",
+      parsedDocument: document as unknown as Record<string, unknown>,
+      updatedAt: new Date(),
+    })
+    .where(and(eq(importJob.userId, userId), eq(importJob.id, importJobId)))
+    .returning();
+  return row ?? null;
+}
+
+export async function listRecentImportJobs(
+  userId: string,
+  limit = 10,
+): Promise<ImportJobRow[]> {
+  return db
+    .select()
+    .from(importJob)
+    .where(eq(importJob.userId, userId))
+    .orderBy(desc(importJob.createdAt))
+    .limit(limit);
+}
+
+// ---------------------------------------------------------------------------
+// Account export & deletion (Milestone 9)
+// ---------------------------------------------------------------------------
+
+export interface AccountProfile {
+  id: string;
+  name: string;
+  email: string;
+  emailVerified: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export async function getAccountProfile(
+  userId: string,
+): Promise<AccountProfile | null> {
+  const [row] = await db
+    .select({
+      id: user.id,
+      name: user.name,
+      email: user.email,
+      emailVerified: user.emailVerified,
+      createdAt: user.createdAt,
+      updatedAt: user.updatedAt,
+    })
+    .from(user)
+    .where(eq(user.id, userId))
+    .limit(1);
+
+  if (!row) return null;
+  return {
+    id: row.id,
+    name: row.name,
+    email: row.email,
+    emailVerified: row.emailVerified,
+    createdAt: row.createdAt.toISOString(),
+    updatedAt: row.updatedAt.toISOString(),
+  };
+}
+
+export interface AccountDataExport {
+  exportVersion: 1;
+  exportedAt: string;
+  account: AccountProfile;
+  masterCv: {
+    id: string;
+    schemaVersion: number;
+    revision: number;
+    document: Record<string, unknown>;
+    createdAt: string;
+    updatedAt: string;
+  } | null;
+  cvVersions: Array<{
+    id: string;
+    title: string;
+    templateId: string;
+    schemaVersion: number;
+    revision: number;
+    origin: string;
+    policyVersion: string | null;
+    targetJobTitle: string | null;
+    targetCompany: string | null;
+    document: Record<string, unknown>;
+    styleConfig: Record<string, unknown> | null;
+    validationWarnings: unknown[] | null;
+    scoreSnapshot: Record<string, unknown> | null;
+    createdAt: string;
+    updatedAt: string;
+  }>;
+  coverLetters: Array<{
+    id: string;
+    cvVersionId: string | null;
+    title: string;
+    templateId: string;
+    revision: number;
+    origin: string;
+    content: Record<string, unknown>;
+    styleConfig: Record<string, unknown> | null;
+    createdAt: string;
+    updatedAt: string;
+  }>;
+  jobs: TrackedJobSummary[];
+  importJobs: Array<{
+    id: string;
+    sourceType: string;
+    fileName: string | null;
+    status: string;
+    parsedDocument: Record<string, unknown> | null;
+    warnings: unknown[] | null;
+    errorMessage: string | null;
+    createdAt: string;
+    updatedAt: string;
+  }>;
+  mcpTokens: McpTokenListItem[];
+  mcpAuditLogs: McpAuditListItem[];
+}
+
+/**
+ * Exports all user-owned domain records in a portable JSON bundle.
+ * Deliberately excludes secrets: password hashes, session tokens, OAuth tokens,
+ * verification tokens, and MCP token hashes.
+ */
+export async function exportUserAccountData(
+  userId: string,
+): Promise<AccountDataExport | null> {
+  const profile = await getAccountProfile(userId);
+  if (!profile) return null;
+
+  const [
+    masterRows,
+    versionRows,
+    letterRows,
+    jobs,
+    imports,
+    tokens,
+    auditLogs,
+  ] = await Promise.all([
+    db.select().from(masterCv).where(eq(masterCv.userId, userId)).limit(1),
+    db
+      .select()
+      .from(cvVersion)
+      .where(eq(cvVersion.userId, userId))
+      .orderBy(desc(cvVersion.updatedAt)),
+    db
+      .select()
+      .from(coverLetter)
+      .where(eq(coverLetter.userId, userId))
+      .orderBy(desc(coverLetter.updatedAt)),
+    listJobsWithDetails(userId, { limit: 1000 }),
+    db
+      .select()
+      .from(importJob)
+      .where(eq(importJob.userId, userId))
+      .orderBy(desc(importJob.createdAt)),
+    listMcpTokens(userId),
+    listRecentAuditLogs(userId, 500),
+  ]);
+
+  const master = masterRows[0] ?? null;
+
+  return {
+    exportVersion: 1,
+    exportedAt: new Date().toISOString(),
+    account: profile,
+    masterCv: master
+      ? {
+          id: master.id,
+          schemaVersion: master.schemaVersion,
+          revision: master.revision,
+          document: master.document,
+          createdAt: master.createdAt.toISOString(),
+          updatedAt: master.updatedAt.toISOString(),
+        }
+      : null,
+    cvVersions: versionRows.map((row) => ({
+      id: row.id,
+      title: row.title,
+      templateId: row.templateId,
+      schemaVersion: row.schemaVersion,
+      revision: row.revision,
+      origin: row.origin,
+      policyVersion: row.policyVersion,
+      targetJobTitle: row.targetJobTitle,
+      targetCompany: row.targetCompany,
+      document: row.document,
+      styleConfig: row.styleConfig,
+      validationWarnings: row.validationWarnings,
+      scoreSnapshot: row.scoreSnapshot,
+      createdAt: row.createdAt.toISOString(),
+      updatedAt: row.updatedAt.toISOString(),
+    })),
+    coverLetters: letterRows.map((row) => ({
+      id: row.id,
+      cvVersionId: row.cvVersionId,
+      title: row.title,
+      templateId: row.templateId,
+      revision: row.revision,
+      origin: row.origin,
+      content: row.content,
+      styleConfig: row.styleConfig,
+      createdAt: row.createdAt.toISOString(),
+      updatedAt: row.updatedAt.toISOString(),
+    })),
+    jobs,
+    importJobs: imports.map((row) => ({
+      id: row.id,
+      sourceType: row.sourceType,
+      fileName: row.fileName,
+      status: row.status,
+      parsedDocument: row.parsedDocument,
+      warnings: row.warnings,
+      errorMessage: row.errorMessage,
+      createdAt: row.createdAt.toISOString(),
+      updatedAt: row.updatedAt.toISOString(),
+    })),
+    mcpTokens: tokens,
+    mcpAuditLogs: auditLogs,
+  };
+}
+
+export interface DeleteAccountResult {
+  deleted: boolean;
+  removedCachedPdfs: number;
+}
+
+/**
+ * Permanently deletes a user account and all cascaded child tables, plus any
+ * cached PDF artifacts owned by that user on local disk.
+ */
+export async function deleteUserAccount(
+  userId: string,
+): Promise<DeleteAccountResult> {
+  const [accountRow, renders] = await Promise.all([
+    db
+      .select({ id: user.id, email: user.email })
+      .from(user)
+      .where(eq(user.id, userId))
+      .limit(1),
+    db
+      .select({ cacheKey: pdfRender.cacheKey })
+      .from(pdfRender)
+      .where(eq(pdfRender.userId, userId)),
+  ]);
+
+  const target = accountRow[0];
+  if (!target) {
+    return { deleted: false, removedCachedPdfs: 0 };
+  }
+
+  await db.delete(verification).where(eq(verification.identifier, target.email));
+  const deletedRows = await db
+    .delete(user)
+    .where(eq(user.id, userId))
+    .returning({ id: user.id });
+
+  if (deletedRows.length === 0) {
+    return { deleted: false, removedCachedPdfs: 0 };
+  }
+
+  for (const render of renders) {
+    deleteCachedPdfByKey(render.cacheKey);
+  }
+
+  return {
+    deleted: true,
+    removedCachedPdfs: renders.length,
+  };
 }

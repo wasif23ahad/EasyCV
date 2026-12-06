@@ -13,10 +13,10 @@ tick the checklists, and update the "Status" table after each milestone is pushe
 | 3. Rendering | done | Shared `src/components/cv/*` 4-layout & 11-section renderers, 8 self-hosted SIL OFL `@fontsource` fonts + `@page` print CSS, `<CvPaginatedPreview />` block-height pagination + "View final PDF" CTA, `renderPdf()` + concurrency-2 Chromium queue + SHA-256 disk cache + signed 2-min `/render/cv/[renderId]` route, and Playwright golden 1-page/2-page PDF + ATS reading-order E2E suite |
 | 4. MCP server | done | Stateless Streamable HTTP `POST /mcp` (`@modelcontextprotocol/server` 2.4.0, spec 2026-07-28), SHA-256 `ecv_` bearer tokens + 9 scopes + per-token rate limiting + audit logging, all 16 tools + `easycv://policies/cv-writing` resource + `tailor-cv` prompt, token/audit/client-snippets UI (`/settings/mcp`), dashboard with AI-tailored badges & read-only version viewer (`/versions/[versionId]`), `packages/easycv-mcp` stdio bridge, and unit + Playwright MCP SDK E2E tests (live DB E2E pending Docker Desktop Postgres) |
 | 5. Master CV and editor | done | Pure-TS `src/lib/cv/{diff,editor-helpers}.ts`, `/api/v1/master-cv` & `/api/v1/versions` with optimistic revision checks (`409 Conflict`), three-pane editor (`src/components/editor/*`) with undo/redo, drag-and-drop reordering, 12-template Design panel, Diff vs Master CV + restore, PDF download, `"New version from Master CV"`, and zero-account `/try` guest draft with localStorage -> sign-up migration |
-| 6. Import | not started | |
-| 7. Cover letters | not started | |
-| 8. Job tracker | not started | |
-| 9. Hardening | not started | |
+| 6. Import | done | Deterministic `src/lib/import/{heuristics,text,docx,pdf,index}.ts` (`mammoth` for DOCX + `pdfjs-dist` legacy build with two-column reading order & `nameHint` for PDF + paste rules, 33 unit tests), authenticated `POST /api/v1/import` & `POST /api/v1/import/[importJobId]/confirm` (`import_job` persistence + merge/replace into Master CV), `/import` drag-and-drop/paste + editable three-pane review screen, and Playwright E2E guards/flow |
+| 7. Cover letters | done | Pure-TS `src/lib/cv/cover-letter.ts`, shared `<CoverLetterRenderer />` + `renderCoverLetterPdf()` + signed `/render/cover-letter/[renderId]`, `/api/v1/cover-letters*` CRUD & PDF routes, upgraded/expanded MCP tools (`create_cover_letter`, `list_cover_letters`, `get_cover_letter`, `update_cover_letter`, `render_cover_letter_pdf`), `/cover-letters` list & live builder UI reusing `<DesignPanel />`, and golden cover-letter PDF E2E suite |
+| 8. Job tracker | done | Pure-TS `src/lib/jobs/stats.ts` + unit tests, enriched job/document/task DB queries, `/api/v1/jobs`, `/api/v1/jobs/[jobId]`, `/api/v1/jobs/[jobId]/tasks` REST APIs, expanded MCP job tools (`upsert_job`, `list_jobs`, `get_job`, `upsert_job_task`), `/jobs` Kanban drag-and-drop & Table views with stats, linked CV/cover letters, and task checklists, plus Playwright E2E suite |
+| 9. Hardening | done | Reusable HTTP fixed-window rate limits (`src/lib/security/rate-limit.ts` across auth, import, PDF, and account routes), strict self-hosted CSP & security headers (`src/lib/security/headers.ts` + `next.config.ts`), Better Auth email verification & password reset flows (`src/lib/email/mailer.ts`, `/forgot-password`, `/reset-password`, `/verify-email`), account JSON export & confirmed deletion (`/settings/account`, `/api/v1/account/export`, `DELETE /api/v1/account`), hardened production `Dockerfile` with Playwright Chromium + `scripts/migrate.mjs` + `HEALTHCHECK`, `docs/deployment.md`, and unit + Playwright hardening E2E tests |
 
 ## Context
 
@@ -220,32 +220,32 @@ the revision it supports, since the transport and auth design are the same.
 
 ### Milestone 6: Import
 
-- [ ] PDF, DOCX and paste parsers
-- [ ] Heuristics
-- [ ] Review screen
+- [x] PDF, DOCX and paste parsers
+- [x] Heuristics
+- [x] Review screen
 
 ### Milestone 7: Cover letters
 
-- [ ] Builder
-- [ ] Shared templates and PDF
-- [ ] MCP tools
+- [x] Builder
+- [x] Shared templates and PDF
+- [x] MCP tools
 
 ### Milestone 8: Job tracker
 
-- [ ] Kanban and table views
-- [ ] Linked documents
-- [ ] Tasks
-- [ ] Stats
-- [ ] MCP job tools
+- [x] Kanban and table views
+- [x] Linked documents
+- [x] Tasks
+- [x] Stats
+- [x] MCP job tools
 
 ### Milestone 9: Hardening
 
-- [ ] Rate limits
-- [ ] CSP
-- [ ] Email verification and reset
-- [ ] Account export and delete
-- [ ] Production Dockerfile
-- [ ] Deployment notes
+- [x] Rate limits
+- [x] CSP
+- [x] Email verification and reset
+- [x] Account export and delete
+- [x] Production Dockerfile
+- [x] Deployment notes
 
 ## MCP server design
 

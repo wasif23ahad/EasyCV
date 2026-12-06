@@ -9,6 +9,10 @@ import {
 import { getServerEnv } from "@/lib/env";
 import { getCvVersionRow } from "@/lib/mcp/queries";
 import { renderPdf } from "@/lib/pdf";
+import {
+  checkHttpRateLimit,
+  rateLimitExceededResponse,
+} from "@/lib/security/rate-limit";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -20,6 +24,16 @@ export async function GET(
   const session = await auth.api.getSession({ headers: await headers() });
   if (!session?.user?.id) {
     return Response.json({ error: "unauthorized" }, { status: 401 });
+  }
+
+  const rateDecision = checkHttpRateLimit({
+    namespace: "pdf",
+    key: session.user.id,
+    maxRequests: 30,
+    windowMs: 60_000,
+  });
+  if (!rateDecision.allowed) {
+    return rateLimitExceededResponse(rateDecision);
   }
 
   const { versionId } = await params;

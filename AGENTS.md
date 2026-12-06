@@ -45,9 +45,16 @@ This repo is developed across multiple coding agents (ZAI / ZCode and Gemini Ant
 
 - **Start of every session:** Read `STATE.md` together with `docs/plan.md` and check `git status`
   before doing any work.
+- **After every finished part of a milestone:** Update `STATE.md` right away (not only at the end
+  of the session). A "part" is any checklist item or self-contained piece of work in
+  `docs/plan.md` (for example one parser, one API route group, one screen). Record what is done,
+  what is uncommitted, which checks actually ran with their real results, and the exact next step.
 - **Before ending a session or nearing token limits:** Update `STATE.md` (Current Snapshot, Active
   Work, Blockers, Next Actions, and prepend a Session Log entry) so the next agent can resume
   without losing context. Never put secrets, tokens, or `research/` contents in `STATE.md`.
+- **How to edit `STATE.md` safely:** write the changes with the file-editing tools or a small
+  script file. Never build markdown through inline shell strings (`node -e`, backticks inside
+  quoted shell arguments); that has corrupted the file once.
 
 ## Installed skills
 

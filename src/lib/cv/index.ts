@@ -1,4 +1,5 @@
 export * from "./schema";
+export * from "./cover-letter";
 export * from "./policy";
 export * from "./render-text";
 export * from "./keywords";

@@ -21,6 +21,7 @@ services:
       context: .
       dockerfile: Dockerfile
     restart: unless-stopped
+    init: true
     depends_on:
       postgres:
         condition: service_healthy
@@ -29,11 +30,17 @@ services:
     environment:
       NODE_ENV: production
       DATABASE_URL: postgresql://${POSTGRES_USER:-easycv}:${POSTGRES_PASSWORD:-easycv}@postgres:5432/${POSTGRES_DB:-easycv}
-      BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET:-dev-only-replace-me-with-32-plus-chars-secret}
+      BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET:?Set BETTER_AUTH_SECRET to at least 32 random characters}
       BETTER_AUTH_URL: ${BETTER_AUTH_URL:-http://localhost:3000}
       NEXT_PUBLIC_APP_URL: ${NEXT_PUBLIC_APP_URL:-http://localhost:3000}
+      EASYCV_STORAGE_DIR: /app/storage
+      REQUIRE_EMAIL_VERIFICATION: ${REQUIRE_EMAIL_VERIFICATION:-false}
+      EMAIL_FROM: ${EMAIL_FROM:-EasyCV <no-reply@easycv.local>}
+      EMAIL_WEBHOOK_URL: ${EMAIL_WEBHOOK_URL:-}
+      MCP_RATE_LIMIT_MAX: ${MCP_RATE_LIMIT_MAX:-120}
     volumes:
       - easycv_storage:/app/storage
+    shm_size: "256mb"
 
 volumes:
   easycv_pgdata:
