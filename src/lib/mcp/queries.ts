@@ -11,6 +11,7 @@ import { db } from "@/lib/db";
 import {
   coverLetter,
   cvVersion,
+  importJob,
   job,
   jobDocument,
   masterCv,
@@ -776,4 +777,81 @@ export async function getUserName(userId: string): Promise<string | null> {
     .where(eq(user.id, userId))
     .limit(1);
   return row?.name ?? null;
+}
+
+// ---------------------------------------------------------------------------
+// Import jobs (Milestone 6)
+// ---------------------------------------------------------------------------
+
+export type ImportJobRow = typeof importJob.$inferSelect;
+
+export async function insertImportJob(input: {
+  userId: string;
+  sourceType: "pdf" | "docx" | "paste";
+  fileName: string | null;
+  status: "pending" | "ready" | "applied" | "failed";
+  parsedDocument: CvDocument | null;
+  warnings: unknown[] | null;
+  errorMessage?: string | null;
+}): Promise<ImportJobRow> {
+  const rows = await db
+    .insert(importJob)
+    .values({
+      userId: input.userId,
+      sourceType: input.sourceType,
+      fileName: input.fileName,
+      status: input.status,
+      parsedDocument: input.parsedDocument
+        ? (input.parsedDocument as unknown as Record<string, unknown>)
+        : null,
+      warnings: input.warnings,
+      errorMessage: input.errorMessage ?? null,
+    })
+    .returning();
+  const row = rows[0];
+  if (!row) {
+    throw new Error("Failed to create import job: insert returned no row.");
+  }
+  return row;
+}
+
+export async function getImportJobRow(
+  userId: string,
+  importJobId: string,
+): Promise<ImportJobRow | null> {
+  const [row] = await db
+    .select()
+    .from(importJob)
+    .where(and(eq(importJob.userId, userId), eq(importJob.id, importJobId)))
+    .limit(1);
+  return row ?? null;
+}
+
+export async function markImportJobApplied(
+  userId: string,
+  importJobId: string,
+  document: CvDocument,
+): Promise<ImportJobRow | null> {
+  const [row] = await db
+    .update(importJob)
+    .set({
+      status: "applied",
+      parsedDocument: document as unknown as Record<string, unknown>,
+      updatedAt: new Date(),
+    })
+    .where(and(eq(importJob.userId, userId), eq(importJob.id, importJobId)))
+    .returning();
+  return row ?? null;
+}
+
+export async function listRecentImportJobs(
+  userId: string,
+  limit = 10,
+): Promise<ImportJobRow[]> {
+  return db
+    .select()
+    .from(importJob)
+    .where(eq(importJob.userId, userId))
+    .orderBy(desc(importJob.createdAt))
+    .limit(limit);
 }

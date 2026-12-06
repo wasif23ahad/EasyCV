@@ -48,6 +48,12 @@ export default async function AppLayout({
                 Master CV
               </Link>
               <Link
+                href="/import"
+                className="transition-colors hover:text-foreground"
+              >
+                Import
+              </Link>
+              <Link
                 href="/settings/mcp"
                 className="transition-colors hover:text-foreground"
               >

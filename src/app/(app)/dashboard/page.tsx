@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { headers } from "next/headers";
-import { AlertTriangle, FileText, KeyRound, PenLine, Sparkles } from "lucide-react";
+import { AlertTriangle, FileText, FileUp, KeyRound, PenLine, Sparkles } from "lucide-react";
 import { auth } from "@/lib/auth";
 import {
   DeleteVersionButton,
@@ -69,6 +69,12 @@ export default async function DashboardPage() {
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
+          <Button variant="outline" asChild>
+            <Link href="/import">
+              <FileUp className="mr-2 h-4 w-4" />
+              Import CV
+            </Link>
+          </Button>
           <Button variant="outline" asChild>
             <Link href="/master-cv">
               <PenLine className="mr-2 h-4 w-4" />

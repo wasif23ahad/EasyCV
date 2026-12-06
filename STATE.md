@@ -23,13 +23,13 @@ This file is the live handoff log shared across all coding agents (**ZAI / ZCode
 
 | Field | Value |
 |---|---|
-| **Last Updated** | `2026-12-06 18:30 +06:00` |
+| **Last Updated** | `2026-12-06 19:31 +06:00` |
 | **Last Active Agent** | Gemini Antigravity (`Gemini 4 Neon`) |
 | **Branch** | `development` |
-| **HEAD Commit** | Milestone 5 Master CV & Editor commit (see `git log -n 1` after push to `origin/development`) |
-| **Uncommitted Changes** | None (working tree clean after Milestone 5 commit) |
-| **Active Milestone** | **Milestone 6: Import** (`not started` — **Milestones 0–5 are `done`**) |
-| **Verification Status** | `npm run check` (`tsc` + `eslint` + 27 test files / 93 Vitest tests): PASS; `npm run build`: PASS; `npm run test:e2e`: PASS (12 passed, 3 DB-dependent auth/MCP/editor E2E tests skipped while Docker Postgres is offline) |
+| **HEAD Commit** | Milestone 6 Import commit (see `git log -n 1` after push to `origin/development`) |
+| **Uncommitted Changes** | None (working tree clean after Milestone 6 commit) |
+| **Active Milestone** | **Milestone 7: Cover letters** (`not started` — **Milestones 0–6 are `done`**) |
+| **Verification Status** | `npm run check` (`tsc` + `eslint` + 31 test files / 126 Vitest tests): PASS; `npm run build`: PASS; `npm run test:e2e`: PASS (13 passed, 4 DB-dependent auth/MCP/editor/import E2E tests skipped while Docker Postgres is offline) |
 
 ---
 
@@ -41,36 +41,55 @@ This file is the live handoff log shared across all coding agents (**ZAI / ZCode
   - **Milestone 2 (`CV domain core`)**: Done (`003e332`).
   - **Milestone 3 (`Rendering`)**: Done (`651ae42`).
   - **Milestone 4 (`MCP server`)**: Done (`f56b71f`, synced to `main`).
-  - **Milestone 5 (`Master CV and editor`)**: Done:
-    - Pure-TS editor helpers in `src/lib/cv/` (`diff.ts` + `diff.test.ts` with `diffCvAgainstMaster()` and `createVersionFromMasterDocument()`; `editor-helpers.ts` + `editor-helpers.test.ts` with 11-section defaults, starter CV, `reorderItems()`, and bounded Undo/Redo history stack).
-    - Optimistic revision concurrency (`RevisionConflictError`, `expectedRevision` -> `409 Conflict`) and `deleteCvVersionRow()` added in `src/lib/mcp/queries.ts` and exposed via `/api/v1/master-cv`, `/api/v1/master-cv/pdf`, `/api/v1/versions`, and `/api/v1/versions/[versionId]`.
-    - Modular three-pane editor in `src/components/editor/` (`section-forms.tsx` for basics + all 11 section types with entry drag-and-drop & provenance pills, `design-panel.tsx` for all 12 templates + 8 self-hosted SIL OFL fonts + typography/margins/accent/page-size controls, `diff-panel.tsx` with field-level before/after highlights & 1-click restore from Master CV, `cv-three-pane-editor.tsx` with debounced revision-checked autosave, conflict resolution banner, Undo/Redo + keyboard shortcuts, section drag-and-drop, zoomable `<CvPaginatedPreview />`, and PDF download).
-    - Zero-account `/try` guest editor (`src/app/try/page.tsx` + `src/lib/editor/guest-draft.ts`) linked from `/` with automatic localStorage draft -> Master CV migration on `/sign-up?from=guest` (`src/components/auth/auth-form.tsx`).
-    - Authenticated `/master-cv`, upgraded `/versions/[versionId]` editor, `"New version from Master CV"` + delete controls on `/dashboard` (`src/components/dashboard/new-version-button.tsx`), and `import "dotenv/config"` in `playwright.config.ts` so Playwright workers and Next.js share `.env` secrets.
-    - Playwright E2E suite in `tests/e2e/editor.spec.ts` verifying guest 3-pane editing, undo/redo, reordering, design panel, localStorage reload persistence, sign-up handoff, `/api/v1/*` 401 guards, plus full live-DB migration/conflict/diff/PDF E2E when Postgres is running.
-- **Git-ignored local files (`research/`, never commit):** Phase 0 FlowCV captures and REA helper scripts.
+  - **Milestone 5 (`Master CV and editor`)**: Done (`4ded98b`).
+  - **Milestone 6 (`Import`)**: Done (started by ZCode/GLM, completed and verified by Antigravity):
+    - **Deterministic parsers & heuristics (`src/lib/import/`):** `heuristics.ts` + `text.ts` (heading/date/contact/entry rules & warning codes), `docx.ts` (`mammoth.extractRawText`, 5 MB limit), `pdf.ts` (`pdfjs-dist/legacy/build/pdf.mjs` with line grouping, two-column left-before-right reading order, blank-line paragraph gaps, largest-font `nameHint`, and `PDF_NO_TEXT` warning for scanned PDFs), `index.ts` (`parseResumeFile`), plus 4 unit test suites (`33` tests including synthetic OOXML `.docx` and real Chromium-rendered PDF extraction). Added `serverExternalPackages: ["pdfjs-dist", "mammoth", "playwright"]` to `next.config.ts`.
+    - **Authenticated API Routes:** Added `import_job` DB helpers (`insertImportJob`, `getImportJobRow`, `markImportJobApplied`, `listRecentImportJobs`) to `src/lib/mcp/queries.ts`, plus `GET/POST /api/v1/import` (multipart `.pdf`/`.docx`/`.txt` or JSON `{ text }`) and `POST /api/v1/import/[importJobId]/confirm` (validating via `cvDocumentSchema` and saving via `saveMasterCvDocument` in `merge` or `replace` mode).
+    - **Review Screen (`/import`):** Built `src/app/(app)/import/page.tsx` and `src/components/import/import-review-client.tsx` (drag-and-drop file upload + paste tab, warnings panel, editable three-pane review reusing `<BasicsForm>`, `<SectionEntriesForm>`, and `<CvPaginatedPreview />`, merge/replace toggle, recent imports list), linked from `/dashboard` and top nav (`src/app/(app)/layout.tsx`).
+    - **E2E (`tests/e2e/import.spec.ts`):** Verifies `401` / sign-in guards unconditionally, plus full paste -> review -> edit -> confirm into Master CV E2E whenever Postgres is running.
+- **Git-ignored local files (`research/`, never commit):** Phase 0 FlowCV captures, REA helper scripts, and Milestone 6 one-off patch helpers.
 
 ---
 
 ## Blockers & Open Decisions
 
-1. **Docker Desktop / Postgres live smoke check (carry-over from Milestones 1, 4 & 5):**
-   - Start Docker Desktop and run `docker compose up -d postgres && npm run db:migrate && npm run test:e2e` to run the 3 currently skipped live-DB E2E tests (Better Auth, MCP SDK tailor flow, and guest-to-Master-CV migration + 409 conflict + diff + PDF download) against real PostgreSQL.
-2. **No code blockers for Milestone 6:** `src/lib/cv/schema.ts`, `src/lib/mcp/queries.ts` (`saveMasterCvDocument` merge/replace), `src/lib/pdf/inspect.ts`, and the `import_job` DB table are ready for PDF/DOCX/paste import parsing and the review screen.
+1. **Docker Desktop / Postgres live smoke check (carry-over from Milestones 1, 4, 5 & 6):**
+   - Start Docker Desktop and run `docker compose up -d postgres && npm run db:migrate && npm run test:e2e` to execute the 4 currently skipped live-DB E2E tests (Better Auth, MCP SDK tailor flow, editor guest migration/409/diff/PDF, and import confirm flow) against real PostgreSQL.
+2. **Dependency note (for user awareness):** `mammoth` (BSD-2-Clause) and `pdfjs-dist` (Apache-2.0) were added in Milestone 6 to parse uploaded DOCX and PDF resumes cleanly without any external services or AI.
+3. **No code blockers for Milestone 7:** `cover_letter` table, MCP tools (`create_cover_letter`, `get_cover_letter`), shared `src/components/cv/` styling tokens, and `renderPdf()` are ready for the Cover Letters builder and PDF export.
 
 ---
 
 ## Next Actions
 
-1. Begin **Milestone 6: Import** (`docs/plan.md` lines 221–225):
-   - Build pure/Node deterministic parsers under `src/lib/import/` (`pdf.ts`, `docx.ts`, `text.ts`, `heuristics.ts`) mapping uploaded PDF/DOCX/pasted resume text into a `CvDocument` + extraction warnings (zero AI — deterministic rules only).
-   - Add authenticated upload/parse/confirm REST routes persisting `import_job` records and merging/saving reviewed output into the user's Master CV (`saveMasterCvDocument`).
-   - Build the `/import` UI with drag-and-drop file upload / text paste, parsed-field review & editing screen, warnings display, and `"Save to Master CV"` (merge or replace) action.
-   - Add unit tests for all parsers/heuristics + Playwright E2E tests, verify `npm run check` and `npm run test:e2e`, update `docs/plan.md` & `STATE.md`, and push to `origin/development`.
+1. Begin **Milestone 7: Cover letters** (`docs/plan.md` lines 227–231):
+   - Formalize `CoverLetterContent` Zod schema (`src/lib/cv/cover-letter.ts` + unit tests) and shared cover letter renderer (`src/components/cv/cover-letter-renderer.tsx`) reusing EasyCV's 12 template palettes, 8 self-hosted SIL OFL fonts, and `@page` print CSS.
+   - Extend `src/lib/pdf/` (`renderCoverLetterPdf()`) and signed `/render/cover-letter/[renderId]` route + `/api/v1/cover-letters` CRUD & PDF download routes.
+   - Build `/cover-letters` list and `/cover-letters/[id]` live-preview builder (prefilling sender details from Master CV, linking to CV versions, template/design controls, autosave, PDF download).
+   - Expand MCP cover letter tools (`list_cover_letters` / `update_cover_letter` if helpful, keeping deterministic registry order aligned with `docs/plan.md` & `tools.test.ts`).
+   - Add unit + Playwright E2E tests, verify `npm run check`, `npm run build`, and `npm run test:e2e`, update `docs/plan.md` & `STATE.md`, and push to `origin/development`.
 
 ---
 
 ## Session Log (Newest First)
+
+### 2026-12-06 19:31 +06:00 — Antigravity (`Gemini 4 Neon`)
+- **Branch / HEAD:** `development` @ Milestone 6 commit (pushed to `origin/development`)
+- **Completed:**
+  - Verified ZCode's `docx.ts`, added `serverExternalPackages` in `next.config.ts`, implemented `src/lib/import/pdf.ts` (`pdfjs-dist/legacy/build/pdf.mjs` with two-column reading order & `nameHint`) and `src/lib/import/index.ts`, plus `docx.test.ts` and `pdf.test.ts` (`33/33` import unit tests passing).
+  - Implemented `import_job` queries in `src/lib/mcp/queries.ts` and authenticated `/api/v1/import` + `/api/v1/import/[importJobId]/confirm` routes.
+  - Built `/import` upload/paste + warnings + editable three-pane review screen (`src/app/(app)/import/page.tsx`, `src/components/import/import-review-client.tsx`) and linked from nav & dashboard.
+  - Added `tests/e2e/import.spec.ts`, updated `docs/plan.md` (Milestone 6 marked `done`), and synced `STATE.md`.
+- **Uncommitted:** None after commit/push.
+- **Checks run:** `npm run check`: pass (`tsc --noEmit` + `eslint .` + `31/31` test files, `126/126` tests); `npm run build`: pass; `npm run test:e2e`: pass (`13 passed, 4 skipped` while Docker Postgres is offline).
+- **Stopped at:** Milestone 6 committed and pushed to `origin/development`; ready to start Milestone 7 (Cover letters).
+
+### 2026-12-06 18:58 +06:00 — ZCode (GLM)
+- **Branch / HEAD:** `development` @ `4ded98b` (Milestone 6 work uncommitted, not pushed)
+- **Completed:** Milestone 6 parts 1–2 of 3: deterministic text parser (`src/lib/import/heuristics.ts`, `src/lib/import/text.ts`) with 29 passing unit tests; `mammoth` and `pdfjs-dist` installed; `src/lib/import/docx.ts` drafted.
+- **Uncommitted:** `package.json`, `package-lock.json`, `src/lib/import/{heuristics,text,docx}.ts`, `src/lib/import/{heuristics,text}.test.ts`.
+- **Checks run:** `tsc --noEmit` + `eslint src/lib/import`: pass (before `docx.ts` was added); `vitest run src/lib/import`: pass (29/29); `npm run check`, `npm run build`, `npm run test:e2e`: not run.
+- **Stopped at:** about to probe `pdfjs-dist` 6.5.438 (no `legacy/` path) and write `src/lib/import/pdf.ts`.
 
 ### 2026-12-06 18:30 +06:00 — Antigravity (`Gemini 4 Neon`)
 - **Branch / HEAD:** `development` @ Milestone 5 commit (pushed to `origin/development`)
