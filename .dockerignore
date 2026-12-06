@@ -1,0 +1,12 @@
+node_modules
+.next
+.git
+.zcode
+research
+storage
+coverage
+test-results
+playwright-report
+.env*
+!.env.example
+*.log

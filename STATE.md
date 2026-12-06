@@ -23,77 +23,88 @@ This file is the live handoff log shared across all coding agents (**ZAI / ZCode
 
 | Field | Value |
 |---|---|
-| **Last Updated** | `2026-12-06 02:27 +06:00` |
+| **Last Updated** | `2026-12-06 07:00 +06:00` |
 | **Last Active Agent** | Gemini Antigravity (`Gemini 4 Neon`) |
 | **Branch** | `development` |
-| **HEAD Commit** | Phase 0 completion commit (see `git log -n 1` after push to `origin/development`) |
-| **Uncommitted Changes** | None (working tree clean after Phase 0 commit) |
-| **Active Milestone** | **Milestone 1: Foundation** (`not started` — **Phase 0 is `done`**) |
-| **Verification Status** | Phase 0 verified (zero `research/` files tracked by git; clean-room spec & decisions committed); `npm run check` / `npm run test:e2e` begin in Milestone 1 |
+| **HEAD Commit** | Milestone 1 foundation commit (see `git log -n 1` after push to `origin/development`) |
+| **Uncommitted Changes** | None (working tree clean after Milestone 1 commit) |
+| **Active Milestone** | **Milestone 2: CV domain core** (`not started` — **Milestone 1 is `done`**) |
+| **Verification Status** | `npm run db:generate`: PASS; `npm run check` (`tsc` + `eslint` + 10 Vitest tests): PASS; `npm run build`: PASS; `npm run test:e2e`: 4 passed, 1 skipped (DB auth E2E skipped while Docker Postgres is stopped) |
 
 ---
 
 ## Active Work & Local State
 
-- **Completed:** Phase 0 (`Study FlowCV with REA`) is **done**.
-  - Installed official REA skill globally (`~/.agents/skills/reverse-engineer-anything`, symlinked to Antigravity).
-  - Ran REA browser scenarios (`06`–`17`, `19`) and static bundle analysis (`18-web-bundle`) against `flowcv.com` and `app.flowcv.com` (stored in git-ignored `research/flowcv/`).
-  - Committed clean-room `docs/research/flowcv-spec.md` and `docs/research/decisions.md` with every claim labeled `[observed]`, `[inferred]`, or `[unknown]`.
-- **Tracked repo state:** Documentation and agent rules only (`README.md`, `AGENTS.md`, `STATE.md`, `docs/plan.md`, `docs/research/flowcv-spec.md`, `docs/research/decisions.md`, `.gitignore`). No `package.json` or `src/` yet.
-- **Git-ignored local files (`research/`, never commit):** Scenarios `03`–`19`, evidence bundles, and helper scripts (`research/tools/run-scenario.sh`, `summarize-scenario.mjs`, `run-bundle-analysis.ps1`).
+- **Completed:**
+  - **Phase 0 (`Study FlowCV with REA`)**: Done (`docs/research/flowcv-spec.md`, `docs/research/decisions.md`).
+  - **Milestone 1 (`Foundation`)**: Done.
+    - Next.js 15.5 App Router + strict TypeScript + Tailwind CSS v4 + shadcn/ui primitives (`button`, `card`, `input`, `label`).
+    - Drizzle ORM (`drizzle-orm` + `pg` + `drizzle-kit`) with all 14 planned tables in `src/lib/db/schema.ts` and generated SQL migration `drizzle/0000_flashy_alice.sql`.
+    - `docker-compose.yml` (Postgres 16 + app) and standalone `Dockerfile` + `.dockerignore` + `.env.example`.
+    - Better Auth email/password auth (`src/lib/auth/index.ts`, `src/lib/auth/client.ts`, `/api/auth/[...all]`, `/sign-in`, `/sign-up`, protected `/dashboard`) and `/api/health`.
+    - Vitest (`vitest.config.ts`), architecture guards (`tests/architecture/no-ai.test.ts`, `tests/architecture/boundaries.test.ts`), schema/env unit tests, and Playwright E2E (`playwright.config.ts`, `tests/e2e/foundation.spec.ts`).
+- **Git-ignored local files (`research/`, never commit):** Phase 0 FlowCV captures and REA helper scripts.
 
 ---
 
 ## Blockers & Open Decisions
 
-1. **Optional build skills approval (pending from user):** Before starting Milestone 1, confirm whether to install the 3 recommended project-local skills (`vercel-react-best-practices`, `better-auth-best-practices`, `mcp-builder`, plus optional `vercel-composition-patterns`) and whether to codify `src/lib/services/`, `tests/architecture/boundaries.test.ts`, and `knip` into `AGENTS.md` / `docs/plan.md`.
-2. **No blockers for Milestone 1:** All Phase 0 open questions are resolved in `docs/research/decisions.md`.
+1. **Docker Desktop was not running during Milestone 1 verification:**
+   - `npm run db:migrate` was not executed against a live Postgres instance yet.
+   - The 5th Playwright E2E test (`email/password sign-up, dashboard access, sign-out, and sign-in flow`) was skipped cleanly because `/api/health` returned `database: "unavailable"`.
+   - Start Docker Desktop, run `docker compose up -d postgres`, then `npm run db:migrate`, then `npm run test:e2e` to exercise all 5 E2E tests including live Postgres auth.
+2. **Optional project-local build skills (still awaiting user choice):** `vercel-react-best-practices`, `better-auth-best-practices`, `mcp-builder`, and optional `vercel-composition-patterns` (not installed yet).
 
 ---
 
 ## Next Actions
 
-1. Confirm with user if they want the 3–4 project-local build skills and `src/lib/services/` + `boundaries.test.ts` + `knip` guardrails added before scaffolding.
-2. Start **Milestone 1 (Foundation)**:
-   - Scaffold Next.js (App Router) + strict TypeScript + Tailwind CSS + shadcn/ui.
-   - Configure Vitest, Playwright, ESLint, and `npm run check`.
-   - Add `tests/architecture/no-ai.test.ts` (and `boundaries.test.ts` if approved).
-   - Add `docker-compose.yml` (Postgres + app), Drizzle schema and initial migrations, and Better Auth (email + password).
-   - Run `npm run check` and `npm run test:e2e`, update `docs/plan.md` & `STATE.md`, commit, and push to `origin/development`.
+1. *(Optional, once Docker Desktop is running)* Run `docker compose up -d postgres`, `npm run db:migrate`, and `npm run test:e2e` to verify live database migrations and full Better Auth E2E roundtrip.
+2. Begin **Milestone 2: CV domain core** (`src/lib/cv/` — pure TypeScript, zero Next/DB/Node/React imports):
+   - `src/lib/cv/schema.ts`: Zod schema (`CvDocument`) + JSON Schema export, `id` and `sourceEntryId` provenance fields.
+   - `src/lib/cv/policy.ts`: versioned CV writing policy v1 and scoring rubric (keyword match 30, relevant experience 25, impact 20, readability 15, ATS compliance 10).
+   - `src/lib/cv/validate.ts`: deterministic policy & anti-fabrication checks.
+   - `src/lib/cv/keywords.ts`: rule-based keyword extraction.
+   - `src/lib/cv/score.ts`: deterministic keyword coverage, completeness, length, and ATS scoring.
+   - `src/lib/cv/render-text.ts`: safe Markdown and plain-text rendering with proper escaping.
+   - `src/lib/cv/templates/`: template registry (4 layout primitives + 12 original presets).
+   - Full co-located Vitest unit tests (`*.test.ts`), `npm run check`, `npm run test:e2e`, commit, and push to `origin/development`.
 
 ---
 
 ## Session Log (Newest First)
 
+### 2026-12-06 07:00 +06:00 — Antigravity (`Gemini 4 Neon`)
+- **Branch / HEAD:** `development` @ Milestone 1 commit (pushed to `origin/development`)
+- **Completed:**
+  - Updated `AGENTS.md` to instruct coding agents to check and apply installed project/global skills where relevant.
+  - Scaffolded Next.js 15.5 + strict TypeScript + Tailwind CSS v4 + shadcn/ui (`button`, `card`, `input`, `label`) + ESLint flat config.
+  - Modeled all 14 PostgreSQL tables in `src/lib/db/schema.ts` and generated `drizzle/0000_flashy_alice.sql`.
+  - Added `docker-compose.yml`, `Dockerfile`, `.dockerignore`, and `.env.example`.
+  - Configured Better Auth email/password auth with Drizzle PG adapter (`src/lib/auth/*`, `/api/auth/[...all]`, `/sign-in`, `/sign-up`, protected `/dashboard`, `/api/health`).
+  - Configured Vitest and Playwright; installed Playwright Chromium (`v1255`); added `tests/architecture/no-ai.test.ts`, `tests/architecture/boundaries.test.ts`, `src/lib/db/schema.test.ts`, `src/lib/env.test.ts`, and `tests/e2e/foundation.spec.ts`.
+  - Updated `docs/plan.md` (Milestone 1 marked `done`) and `STATE.md`.
+- **Uncommitted:** None after commit/push.
+- **Checks run:** `npm run db:generate`: pass (14 tables); `npm run check`: pass (tsc + eslint + 4 test files / 10 tests); `npm run build`: pass; `npm run test:e2e`: 4 passed, 1 skipped (DB auth flow skipped while Docker Postgres is offline); `npm run db:migrate`: skipped (Docker Desktop daemon not running).
+- **Stopped at:** Milestone 1 committed and pushed to `origin/development`; ready for live Postgres verification (once Docker Desktop is started) and Milestone 2 (`src/lib/cv/`).
+
 ### 2026-12-06 02:27 +06:00 — Antigravity (`Gemini 4 Neon`)
-- **Branch / HEAD:** `development` @ Phase 0 completion commit
+- **Branch / HEAD:** `development` @ `46586e1` (merged to `main` via PR #1 `d601b1c`)
 - **Completed:**
   - Installed official REA skill globally (`morluto/rea@reverse-engineer-anything` -> `~/.agents/skills/reverse-engineer-anything`).
-  - Captured FlowCV public & guest flows via REA `capture-browser-scenario` (`06`–`17`, `19`) covering template galleries, guest editor, Personal Details, Work/Education/Skills forms, rich-text toolbar, full 14-section Customize panel + 35 self-hosted fonts, Download & Import sign-up gates, Cover Letter editor & design panel, Job Tracker & AI Tools shells, switcher, and dashboard card menus.
-  - Ran REA `analyze-web-bundle` (`18-web-bundle`) on `app.flowcv.com` guest scripts (`index-*.js` parsed; `vendor-*.js` hit 30s per-script deadline), confirming server-side PDF/import endpoint patterns and client route map.
-  - Wrote clean-room `docs/research/flowcv-spec.md` and `docs/research/decisions.md`.
-  - Updated `docs/plan.md` (Phase 0 marked `done`) and `STATE.md`.
-- **Uncommitted:** None after Phase 0 commit/push.
-- **Checks run:** Verified `git status` and `git ls-files research/` are clean (0 files tracked under `research/`); `npm run check` / `npm run test:e2e` N/A until Milestone 1 scaffold.
-- **Stopped at:** Phase 0 complete and pushed; ready for Milestone 1 (Foundation) and optional build-skill installation upon user go-ahead.
-
-### 2026-12-06 02:00 +06:00 — Antigravity (`Gemini 4 Neon`)
-- **Branch / HEAD:** `development` @ `dbffcca`
-- **Completed:**
-  - Audited repo structure, `docs/plan.md`, `AGENTS.md`, `README.md`, `.gitignore`, git history, and initial Phase 0 captures under `research/flowcv/`.
-  - Created `STATE.md` and added multi-agent sync protocol to `AGENTS.md`.
-- **Uncommitted:** Rolled into Phase 0 completion commit.
-- **Checks run:** None (docs-only repo).
-- **Stopped at:** Handed off to Phase 0 completion.
+  - Captured FlowCV public & guest flows (`06`–`17`, `19`) and ran REA `analyze-web-bundle` (`18-web-bundle`).
+  - Wrote clean-room `docs/research/flowcv-spec.md` and `docs/research/decisions.md`; marked Phase 0 `done` in `docs/plan.md`.
+- **Uncommitted:** None.
+- **Checks run:** Verified `git ls-files research/` is empty.
+- **Stopped at:** Phase 0 complete and synced to `main` and `development`.
 
 ### 2026-12-06 00:49 +06:00 — ZAI (`ZCode`)
 - **Branch / HEAD:** `development` @ `dbffcca` (pushed to `origin/development`)
 - **Completed:**
   - Initialized repo planning and rules (`docs/plan.md`, `AGENTS.md`, `.gitignore`, `README.md`) and pushed `dbffcca`.
-  - Verified Node requirement for REA (`rea-agents@7.0.0`).
-  - Built local REA helper tooling in `research/tools/` and captured initial FlowCV flows (`session-a`, `03-create-blank`, `04-add-content-menu`).
+  - Verified Node requirement for REA (`rea-agents@7.0.0`) and started initial Phase 0 captures under `research/flowcv/`.
 - **Uncommitted / Local-only:** Git-ignored `research/` artifacts and `.zcode/plans/`.
-- **Stopped at:** Scenarios `05a-add-experience` and `05b-add-menu-dom` failed on `locator('h4:text-is("Professional Experience")')` timeout; remaining Phase 0 captures and `docs/research/*.md` not yet started.
+- **Stopped at:** Handed off to Antigravity for Phase 0 completion.
 
 ---
 

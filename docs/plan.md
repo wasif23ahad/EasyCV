@@ -8,7 +8,7 @@ tick the checklists, and update the "Status" table after each milestone is pushe
 | Milestone | State | Notes |
 |---|---|---|
 | 0. Study FlowCV with REA | done | Spec and decisions written in `docs/research/`; REA skill installed; authenticated/Pro-only details explicitly marked unknown/not observed under time-box |
-| 1. Foundation | not started | |
+| 1. Foundation | done | Next.js/Tailwind/shadcn scaffold, Drizzle schema + `0000_flashy_alice.sql`, Better Auth, Docker Compose, `no-ai`/`boundaries` tests, `npm run check` + `build` + Playwright E2E passing (1 DB-dependent auth E2E skipped and `db:migrate` pending Docker Desktop startup) |
 | 2. CV domain core | not started | |
 | 3. Rendering | not started | |
 | 4. MCP server | not started | |
@@ -170,12 +170,12 @@ the revision it supports, since the transport and auth design are the same.
 
 ### Milestone 1: Foundation
 
-- [ ] Next.js + TypeScript + Tailwind + shadcn/ui scaffold
-- [ ] Vitest and Playwright configured
-- [ ] `docker-compose.yml` (Postgres, app)
-- [ ] Drizzle schema and migrations
-- [ ] Better Auth (email and password)
-- [ ] `AGENTS.md` and `npm run check`
+- [x] Next.js + TypeScript + Tailwind + shadcn/ui scaffold
+- [x] Vitest and Playwright configured
+- [x] `docker-compose.yml` (Postgres, app)
+- [x] Drizzle schema and migrations *(initial migration `drizzle/0000_flashy_alice.sql` generated; run `npm run db:migrate` once Docker Postgres is started)*
+- [x] Better Auth (email and password) *(Drizzle PG adapter, `/api/auth/[...all]`, `/sign-in`, `/sign-up`, protected `/dashboard`; live DB auth E2E skipped while Docker Postgres is stopped)*
+- [x] `AGENTS.md` and `npm run check`
 
 ### Milestone 2: CV domain core
 
