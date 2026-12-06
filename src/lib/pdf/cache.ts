@@ -132,6 +132,20 @@ export function writeCachedPdf(
   return pdfPath;
 }
 
+export function deleteCachedPdfByKey(
+  cacheKey: string,
+  storageDir: string = getDefaultStorageDir(),
+): void {
+  try {
+    const safeKey = sanitizeKey(cacheKey);
+    const pdfDir = path.join(storageDir, "pdfs");
+    rmSync(path.join(pdfDir, `${safeKey}.pdf`), { force: true });
+    rmSync(path.join(pdfDir, `${safeKey}.meta.json`), { force: true });
+  } catch {
+    // Best-effort cleanup; ignore missing files or invalid keys
+  }
+}
+
 export interface EphemeralRenderJob {
   renderId: string;
   document: CvDocument;

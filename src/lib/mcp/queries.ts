@@ -18,8 +18,11 @@ import {
   masterCv,
   mcpAuditLog,
   mcpToken,
+  pdfRender,
   user,
+  verification,
 } from "@/lib/db/schema";
+import { deleteCachedPdfByKey } from "@/lib/pdf/cache";
 import {
   isJobStatus,
   type JobStatus,
@@ -1151,4 +1154,253 @@ export async function listRecentImportJobs(
     .where(eq(importJob.userId, userId))
     .orderBy(desc(importJob.createdAt))
     .limit(limit);
+}
+
+// ---------------------------------------------------------------------------
+// Account export & deletion (Milestone 9)
+// ---------------------------------------------------------------------------
+
+export interface AccountProfile {
+  id: string;
+  name: string;
+  email: string;
+  emailVerified: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export async function getAccountProfile(
+  userId: string,
+): Promise<AccountProfile | null> {
+  const [row] = await db
+    .select({
+      id: user.id,
+      name: user.name,
+      email: user.email,
+      emailVerified: user.emailVerified,
+      createdAt: user.createdAt,
+      updatedAt: user.updatedAt,
+    })
+    .from(user)
+    .where(eq(user.id, userId))
+    .limit(1);
+
+  if (!row) return null;
+  return {
+    id: row.id,
+    name: row.name,
+    email: row.email,
+    emailVerified: row.emailVerified,
+    createdAt: row.createdAt.toISOString(),
+    updatedAt: row.updatedAt.toISOString(),
+  };
+}
+
+export interface AccountDataExport {
+  exportVersion: 1;
+  exportedAt: string;
+  account: AccountProfile;
+  masterCv: {
+    id: string;
+    schemaVersion: number;
+    revision: number;
+    document: Record<string, unknown>;
+    createdAt: string;
+    updatedAt: string;
+  } | null;
+  cvVersions: Array<{
+    id: string;
+    title: string;
+    templateId: string;
+    schemaVersion: number;
+    revision: number;
+    origin: string;
+    policyVersion: string | null;
+    targetJobTitle: string | null;
+    targetCompany: string | null;
+    document: Record<string, unknown>;
+    styleConfig: Record<string, unknown> | null;
+    validationWarnings: unknown[] | null;
+    scoreSnapshot: Record<string, unknown> | null;
+    createdAt: string;
+    updatedAt: string;
+  }>;
+  coverLetters: Array<{
+    id: string;
+    cvVersionId: string | null;
+    title: string;
+    templateId: string;
+    revision: number;
+    origin: string;
+    content: Record<string, unknown>;
+    styleConfig: Record<string, unknown> | null;
+    createdAt: string;
+    updatedAt: string;
+  }>;
+  jobs: TrackedJobSummary[];
+  importJobs: Array<{
+    id: string;
+    sourceType: string;
+    fileName: string | null;
+    status: string;
+    parsedDocument: Record<string, unknown> | null;
+    warnings: unknown[] | null;
+    errorMessage: string | null;
+    createdAt: string;
+    updatedAt: string;
+  }>;
+  mcpTokens: McpTokenListItem[];
+  mcpAuditLogs: McpAuditListItem[];
+}
+
+/**
+ * Exports all user-owned domain records in a portable JSON bundle.
+ * Deliberately excludes secrets: password hashes, session tokens, OAuth tokens,
+ * verification tokens, and MCP token hashes.
+ */
+export async function exportUserAccountData(
+  userId: string,
+): Promise<AccountDataExport | null> {
+  const profile = await getAccountProfile(userId);
+  if (!profile) return null;
+
+  const [
+    masterRows,
+    versionRows,
+    letterRows,
+    jobs,
+    imports,
+    tokens,
+    auditLogs,
+  ] = await Promise.all([
+    db.select().from(masterCv).where(eq(masterCv.userId, userId)).limit(1),
+    db
+      .select()
+      .from(cvVersion)
+      .where(eq(cvVersion.userId, userId))
+      .orderBy(desc(cvVersion.updatedAt)),
+    db
+      .select()
+      .from(coverLetter)
+      .where(eq(coverLetter.userId, userId))
+      .orderBy(desc(coverLetter.updatedAt)),
+    listJobsWithDetails(userId, { limit: 1000 }),
+    db
+      .select()
+      .from(importJob)
+      .where(eq(importJob.userId, userId))
+      .orderBy(desc(importJob.createdAt)),
+    listMcpTokens(userId),
+    listRecentAuditLogs(userId, 500),
+  ]);
+
+  const master = masterRows[0] ?? null;
+
+  return {
+    exportVersion: 1,
+    exportedAt: new Date().toISOString(),
+    account: profile,
+    masterCv: master
+      ? {
+          id: master.id,
+          schemaVersion: master.schemaVersion,
+          revision: master.revision,
+          document: master.document,
+          createdAt: master.createdAt.toISOString(),
+          updatedAt: master.updatedAt.toISOString(),
+        }
+      : null,
+    cvVersions: versionRows.map((row) => ({
+      id: row.id,
+      title: row.title,
+      templateId: row.templateId,
+      schemaVersion: row.schemaVersion,
+      revision: row.revision,
+      origin: row.origin,
+      policyVersion: row.policyVersion,
+      targetJobTitle: row.targetJobTitle,
+      targetCompany: row.targetCompany,
+      document: row.document,
+      styleConfig: row.styleConfig,
+      validationWarnings: row.validationWarnings,
+      scoreSnapshot: row.scoreSnapshot,
+      createdAt: row.createdAt.toISOString(),
+      updatedAt: row.updatedAt.toISOString(),
+    })),
+    coverLetters: letterRows.map((row) => ({
+      id: row.id,
+      cvVersionId: row.cvVersionId,
+      title: row.title,
+      templateId: row.templateId,
+      revision: row.revision,
+      origin: row.origin,
+      content: row.content,
+      styleConfig: row.styleConfig,
+      createdAt: row.createdAt.toISOString(),
+      updatedAt: row.updatedAt.toISOString(),
+    })),
+    jobs,
+    importJobs: imports.map((row) => ({
+      id: row.id,
+      sourceType: row.sourceType,
+      fileName: row.fileName,
+      status: row.status,
+      parsedDocument: row.parsedDocument,
+      warnings: row.warnings,
+      errorMessage: row.errorMessage,
+      createdAt: row.createdAt.toISOString(),
+      updatedAt: row.updatedAt.toISOString(),
+    })),
+    mcpTokens: tokens,
+    mcpAuditLogs: auditLogs,
+  };
+}
+
+export interface DeleteAccountResult {
+  deleted: boolean;
+  removedCachedPdfs: number;
+}
+
+/**
+ * Permanently deletes a user account and all cascaded child tables, plus any
+ * cached PDF artifacts owned by that user on local disk.
+ */
+export async function deleteUserAccount(
+  userId: string,
+): Promise<DeleteAccountResult> {
+  const [accountRow, renders] = await Promise.all([
+    db
+      .select({ id: user.id, email: user.email })
+      .from(user)
+      .where(eq(user.id, userId))
+      .limit(1),
+    db
+      .select({ cacheKey: pdfRender.cacheKey })
+      .from(pdfRender)
+      .where(eq(pdfRender.userId, userId)),
+  ]);
+
+  const target = accountRow[0];
+  if (!target) {
+    return { deleted: false, removedCachedPdfs: 0 };
+  }
+
+  await db.delete(verification).where(eq(verification.identifier, target.email));
+  const deletedRows = await db
+    .delete(user)
+    .where(eq(user.id, userId))
+    .returning({ id: user.id });
+
+  if (deletedRows.length === 0) {
+    return { deleted: false, removedCachedPdfs: 0 };
+  }
+
+  for (const render of renders) {
+    deleteCachedPdfByKey(render.cacheKey);
+  }
+
+  return {
+    deleted: true,
+    removedCachedPdfs: renders.length,
+  };
 }

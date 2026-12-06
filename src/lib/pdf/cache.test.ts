@@ -7,6 +7,7 @@ import { resolveTemplateStyle } from "@/lib/cv/templates";
 import {
   PDF_RENDERER_VERSION,
   computePdfCacheKey,
+  deleteCachedPdfByKey,
   deleteEphemeralRenderJob,
   loadEphemeralRenderJob,
   pruneExpiredRenderJobs,
@@ -135,6 +136,9 @@ describe("PDF cache hashing and ephemeral render job storage", () => {
     expect(new TextDecoder().decode(hit?.pdfBytes)).toBe(
       "%PDF-1.7 mock content",
     );
+
+    deleteCachedPdfByKey(cacheKey, dir);
+    expect(readCachedPdf(cacheKey, dir)).toBeNull();
   });
 
   it("stores, loads, expires, prunes, and deletes ephemeral render jobs", () => {

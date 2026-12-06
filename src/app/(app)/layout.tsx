@@ -71,6 +71,12 @@ export default async function AppLayout({
               >
                 MCP &amp; Tokens
               </Link>
+              <Link
+                href="/settings/account"
+                className="transition-colors hover:text-foreground"
+              >
+                Account
+              </Link>
             </nav>
           </div>
           <div className="flex items-center gap-4">

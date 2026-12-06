@@ -1,4 +1,27 @@
 import { toNextJsHandler } from "better-auth/next-js";
 import { auth } from "@/lib/auth";
+import {
+  checkHttpRateLimit,
+  getClientIp,
+  rateLimitExceededResponse,
+} from "@/lib/security/rate-limit";
 
-export const { GET, POST } = toNextJsHandler(auth.handler);
+const handlers = toNextJsHandler(auth.handler);
+
+export const GET = handlers.GET;
+
+export async function POST(request: Request): Promise<Response> {
+  const decision = checkHttpRateLimit({
+    namespace: "auth",
+    key: getClientIp(request),
+    maxRequests: 30,
+    windowMs: 60_000,
+  });
+  if (!decision.allowed) {
+    return rateLimitExceededResponse(
+      decision,
+      "Too many authentication attempts. Please wait before trying again.",
+    );
+  }
+  return handlers.POST(request);
+}

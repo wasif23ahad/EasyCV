@@ -1,4 +1,6 @@
-FROM node:24-slim AS base
+# syntax=docker/dockerfile:1
+
+FROM node:24-bookworm-slim AS base
 WORKDIR /app
 
 FROM base AS deps
@@ -16,17 +18,37 @@ ENV NODE_ENV=production
 ENV NEXT_TELEMETRY_DISABLED=1
 ENV PORT=3000
 ENV HOSTNAME=0.0.0.0
+ENV EASYCV_STORAGE_DIR=/app/storage
+ENV PLAYWRIGHT_BROWSERS_PATH=/ms-playwright
+
+# Install Playwright's headless Chromium and OS runtime dependencies in a shared
+# directory readable by the non-root `nextjs` user.
+RUN --mount=from=deps,source=/app/node_modules,target=/tmp/deps_node_modules \
+    NODE_PATH=/tmp/deps_node_modules node /tmp/deps_node_modules/playwright/cli.js install chromium --with-deps \
+ && chmod -R a+rX /ms-playwright \
+ && rm -rf /var/lib/apt/lists/*
 
 RUN addgroup --system --gid 1001 nodejs \
-  && adduser --system --uid 1001 nextjs \
-  && mkdir -p /app/storage \
-  && chown nextjs:nodejs /app/storage
+ && adduser --system --uid 1001 nextjs \
+ && mkdir -p /app/storage/pdfs /app/storage/render-jobs \
+ && chown -R nextjs:nodejs /app/storage
 
 COPY --from=builder --chown=nextjs:nodejs /app/.next/standalone ./
 COPY --from=builder --chown=nextjs:nodejs /app/.next/static ./.next/static
 COPY --from=builder --chown=nextjs:nodejs /app/drizzle ./drizzle
+COPY --from=builder --chown=nextjs:nodejs /app/scripts/migrate.mjs ./scripts/migrate.mjs
+
+# Ensure dynamically resolved runtime externals (pdfjs-dist legacy worker,
+# mammoth, playwright) are present in the standalone runner image.
+COPY --from=deps --chown=nextjs:nodejs /app/node_modules/pdfjs-dist ./node_modules/pdfjs-dist
+COPY --from=deps --chown=nextjs:nodejs /app/node_modules/mammoth ./node_modules/mammoth
+COPY --from=deps --chown=nextjs:nodejs /app/node_modules/playwright ./node_modules/playwright
+COPY --from=deps --chown=nextjs:nodejs /app/node_modules/playwright-core ./node_modules/playwright-core
 
 USER nextjs
 EXPOSE 3000
+
+HEALTHCHECK --interval=30s --timeout=5s --start-period=25s --retries=3 \
+  CMD node -e "fetch('http://127.0.0.1:3000/api/health').then((r)=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"
 
 CMD ["node", "server.js"]

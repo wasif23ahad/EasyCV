@@ -8,6 +8,10 @@ import {
   type ImportSourceType,
 } from "@/lib/import";
 import { insertImportJob, listRecentImportJobs } from "@/lib/mcp/queries";
+import {
+  checkHttpRateLimit,
+  rateLimitExceededResponse,
+} from "@/lib/security/rate-limit";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -50,6 +54,16 @@ export async function GET(): Promise<Response> {
     return Response.json({ error: "unauthorized" }, { status: 401 });
   }
 
+  const rateDecision = checkHttpRateLimit({
+    namespace: "import",
+    key: userId,
+    maxRequests: 20,
+    windowMs: 60_000,
+  });
+  if (!rateDecision.allowed) {
+    return rateLimitExceededResponse(rateDecision);
+  }
+
   const rows = await listRecentImportJobs(userId, 15);
   return Response.json({
     imports: rows.map((row) => ({
@@ -67,6 +81,16 @@ export async function POST(request: Request): Promise<Response> {
   const userId = await requireUserId();
   if (!userId) {
     return Response.json({ error: "unauthorized" }, { status: 401 });
+  }
+
+  const rateDecision = checkHttpRateLimit({
+    namespace: "import",
+    key: userId,
+    maxRequests: 20,
+    windowMs: 60_000,
+  });
+  if (!rateDecision.allowed) {
+    return rateLimitExceededResponse(rateDecision);
   }
 
   const contentType = (request.headers.get("content-type") ?? "").toLowerCase();

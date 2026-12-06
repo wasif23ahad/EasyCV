@@ -3,6 +3,10 @@ import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { nextCookies } from "better-auth/next-js";
 import { db } from "@/lib/db";
 import { account, session, user, verification } from "@/lib/db/schema";
+import {
+  sendPasswordResetEmailMessage,
+  sendVerificationEmailMessage,
+} from "@/lib/email/mailer";
 import { getServerEnv } from "@/lib/env";
 
 const env = getServerEnv();
@@ -22,6 +26,25 @@ export const auth = betterAuth({
   emailAndPassword: {
     enabled: true,
     minPasswordLength: 8,
+    requireEmailVerification: env.REQUIRE_EMAIL_VERIFICATION,
+    async sendResetPassword({ user: targetUser, url }) {
+      await sendPasswordResetEmailMessage({
+        to: targetUser.email,
+        url,
+        userName: targetUser.name,
+      });
+    },
+  },
+  emailVerification: {
+    sendOnSignUp: env.REQUIRE_EMAIL_VERIFICATION,
+    autoSignInAfterVerification: true,
+    async sendVerificationEmail({ user: targetUser, url }) {
+      await sendVerificationEmailMessage({
+        to: targetUser.email,
+        url,
+        userName: targetUser.name,
+      });
+    },
   },
   plugins: [nextCookies()],
 });

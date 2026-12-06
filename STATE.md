@@ -23,13 +23,13 @@ This file is the live handoff log shared across all coding agents (**ZAI / ZCode
 
 | Field | Value |
 |---|---|
-| **Last Updated** | `2026-12-06 19:55 +06:00` |
+| **Last Updated** | `2026-12-06 20:09 +06:00` |
 | **Last Active Agent** | Gemini Antigravity (`Gemini 4 Neon`) |
 | **Branch** | `development` |
-| **HEAD Commit** | Milestone 8 Job tracker commit (see `git log -n 1` after push to `origin/development`) |
-| **Uncommitted Changes** | None (working tree clean after Milestone 8 commit) |
-| **Active Milestone** | **Milestone 9: Hardening** (`not started` — **Milestones 0–8 are `done`**) |
-| **Verification Status** | `npm run check` (`tsc` + `eslint` + 34 test files / 131 Vitest tests): PASS; `npm run build`: PASS; `npm run test:e2e`: PASS (16 passed, 6 DB-dependent E2E tests skipped while Docker Postgres is offline) |
+| **HEAD Commit** | Milestone 9 Hardening commit (see `git log -n 1` after push to `origin/development`) |
+| **Uncommitted Changes** | None (working tree clean after Milestone 9 commit) |
+| **Active Milestone** | **All v1 Milestones (0–9) are `done`** |
+| **Verification Status** | `npm run check` (`tsc` + `eslint` + 37 test files / 137 Vitest tests): PASS; `npm run build`: PASS; `npm run test:e2e`: PASS (19 passed, 7 DB-dependent E2E tests skipped while Docker Postgres is offline) |
 
 ---
 
@@ -44,36 +44,49 @@ This file is the live handoff log shared across all coding agents (**ZAI / ZCode
   - **Milestone 5 (`Master CV and editor`)**: Done (`4ded98b`).
   - **Milestone 6 (`Import`)**: Done (`1a5e45f`).
   - **Milestone 7 (`Cover letters`)**: Done (`fbba0cb`).
-  - **Milestone 8 (`Job tracker`)**: Done:
-    - **Pure-TS stats & filtering (`src/lib/jobs/stats.ts` + `stats.test.ts`):** `JOB_STATUSES`, `JOB_STATUS_META`, `computeJobTrackerStats()` (counts by stage, active pipeline, interview/offer rates, open/completed/overdue tasks), and `filterTrackedJobs()`.
-    - **DB Queries & REST APIs:** Added `listJobsWithDetails`, `getJobWithDetails`, `deleteJobRow`, `unlinkJobDocument`, `insertJobTask`, `updateJobTask`, `deleteJobTask` in `src/lib/mcp/queries.ts`; built `/api/v1/jobs` (`GET`/`POST`), `/api/v1/jobs/[jobId]` (`GET`/`PATCH`/`DELETE`), and `/api/v1/jobs/[jobId]/tasks` (`POST`/`PATCH`/`DELETE`).
-    - **Expanded MCP job tools:** Upgraded `upsert_job` & `list_jobs` (linked documents, open task counts, stats, `jobUrl`) and added `get_job` (`jobs:read`) and `upsert_job_task` (`jobs:write`) — 21 deterministic MCP tools total (`src/lib/mcp/tools.test.ts` updated).
-    - **UI & E2E:** Built `/jobs` (`src/app/(app)/jobs/page.tsx`, `src/components/jobs/job-tracker-client.tsx`) with 5-column drag-and-drop Kanban board, Table view toggle, search & status filters, stats cards, job detail panel (notes, linked CV versions & cover letters, task checklist with due dates), nav link in `src/app/(app)/layout.tsx`, and `tests/e2e/jobs.spec.ts`.
+  - **Milestone 8 (`Job tracker`)**: Done (`e90792e`).
+  - **Milestone 9 (`Hardening`)**: Done:
+    - **Rate limits (`src/lib/security/rate-limit.ts` + `rate-limit.test.ts`):** Bounded `globalThis`-backed fixed-window HTTP rate limiter (`429` + `Retry-After` + `X-RateLimit-*`) wired into `POST /api/auth/[...all]` (30/min/IP), `GET`/`POST /api/v1/import` (20/min/user), PDF routes `/api/v1/master-cv/pdf`, `/api/versions/[versionId]/pdf`, `/api/v1/cover-letters/[coverLetterId]/pdf` (30/min/user), `GET /api/v1/account/export` (10/min/user), and `DELETE /api/v1/account` (5/min/user), alongside existing `POST /mcp` token rate limiting.
+    - **CSP & Security Headers (`src/lib/security/headers.ts` + `headers.test.ts` + `next.config.ts`):** Self-hosted strict CSP (`default-src 'self'`, `font-src 'self'`, `frame-ancestors 'none'`, `object-src 'none'`), `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: strict-origin-when-cross-origin`, `Permissions-Policy`, `Strict-Transport-Security` (prod), and `poweredByHeader: false`.
+    - **Email Verification & Password Reset (`src/lib/env.ts`, `src/lib/email/mailer.ts` + `mailer.test.ts`, `src/lib/auth/{index,client}.ts`):** Zero-dependency pluggable mailer (`EMAIL_WEBHOOK_URL` JSON relay or structured dev stdout fallback), Better Auth verification & reset hooks (`REQUIRE_EMAIL_VERIFICATION` defaults `false` in dev), `"Forgot password?"` link on sign-in, and `/forgot-password`, `/reset-password`, `/verify-email` pages.
+    - **Account Export & Delete:** Added `getAccountProfile`, `exportUserAccountData` (excludes password hashes, session tokens, and `mcp_token.tokenHash`), and `deleteUserAccount` (cascades all user rows + cleans up `verification` rows & cached PDF files via `deleteCachedPdfByKey`) in `src/lib/mcp/queries.ts`; added `GET /api/v1/account/export`, `DELETE /api/v1/account` (requires `"DELETE MY ACCOUNT"`), `/settings/account` UI + nav link.
+    - **Production Docker & Deployment Docs:** Hardened `Dockerfile` (`node:24-bookworm-slim`, Playwright Chromium in `/ms-playwright` readable by non-root `nextjs`, copied runtime externals `pdfjs-dist`/`mammoth`/`playwright`, `scripts/migrate.mjs`, `HEALTHCHECK` on `/api/health`), updated `docker-compose.yml` (`init: true`, `shm_size: 256mb`, Milestone 9 env vars) and `.env.example`, and wrote `docs/deployment.md`.
+    - **Tests:** Added `tests/e2e/hardening.spec.ts` + unit tests (`rate-limit.test.ts`, `headers.test.ts`, `mailer.test.ts`, `deleteCachedPdfByKey` in `cache.test.ts`).
 - **Git-ignored local files (`research/`, never commit):** Phase 0 FlowCV captures, REA helper scripts, and Milestone 6 one-off patch helpers.
 
 ---
 
 ## Blockers & Open Decisions
 
-1. **Docker Desktop / Postgres live smoke check (carry-over from Milestones 1, 4–8):**
-   - Start Docker Desktop and run `docker compose up -d postgres && npm run db:migrate && npm run test:e2e` to execute all 6 currently skipped live-DB E2E tests against real PostgreSQL.
-2. **No code blockers for Milestone 9:** All v1 product features are complete; Milestone 9 is the final hardening pass (rate limits, CSP/security headers, email verification & password reset flows, account export & delete, production Dockerfile, and deployment notes).
+1. **Docker Desktop / Postgres live smoke check (carry-over from Milestones 1, 4–9):**
+   - Start Docker Desktop and run `docker compose up -d postgres && npm run db:migrate && npm run test:e2e` to execute all 7 currently skipped live-DB E2E tests against real PostgreSQL, and optionally run `docker compose build` to verify the production Docker image end-to-end.
+2. **Release / Sync to `main`:**
+   - All v1 milestones (0–9) are complete on `development`. Review and merge `development` into `main` when ready for v1 release.
 
 ---
 
 ## Next Actions
 
-1. Begin **Milestone 9: Hardening** (`docs/plan.md` lines 241–248):
-   - Rate limits on auth, API write endpoints, and PDF/import routes (shared lightweight fixed-window rate limiter + unit tests).
-   - Security headers & CSP in `next.config.ts` / middleware (`Content-Security-Policy`, `X-Content-Type-Options`, `Referrer-Policy`, `X-Frame-Options`, `Permissions-Policy`).
-   - Email verification & password reset flows (Better Auth hooks/config + `/forgot-password`, `/reset-password`, `/verify-email` UI + pluggable SMTP/console dev mailer).
-   - Account settings UI (`/settings/account`) with full JSON data export (`GET /api/v1/account/export`) and confirmed account deletion (`DELETE /api/v1/account`).
-   - Hardened multi-stage production `Dockerfile` (installing Chromium system deps + non-root runtime user + standalone Next.js build) and `docs/deployment.md` deployment notes.
-   - Add unit + Playwright E2E tests, verify `npm run check`, `npm run build`, and `npm run test:e2e`, tick Milestone 9 in `docs/plan.md`, update `STATE.md`, commit, and push to `origin/development`.
+1. Start Docker Desktop on the host, run `docker compose up -d postgres && npm run db:migrate && npm run test:e2e` to verify all 7 live-DB E2E suites against PostgreSQL, and smoke-test `docker compose build`.
+2. Review and merge `development` into `main` when ready to tag/ship EasyCV v1.
 
 ---
 
 ## Session Log (Newest First)
+
+### 2026-12-06 20:09 +06:00 — Antigravity (`Gemini 4 Neon`)
+
+- **Branch / HEAD:** `development` @ Milestone 9 commit (pushed to `origin/development`)
+- **Completed:**
+  - Implemented reusable fixed-window HTTP rate limiter (`src/lib/security/rate-limit.ts` + `rate-limit.test.ts`) across auth, import, PDF, and account routes.
+  - Added strict self-hosted CSP & security headers (`src/lib/security/headers.ts` + `headers.test.ts` + `next.config.ts`).
+  - Wired Better Auth email verification & password reset (`src/lib/email/mailer.ts` + `mailer.test.ts`, `src/lib/auth/{index,client}.ts`, `/forgot-password`, `/reset-password`, `/verify-email`, and `"Forgot password?"` link).
+  - Implemented account JSON export (`GET /api/v1/account/export`), confirmed permanent deletion (`DELETE /api/v1/account` + cached PDF cleanup), and `/settings/account` UI + nav link.
+  - Hardened `Dockerfile` (Playwright Chromium + runtime externals + `scripts/migrate.mjs` + `HEALTHCHECK`), updated `docker-compose.yml` & `.env.example`, and wrote `docs/deployment.md`.
+  - Added `tests/e2e/hardening.spec.ts`, updated `docs/plan.md` (Milestone 9 marked `done`), and synced `STATE.md`.
+- **Uncommitted:** None after commit/push.
+- **Checks run:** `npm run check`: pass (`tsc --noEmit` + `eslint .` + `37/37` test files, `137/137` tests); `npm run build`: pass; `npm run test:e2e`: pass (`19 passed, 7 skipped` while Docker Postgres is offline).
+- **Stopped at:** All v1 milestones (0–9) complete on `development` and pushed to `origin/development`; ready for live-DB/Docker smoke check and merge to `main`.
 
 ### 2026-12-06 19:55 +06:00 — Antigravity (`Gemini 4 Neon`)
 
