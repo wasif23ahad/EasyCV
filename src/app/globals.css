@@ -61,3 +61,31 @@
       sans-serif;
   }
 }
+
+.cv-document-root {
+  -webkit-print-color-adjust: exact;
+  print-color-adjust: exact;
+}
+
+.cv-entry-block,
+.cv-heading-first-entry,
+.cv-header {
+  break-inside: avoid;
+  page-break-inside: avoid;
+}
+
+.cv-section-heading {
+  break-after: avoid;
+  page-break-after: avoid;
+}
+
+@media print {
+  html,
+  body {
+    margin: 0 !important;
+    padding: 0 !important;
+    background: #ffffff !important;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+}

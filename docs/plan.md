@@ -10,7 +10,7 @@ tick the checklists, and update the "Status" table after each milestone is pushe
 | 0. Study FlowCV with REA | done | Spec and decisions written in `docs/research/`; REA skill installed; authenticated/Pro-only details explicitly marked unknown/not observed under time-box |
 | 1. Foundation | done | Next.js/Tailwind/shadcn scaffold, Drizzle schema + `0000_flashy_alice.sql`, Better Auth, Docker Compose, `no-ai`/`boundaries` tests, `npm run check` + `build` + Playwright E2E passing (1 DB-dependent auth E2E skipped and `db:migrate` pending Docker Desktop startup) |
 | 2. CV domain core | done | Pure TS `src/lib/cv/*` implemented with Zod + JSON Schema, policy v1, validation, keywords, scoring, Markdown/plain-text rendering, 12 templates across 4 primitives, and full Vitest suite |
-| 3. Rendering | not started | |
+| 3. Rendering | done | Shared `src/components/cv/*` 4-layout & 11-section renderers, 8 self-hosted SIL OFL `@fontsource` fonts + `@page` print CSS, `<CvPaginatedPreview />` block-height pagination + "View final PDF" CTA, `renderPdf()` + concurrency-2 Chromium queue + SHA-256 disk cache + signed 2-min `/render/cv/[renderId]` route, and Playwright golden 1-page/2-page PDF + ATS reading-order E2E suite |
 | 4. MCP server | not started | |
 | 5. Master CV and editor | not started | |
 | 6. Import | not started | |
@@ -190,11 +190,11 @@ the revision it supports, since the transport and auth design are the same.
 
 ### Milestone 3: Rendering
 
-- [ ] Layout primitives and section renderers
-- [ ] Print CSS and fonts
-- [ ] Paginated live preview
-- [ ] `renderPdf()`, render route, cache
-- [ ] PDF regression test
+- [x] Layout primitives and section renderers
+- [x] Print CSS and fonts
+- [x] Paginated live preview
+- [x] `renderPdf()`, render route, cache
+- [x] PDF regression test
 
 ### Milestone 4: MCP server
 

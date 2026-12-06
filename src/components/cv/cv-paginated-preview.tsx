@@ -1,0 +1,492 @@
+"use client";
+
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
+import type {
+  CvDocument,
+  CvSection,
+  CvStyleOverrides,
+} from "@/lib/cv/schema";
+import type { TemplateDefaultStyle } from "@/lib/cv/templates";
+import {
+  buildCvCssVariables,
+  mmToPx,
+  resolveCvRenderContext,
+} from "./cv-theme";
+import {
+  CvHeader,
+  CvSectionHeading,
+  renderVisibleSectionEntries,
+} from "./section-blocks";
+
+interface AtomicBlock {
+  key: string;
+  gapBeforePx: number;
+  node: ReactNode;
+}
+
+function buildSectionAtomicBlocks(
+  sections: readonly CvSection[],
+  style: TemplateDefaultStyle,
+): AtomicBlock[] {
+  const blocks: AtomicBlock[] = [];
+
+  for (const section of sections) {
+    if (section.visible === false) continue;
+    const entries = renderVisibleSectionEntries(section);
+    if (entries.length === 0) continue;
+
+    const [first, ...rest] = entries;
+    if (first) {
+      blocks.push({
+        key: `sec-${section.id}-first-${first.id}`,
+        gapBeforePx: 16,
+        node: (
+          <div className="cv-heading-first-entry break-inside-avoid">
+            <CvSectionHeading title={section.title} style={style} />
+            {first.node}
+          </div>
+        ),
+      });
+    }
+
+    for (const item of rest) {
+      blocks.push({
+        key: `sec-${section.id}-entry-${item.id}`,
+        gapBeforePx: 10,
+        node: item.node,
+      });
+    }
+  }
+
+  return blocks;
+}
+
+export function paginateBlocksByHeight(
+  blocks: readonly AtomicBlock[],
+  heightsByKey: ReadonlyMap<string, number>,
+  availableHeightPx: number,
+): AtomicBlock[][] {
+  if (blocks.length === 0) return [[]];
+  const pages: AtomicBlock[][] = [];
+  let currentPage: AtomicBlock[] = [];
+  let usedPx = 0;
+
+  for (const block of blocks) {
+    const blockHeight = heightsByKey.get(block.key) ?? 48;
+    const gap = currentPage.length === 0 ? 0 : block.gapBeforePx;
+
+    if (currentPage.length > 0 && usedPx + gap + blockHeight > availableHeightPx) {
+      pages.push(currentPage);
+      currentPage = [block];
+      usedPx = blockHeight;
+    } else {
+      currentPage.push(block);
+      usedPx += gap + blockHeight;
+    }
+  }
+
+  if (currentPage.length > 0) {
+    pages.push(currentPage);
+  }
+
+  return pages.length > 0 ? pages : [[]];
+}
+
+export interface CvPaginatedPreviewProps {
+  document: CvDocument;
+  templateId?: string | null;
+  styleOverrides?: CvStyleOverrides | null;
+  scale?: number;
+  onViewFinalPdf?: () => void;
+  finalPdfHref?: string;
+}
+
+export function CvPaginatedPreview({
+  document,
+  templateId,
+  styleOverrides,
+  scale = 1,
+  onViewFinalPdf,
+  finalPdfHref,
+}: CvPaginatedPreviewProps) {
+  const { preset, style, dimensions, mainSections, secondarySections } =
+    useMemo(
+      () => resolveCvRenderContext(document, templateId, styleOverrides),
+      [document, templateId, styleOverrides],
+    );
+
+  const cssVars = useMemo(() => buildCvCssVariables(style), [style]);
+
+  const headerBlock: AtomicBlock = useMemo(
+    () => ({
+      key: "cv-header-block",
+      gapBeforePx: 0,
+      node: (
+        <CvHeader
+          basics={document.basics}
+          style={style}
+          compact={
+            preset.layout === "sidebar-left" || preset.layout === "sidebar-right"
+          }
+        />
+      ),
+    }),
+    [document.basics, preset.layout, style],
+  );
+
+  const mainSectionBlocks = useMemo(
+    () => buildSectionAtomicBlocks(mainSections, style),
+    [mainSections, style],
+  );
+
+  const secondarySectionBlocks = useMemo(
+    () => buildSectionAtomicBlocks(secondarySections, style),
+    [secondarySections, style],
+  );
+
+  const measureRef = useRef<HTMLDivElement | null>(null);
+  const [measuredHeights, setMeasuredHeights] = useState<Map<string, number>>(
+    () => new Map(),
+  );
+
+  const measureBlocks = useCallback(() => {
+    const root = measureRef.current;
+    if (!root) return;
+    const elements = root.querySelectorAll<HTMLElement>("[data-measure-key]");
+    const next = new Map<string, number>();
+    elements.forEach((el) => {
+      const key = el.dataset.measureKey;
+      if (key) {
+        next.set(key, el.getBoundingClientRect().height);
+      }
+    });
+    setMeasuredHeights(next);
+  }, []);
+
+  useEffect(() => {
+    measureBlocks();
+    let cancelled = false;
+    if (typeof window !== "undefined" && "fonts" in window.document) {
+      void window.document.fonts.ready.then(() => {
+        if (!cancelled) measureBlocks();
+      });
+    }
+
+    const root = measureRef.current;
+    if (!root || typeof ResizeObserver === "undefined") {
+      return () => {
+        cancelled = true;
+      };
+    }
+
+    const observer = new ResizeObserver(() => {
+      measureBlocks();
+    });
+    observer.observe(root);
+
+    return () => {
+      cancelled = true;
+      observer.disconnect();
+    };
+  }, [measureBlocks, mainSectionBlocks, secondarySectionBlocks, headerBlock]);
+
+  const contentHeightPx = Math.max(
+    240,
+    dimensions.heightPx - mmToPx(style.marginVerticalMm * 2),
+  );
+
+  const pages = useMemo(() => {
+    if (preset.layout === "classic") {
+      const stream = [headerBlock, ...mainSectionBlocks];
+      const pagedMain = paginateBlocksByHeight(
+        stream,
+        measuredHeights,
+        contentHeightPx,
+      );
+      return pagedMain.map((main) => ({
+        header: null as AtomicBlock | null,
+        main,
+        secondary: [] as AtomicBlock[],
+      }));
+    }
+
+    if (preset.layout === "header-two-column") {
+      const headerHeight = measuredHeights.get(headerBlock.key) ?? 72;
+      const firstPageAvailable = Math.max(
+        160,
+        contentHeightPx - headerHeight - 16,
+      );
+
+      // Paginate first page with reduced budget under full-width header, subsequent pages with full budget
+      const paginateSplit = (blocks: readonly AtomicBlock[]) => {
+        if (blocks.length === 0) return [[]] as AtomicBlock[][];
+        const firstPass = paginateBlocksByHeight(
+          blocks,
+          measuredHeights,
+          firstPageAvailable,
+        );
+        const [pageOne = [], ...remainingGroups] = firstPass;
+        const remaining = remainingGroups.flat();
+        if (remaining.length === 0) return [pageOne];
+        return [
+          pageOne,
+          ...paginateBlocksByHeight(
+            remaining,
+            measuredHeights,
+            contentHeightPx,
+          ),
+        ];
+      };
+
+      const mainPages = paginateSplit(mainSectionBlocks);
+      const secondaryPages = paginateSplit(secondarySectionBlocks);
+      const count = Math.max(mainPages.length, secondaryPages.length, 1);
+
+      return Array.from({ length: count }, (_, idx) => ({
+        header: idx === 0 ? headerBlock : null,
+        main: mainPages[idx] ?? [],
+        secondary: secondaryPages[idx] ?? [],
+      }));
+    }
+
+    // sidebar-left / sidebar-right
+    const mainStream = [headerBlock, ...mainSectionBlocks];
+    const mainPages = paginateBlocksByHeight(
+      mainStream,
+      measuredHeights,
+      contentHeightPx,
+    );
+    const secondaryPages = paginateBlocksByHeight(
+      secondarySectionBlocks,
+      measuredHeights,
+      Math.max(160, contentHeightPx - 28),
+    );
+    const count = Math.max(mainPages.length, secondaryPages.length, 1);
+
+    return Array.from({ length: count }, (_, idx) => ({
+      header: null as AtomicBlock | null,
+      main: mainPages[idx] ?? [],
+      secondary: secondaryPages[idx] ?? [],
+    }));
+  }, [
+    preset.layout,
+    headerBlock,
+    mainSectionBlocks,
+    secondarySectionBlocks,
+    measuredHeights,
+    contentHeightPx,
+  ]);
+
+  const renderBlockStack = (blocks: readonly AtomicBlock[]) => (
+    <div>
+      {blocks.map((block, idx) => (
+        <div
+          key={block.key}
+          style={{ marginTop: idx === 0 ? 0 : `${block.gapBeforePx}px` }}
+        >
+          {block.node}
+        </div>
+      ))}
+    </div>
+  );
+
+  return (
+    <div className="cv-paginated-preview flex flex-col items-center gap-6">
+      <div className="flex w-full max-w-4xl items-center justify-between px-2 text-xs text-slate-600">
+        <span>
+          {style.pageSize} · {pages.length}{" "}
+          {pages.length === 1 ? "page" : "pages"} · {preset.name}
+          {preset.atsCompatibility === "modern-only" ? " (Modern ATS only)" : ""}
+        </span>
+        {onViewFinalPdf ? (
+          <button
+            type="button"
+            onClick={onViewFinalPdf}
+            className="rounded-md border border-slate-300 bg-white px-3 py-1 font-medium text-slate-800 shadow-2xs hover:bg-slate-50"
+          >
+            View final PDF
+          </button>
+        ) : finalPdfHref ? (
+          <a
+            href={finalPdfHref}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="rounded-md border border-slate-300 bg-white px-3 py-1 font-medium text-slate-800 shadow-2xs hover:bg-slate-50"
+          >
+            View final PDF
+          </a>
+        ) : null}
+      </div>
+
+      {/* Off-screen measurement stage matching exact column geometry */}
+      <div
+        ref={measureRef}
+        aria-hidden="true"
+        className="pointer-events-none fixed top-0 -left-[9999px] opacity-0"
+        style={{
+          ...cssVars,
+          width: `${dimensions.widthPx}px`,
+          padding: `${style.marginVerticalMm}mm ${style.marginHorizontalMm}mm`,
+        }}
+      >
+        {preset.layout === "classic" ? (
+          <div>
+            {[headerBlock, ...mainSectionBlocks].map((b) => (
+              <div key={b.key} data-measure-key={b.key}>
+                {b.node}
+              </div>
+            ))}
+          </div>
+        ) : null}
+
+        {preset.layout === "header-two-column" ? (
+          <div>
+            <div data-measure-key={headerBlock.key}>{headerBlock.node}</div>
+            <div className="grid grid-cols-[minmax(0,1.85fr)_minmax(0,1fr)] gap-6">
+              <div>
+                {mainSectionBlocks.map((b) => (
+                  <div key={b.key} data-measure-key={b.key}>
+                    {b.node}
+                  </div>
+                ))}
+              </div>
+              <div>
+                {secondarySectionBlocks.map((b) => (
+                  <div key={b.key} data-measure-key={b.key}>
+                    {b.node}
+                  </div>
+                ))}
+              </div>
+            </div>
+          </div>
+        ) : null}
+
+        {preset.layout === "sidebar-left" || preset.layout === "sidebar-right" ? (
+          <div
+            className={
+              preset.layout === "sidebar-left"
+                ? "grid grid-cols-[minmax(0,0.95fr)_minmax(0,1.95fr)] gap-6"
+                : "grid grid-cols-[minmax(0,1.95fr)_minmax(0,0.95fr)] gap-6"
+            }
+          >
+            <div
+              className={
+                preset.layout === "sidebar-left"
+                  ? "col-start-2 row-start-1"
+                  : ""
+              }
+            >
+              {[headerBlock, ...mainSectionBlocks].map((b) => (
+                <div key={b.key} data-measure-key={b.key}>
+                  {b.node}
+                </div>
+              ))}
+            </div>
+            <div
+              className={
+                preset.layout === "sidebar-left"
+                  ? "col-start-1 row-start-1 p-3.5"
+                  : "p-3.5"
+              }
+            >
+              {secondarySectionBlocks.map((b) => (
+                <div key={b.key} data-measure-key={b.key}>
+                  {b.node}
+                </div>
+              ))}
+            </div>
+          </div>
+        ) : null}
+      </div>
+
+      {/* Visible discrete page frames */}
+      <div
+        className="flex flex-col items-center gap-6"
+        style={
+          scale !== 1
+            ? {
+                transform: `scale(${scale})`,
+                transformOrigin: "top center",
+              }
+            : undefined
+        }
+      >
+        {pages.map((page, pageIndex) => (
+          <div
+            key={pageIndex}
+            data-cv-preview-page={pageIndex + 1}
+            className="relative flex flex-col justify-between border border-slate-200 bg-white shadow-md"
+            style={{
+              ...cssVars,
+              width: `${dimensions.widthPx}px`,
+              minHeight: `${dimensions.heightPx}px`,
+              padding: `${style.marginVerticalMm}mm ${style.marginHorizontalMm}mm`,
+            }}
+          >
+            <div className="flex-1">
+              {preset.layout === "classic"
+                ? renderBlockStack(page.main)
+                : null}
+
+              {preset.layout === "header-two-column" ? (
+                <div className="space-y-4">
+                  {page.header ? page.header.node : null}
+                  <div className="grid grid-cols-[minmax(0,1.85fr)_minmax(0,1fr)] gap-6">
+                    <div>{renderBlockStack(page.main)}</div>
+                    <aside>{renderBlockStack(page.secondary)}</aside>
+                  </div>
+                </div>
+              ) : null}
+
+              {preset.layout === "sidebar-left" ? (
+                <div className="grid grid-cols-[minmax(0,0.95fr)_minmax(0,1.95fr)] gap-6">
+                  <div className="col-start-2 row-start-1">
+                    {renderBlockStack(page.main)}
+                  </div>
+                  {page.secondary.length > 0 ? (
+                    <aside
+                      className="col-start-1 row-start-1 rounded-md p-3.5"
+                      style={{ backgroundColor: "var(--cv-secondary-bg)" }}
+                    >
+                      {renderBlockStack(page.secondary)}
+                    </aside>
+                  ) : null}
+                </div>
+              ) : null}
+
+              {preset.layout === "sidebar-right" ? (
+                <div className="grid grid-cols-[minmax(0,1.95fr)_minmax(0,0.95fr)] gap-6">
+                  <div>{renderBlockStack(page.main)}</div>
+                  {page.secondary.length > 0 ? (
+                    <aside
+                      className="rounded-md p-3.5"
+                      style={{ backgroundColor: "var(--cv-secondary-bg)" }}
+                    >
+                      {renderBlockStack(page.secondary)}
+                    </aside>
+                  ) : null}
+                </div>
+              ) : null}
+            </div>
+
+            {style.showPageNumbers ? (
+              <footer
+                className="mt-4 pt-2 text-right text-slate-400"
+                style={{ fontSize: "0.8em" }}
+              >
+                Page {pageIndex + 1} of {pages.length}
+              </footer>
+            ) : null}
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
