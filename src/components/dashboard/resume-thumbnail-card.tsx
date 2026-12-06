@@ -1,0 +1,272 @@
+"use client";
+
+import { useEffect, useRef, useState } from "react";
+import Link from "next/link";
+import {
+  AlertTriangle,
+  Download,
+  MoreVertical,
+  PenLine,
+  Sparkles,
+  Trash2,
+} from "lucide-react";
+import { useRouter } from "next/navigation";
+import { CvDocumentRenderer } from "@/components/cv/cv-document-renderer";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import type { CvDocument, CvStyleOverrides } from "@/lib/cv/schema";
+import { getTemplateOrDefault } from "@/lib/cv/templates";
+import { cn } from "@/lib/utils";
+
+const A4_WIDTH_PX = 793.7;
+const LETTER_WIDTH_PX = 816;
+
+function ScaledCvPaper({
+  document,
+  templateId,
+  styleOverrides,
+}: {
+  document: CvDocument;
+  templateId?: string | null;
+  styleOverrides?: CvStyleOverrides | null;
+}) {
+  const containerRef = useRef<HTMLDivElement>(null);
+  const pageSize =
+    styleOverrides?.pageSize ??
+    getTemplateOrDefault(templateId).defaultStyle.pageSize;
+  const sheetWidthPx = pageSize === "Letter" ? LETTER_WIDTH_PX : A4_WIDTH_PX;
+  const [scale, setScale] = useState<number>(0.33);
+
+  useEffect(() => {
+    const el = containerRef.current;
+    if (!el) return;
+
+    const update = () => {
+      const width = el.clientWidth;
+      if (width > 0) {
+        setScale(width / sheetWidthPx);
+      }
+    };
+
+    update();
+    if (typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(update);
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [sheetWidthPx]);
+
+  return (
+    <div
+      ref={containerRef}
+      className="relative aspect-[210/297] w-full overflow-hidden rounded-xl bg-white shadow-sm ring-1 ring-black/[0.07] transition-all duration-200 group-hover:-translate-y-0.5 group-hover:shadow-md"
+    >
+      <div
+        className="pointer-events-none origin-top-left select-none"
+        style={{
+          width: `${sheetWidthPx}px`,
+          transform: `scale(${scale})`,
+        }}
+      >
+        <CvDocumentRenderer
+          document={document}
+          templateId={templateId}
+          styleOverrides={styleOverrides}
+          mode="sheet"
+        />
+      </div>
+      <div className="pointer-events-none absolute inset-x-0 bottom-0 h-8 bg-gradient-to-t from-white/90 to-transparent" />
+    </div>
+  );
+}
+
+export interface ResumeThumbnailCardProps {
+  href: string;
+  pdfHref: string;
+  title: string;
+  subtitle?: string | null;
+  metaLine: string;
+  document: CvDocument;
+  templateId?: string | null;
+  styleOverrides?: CvStyleOverrides | null;
+  badgeKind: "master" | "ai" | "manual";
+  warningCount?: number;
+  overallScore?: number | null;
+  sectionPills?: ReadonlyArray<{ id: string; title: string; count: number }>;
+  versionIdForDelete?: string;
+  testId?: string;
+}
+
+export function ResumeThumbnailCard({
+  href,
+  pdfHref,
+  title,
+  subtitle,
+  metaLine,
+  document,
+  templateId,
+  styleOverrides,
+  badgeKind,
+  warningCount = 0,
+  overallScore = null,
+  sectionPills,
+  versionIdForDelete,
+  testId,
+}: ResumeThumbnailCardProps) {
+  const router = useRouter();
+  const [deleting, setDeleting] = useState(false);
+
+  async function handleDelete() {
+    if (!versionIdForDelete) return;
+    setDeleting(true);
+    try {
+      const response = await fetch(
+        `/api/v1/versions/${encodeURIComponent(versionIdForDelete)}`,
+        { method: "DELETE" },
+      );
+      if (response.ok) {
+        router.refresh();
+      }
+    } finally {
+      setDeleting(false);
+    }
+  }
+
+  return (
+    <div
+      data-testid={testId}
+      className={cn(
+        "group flex flex-col gap-3",
+        deleting && "pointer-events-none opacity-60",
+      )}
+    >
+      <Link
+        href={href}
+        aria-label={`Open ${title}`}
+        className="relative block rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+      >
+        <ScaledCvPaper
+          document={document}
+          templateId={templateId}
+          styleOverrides={styleOverrides}
+        />
+      </Link>
+
+      <div className="flex items-start justify-between gap-2 px-0.5">
+        <div className="min-w-0 flex-1 space-y-1.5">
+          <Link
+            href={href}
+            className="block truncate text-[15px] font-semibold leading-snug text-foreground hover:underline"
+          >
+            {title}
+          </Link>
+
+          <div className="flex flex-wrap items-center gap-1.5">
+            {badgeKind === "master" ? (
+              <Badge className="bg-primary text-primary-foreground px-2 py-0 text-[11px]">
+                Master CV
+              </Badge>
+            ) : badgeKind === "ai" ? (
+              <Badge
+                data-testid="version-origin-ai-badge"
+                className="bg-indigo-600 text-white px-2 py-0 text-[11px] hover:bg-indigo-600"
+              >
+                <Sparkles className="size-3" />
+                Tailored via MCP
+              </Badge>
+            ) : (
+              <Badge
+                variant="secondary"
+                className="bg-white text-foreground/85 px-2 py-0 text-[11px] ring-1 ring-black/8"
+              >
+                Manual
+              </Badge>
+            )}
+
+            {overallScore !== null ? (
+              <Badge
+                variant="secondary"
+                className="bg-emerald-50 text-emerald-900 px-2 py-0 text-[11px] ring-1 ring-emerald-200/80"
+              >
+                {overallScore}/100
+              </Badge>
+            ) : null}
+
+            {warningCount > 0 ? (
+              <Badge className="bg-amber-100 text-amber-950 px-2 py-0 text-[11px] ring-1 ring-amber-300/80 hover:bg-amber-100">
+                <AlertTriangle className="size-3" />
+                {warningCount}
+              </Badge>
+            ) : null}
+          </div>
+
+          {subtitle ? (
+            <p className="truncate text-xs text-muted-foreground">{subtitle}</p>
+          ) : null}
+          <p className="truncate text-xs text-muted-foreground/90">{metaLine}</p>
+
+          {sectionPills && sectionPills.length > 0 ? (
+            <div className="flex flex-wrap gap-1 pt-0.5">
+              {sectionPills.map((sec) => (
+                <Badge
+                  key={sec.id}
+                  variant="outline"
+                  className="bg-white/75 px-2 py-0 text-[11px] font-normal text-foreground/85"
+                >
+                  {sec.title} ({sec.count})
+                </Badge>
+              ))}
+            </div>
+          ) : null}
+        </div>
+
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon"
+              className="size-8 shrink-0 rounded-lg text-muted-foreground hover:bg-white hover:text-foreground"
+              aria-label={`Actions for ${title}`}
+            >
+              <MoreVertical className="size-4" />
+            </Button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end" className="w-44 rounded-xl">
+            <DropdownMenuItem asChild>
+              <Link href={href}>
+                <PenLine className="mr-2 size-4" />
+                Open editor
+              </Link>
+            </DropdownMenuItem>
+            <DropdownMenuItem asChild>
+              <a href={pdfHref}>
+                <Download className="mr-2 size-4" />
+                Download PDF
+              </a>
+            </DropdownMenuItem>
+            {versionIdForDelete ? (
+              <>
+                <DropdownMenuSeparator />
+                <DropdownMenuItem
+                  className="text-destructive focus:text-destructive"
+                  disabled={deleting}
+                  onClick={() => void handleDelete()}
+                >
+                  <Trash2 className="mr-2 size-4" />
+                  Delete version
+                </DropdownMenuItem>
+              </>
+            ) : null}
+          </DropdownMenuContent>
+        </DropdownMenu>
+      </div>
+    </div>
+  );
+}

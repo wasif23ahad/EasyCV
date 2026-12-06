@@ -24,6 +24,9 @@ export type HeadingStyle = (typeof HEADING_STYLES)[number];
 export const ENTRY_STYLES = ["inline", "academic"] as const;
 export type EntryStyle = (typeof ENTRY_STYLES)[number];
 
+export const HEADING_CASES = ["uppercase", "capitalize"] as const;
+export type HeadingCase = (typeof HEADING_CASES)[number];
+
 export const HEADER_ALIGNMENTS = ["left", "center"] as const;
 export type HeaderAlignment = (typeof HEADER_ALIGNMENTS)[number];
 
@@ -113,7 +116,9 @@ export interface TemplateDefaultStyle {
   secondaryBackground?: string;
   headerAlignment: HeaderAlignment;
   headingStyle: HeadingStyle;
+  headingCase?: HeadingCase;
   entryStyle?: EntryStyle;
+  sectionSpacingMm?: number;
   showPageNumbers: boolean;
 }
 

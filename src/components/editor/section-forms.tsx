@@ -14,6 +14,8 @@ import {
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { NativeSelect } from "@/components/ui/native-select";
+import { Textarea } from "@/components/ui/textarea";
 import {
   LANGUAGE_PROFICIENCY_LEVELS,
   type CvBasics,
@@ -22,9 +24,6 @@ import {
   type LanguageProficiency,
 } from "@/lib/cv/schema";
 import { createDefaultEntry, reorderItems } from "@/lib/cv/editor-helpers";
-
-const TEXTAREA_CLASS =
-  "flex min-h-[72px] w-full rounded-md border border-input bg-transparent px-3 py-2 text-sm shadow-xs placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring";
 
 export function BasicsForm({
   basics,
@@ -194,9 +193,9 @@ function BulletsField({
       <div className="space-y-1.5">
         {bullets.map((bullet, idx) => (
           <div key={idx} className="flex items-start gap-1.5">
-            <textarea
+            <Textarea
               rows={2}
-              className={`${TEXTAREA_CLASS} min-h-[52px] text-xs`}
+              className="min-h-[52px] text-xs"
               value={bullet}
               placeholder="Quantified achievement or responsibility..."
               onChange={(e) =>
@@ -272,8 +271,7 @@ export function SectionEntriesForm({
         return (
           <div className="space-y-1">
             <Label className="text-xs">Summary text</Label>
-            <textarea
-              className={TEXTAREA_CLASS}
+            <Textarea
               rows={4}
               value={e.content}
               onChange={(ev) =>
@@ -650,8 +648,7 @@ export function SectionEntriesForm({
             </div>
             <div className="space-y-1">
               <Label className="text-xs">Proficiency</Label>
-              <select
-                className="flex h-9 w-full rounded-md border border-input bg-transparent px-3 py-1 text-sm shadow-xs"
+              <NativeSelect
                 value={e.proficiency}
                 onChange={(ev) =>
                   updateEntry(index, {
@@ -664,7 +661,7 @@ export function SectionEntriesForm({
                     {level}
                   </option>
                 ))}
-              </select>
+              </NativeSelect>
             </div>
           </div>
         );

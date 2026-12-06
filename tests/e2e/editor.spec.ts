@@ -52,10 +52,12 @@ test.describe("Milestone 5 Master CV, three-pane editor, and guest draft", () =>
     await page.getByRole("button", { name: "Add section" }).click();
     await expect(page.getByLabel("Section heading")).toHaveValue("Projects");
 
-    // Design panel: switch template and page size
+    // Design panel: anchored customize rail, template switch, entry layout, and page size
     await page.getByRole("button", { name: "Design" }).click();
+    await expect(page.getByTestId("customize-anchor-rail")).toBeVisible();
     await page.locator('[data-template-option="harbor-rail"]').click();
     await page.getByLabel("Page format").selectOption("Letter");
+    await page.getByRole("radio", { name: "Right Dates" }).click();
     await expect(page.getByText(/Letter · .*Harbor Rail/i)).toBeVisible();
 
     // Wait briefly for debounced guest localStorage save, then reload and verify persistence

@@ -62,6 +62,7 @@ export function buildCvCssVariables(style: TemplateDefaultStyle): CSSProperties 
     "--cv-line-height": String(style.lineHeight),
     "--cv-accent": style.accentColor,
     "--cv-secondary-bg": style.secondaryBackground ?? "#f8fafc",
+    "--cv-section-gap": `${style.sectionSpacingMm ?? 4.2}mm`,
     fontFamily: "var(--cv-font-body)",
     fontSize: "var(--cv-font-size)",
     lineHeight: style.lineHeight,

@@ -37,6 +37,8 @@ function buildSectionAtomicBlocks(
 ): AtomicBlock[] {
   const blocks: AtomicBlock[] = [];
 
+  const sectionGapPx = mmToPx(style.sectionSpacingMm ?? 4.2);
+
   for (const section of sections) {
     if (section.visible === false) continue;
     const entries = renderVisibleSectionEntries(section, style);
@@ -48,7 +50,7 @@ function buildSectionAtomicBlocks(
     if (first) {
       blocks.push({
         key: `sec-${section.id}-first-${first.id}`,
-        gapBeforePx: 16,
+        gapBeforePx: sectionGapPx,
         node: (
           <div className="cv-heading-first-entry break-inside-avoid">
             <CvSectionHeading title={section.title} style={style} />

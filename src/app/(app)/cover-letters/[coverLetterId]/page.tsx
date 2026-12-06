@@ -1,8 +1,6 @@
-import Link from "next/link";
 import { headers } from "next/headers";
 import { notFound, redirect } from "next/navigation";
 import { z } from "zod";
-import { ArrowLeft } from "lucide-react";
 import { auth } from "@/lib/auth";
 import { CoverLetterBuilder } from "@/components/cover-letters/cover-letter-builder";
 import { normalizeCoverLetterContent } from "@/lib/cv/cover-letter";
@@ -53,31 +51,21 @@ export default async function CoverLetterDetailPage({
   }
 
   return (
-    <div className="space-y-4">
-      <Link
-        href="/cover-letters"
-        className="inline-flex items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground"
-      >
-        <ArrowLeft className="h-3.5 w-3.5" />
-        Back to cover letters
-      </Link>
-
-      <CoverLetterBuilder
-        coverLetterId={row.id}
-        initialTitle={row.title}
-        initialContent={content}
-        initialTemplateId={row.templateId}
-        initialStyleOverrides={styleOverrides}
-        initialCvVersionId={row.cvVersionId}
-        initialRevision={row.revision}
-        origin={row.origin}
-        masterBasics={master.document.basics}
-        cvVersions={versions.map((v) => ({
-          id: v.id,
-          title: v.title,
-          templateId: v.templateId,
-        }))}
-      />
-    </div>
+    <CoverLetterBuilder
+      coverLetterId={row.id}
+      initialTitle={row.title}
+      initialContent={content}
+      initialTemplateId={row.templateId}
+      initialStyleOverrides={styleOverrides}
+      initialCvVersionId={row.cvVersionId}
+      initialRevision={row.revision}
+      origin={row.origin}
+      masterBasics={master.document.basics}
+      cvVersions={versions.map((v) => ({
+        id: v.id,
+        title: v.title,
+        templateId: v.templateId,
+      }))}
+    />
   );
 }

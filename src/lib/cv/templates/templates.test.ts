@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { SECTION_TYPES } from "../schema";
+import { SECTION_TYPES, cvStyleOverridesSchema } from "../schema";
 import {
   DEFAULT_TEMPLATE_ID,
   LAYOUT_PRIMITIVES,
@@ -94,5 +94,23 @@ describe("CV template registry and presets", () => {
     expect(resolved.bodyFont).toBe("inter");
     expect(resolved.headingFont).toBe("source-serif-4");
     expect(resolved.accentColor).toBe("#0f766e");
+  });
+
+  it("supports optional entryStyle, headingCase, and sectionSpacingMm style overrides", () => {
+    const parsed = cvStyleOverridesSchema.parse({
+      entryStyle: "academic",
+      headingCase: "capitalize",
+      sectionSpacingMm: 6.5,
+    });
+
+    const resolved = resolveTemplateStyle("classic-clean", parsed);
+    expect(resolved.entryStyle).toBe("academic");
+    expect(resolved.headingCase).toBe("capitalize");
+    expect(resolved.sectionSpacingMm).toBe(6.5);
+
+    const invalidSpacing = cvStyleOverridesSchema.safeParse({
+      sectionSpacingMm: 25,
+    });
+    expect(invalidSpacing.success).toBe(false);
   });
 });

@@ -1,8 +1,6 @@
-import Link from "next/link";
 import { headers } from "next/headers";
 import { notFound, redirect } from "next/navigation";
 import { z } from "zod";
-import { ArrowLeft } from "lucide-react";
 import { auth } from "@/lib/auth";
 import {
   CvThreePaneEditor,
@@ -60,38 +58,20 @@ export default async function VersionEditorPage({
     : [];
 
   return (
-    <div className="space-y-4">
-      <div className="flex items-center justify-between">
-        <Link
-          href="/dashboard"
-          className="inline-flex items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground"
-        >
-          <ArrowLeft className="h-3.5 w-3.5" />
-          Back to dashboard
-        </Link>
-        {row.targetJobTitle || row.targetCompany ? (
-          <span className="text-xs text-muted-foreground">
-            Target:{" "}
-            {[row.targetJobTitle, row.targetCompany]
-              .filter(Boolean)
-              .join(" @ ")}
-          </span>
-        ) : null}
-      </div>
-
-      <CvThreePaneEditor
-        mode="version"
-        versionId={row.id}
-        initialTitle={row.title}
-        initialDocument={parsedDoc.data}
-        initialTemplateId={row.templateId}
-        initialStyleOverrides={styleOverrides}
-        initialRevision={row.revision}
-        masterDocument={master.document}
-        origin={row.origin}
-        policyVersion={row.policyVersion}
-        initialWarnings={warnings}
-      />
-    </div>
+    <CvThreePaneEditor
+      mode="version"
+      versionId={row.id}
+      initialTitle={row.title}
+      initialDocument={parsedDoc.data}
+      initialTemplateId={row.templateId}
+      initialStyleOverrides={styleOverrides}
+      initialRevision={row.revision}
+      masterDocument={master.document}
+      origin={row.origin}
+      policyVersion={row.policyVersion}
+      targetJobTitle={row.targetJobTitle}
+      targetCompany={row.targetCompany}
+      initialWarnings={warnings}
+    />
   );
 }

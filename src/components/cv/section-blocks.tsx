@@ -204,8 +204,16 @@ export interface CvSectionHeadingProps {
 }
 
 export function CvSectionHeading({ title, style }: CvSectionHeadingProps) {
+  const caseTransform =
+    style.headingCase === "uppercase"
+      ? ("uppercase" as const)
+      : style.headingCase === "capitalize"
+        ? ("none" as const)
+        : undefined;
+
   const baseStyle = {
     fontFamily: "var(--cv-font-heading)",
+    ...(caseTransform ? { textTransform: caseTransform } : {}),
   };
 
   switch (style.headingStyle) {

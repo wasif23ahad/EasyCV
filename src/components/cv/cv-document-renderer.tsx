@@ -45,9 +45,15 @@ export function CvDocumentRenderer({
       style={containerStyle}
     >
       {preset.layout === "classic" ? (
-        <div className="space-y-4">
+        <div
+          className="flex flex-col"
+          style={{ gap: "var(--cv-section-gap, 4.2mm)" }}
+        >
           <CvHeader basics={document.basics} style={style} />
-          <div className="space-y-4">
+          <div
+            className="flex flex-col"
+            style={{ gap: "var(--cv-section-gap, 4.2mm)" }}
+          >
             {mainSections.map((section) => (
               <CvSectionView
                 key={section.id}
@@ -60,10 +66,16 @@ export function CvDocumentRenderer({
       ) : null}
 
       {preset.layout === "header-two-column" ? (
-        <div className="space-y-4">
+        <div
+          className="flex flex-col"
+          style={{ gap: "var(--cv-section-gap, 4.2mm)" }}
+        >
           <CvHeader basics={document.basics} style={style} />
           <div className="grid grid-cols-[minmax(0,1.85fr)_minmax(0,1fr)] gap-6">
-            <div className="cv-col-main space-y-4">
+            <div
+              className="cv-col-main flex flex-col"
+              style={{ gap: "var(--cv-section-gap, 4.2mm)" }}
+            >
               {mainSections.map((section) => (
                 <CvSectionView
                   key={section.id}
@@ -72,7 +84,10 @@ export function CvDocumentRenderer({
                 />
               ))}
             </div>
-            <aside className="cv-col-secondary space-y-4">
+            <aside
+              className="cv-col-secondary flex flex-col"
+              style={{ gap: "var(--cv-section-gap, 4.2mm)" }}
+            >
               {secondarySections.map((section) => (
                 <CvSectionView
                   key={section.id}
@@ -88,7 +103,10 @@ export function CvDocumentRenderer({
       {preset.layout === "sidebar-left" ? (
         <div className="grid grid-cols-[minmax(0,0.95fr)_minmax(0,1.95fr)] gap-6">
           {/* Keep basics + main career narrative first in DOM order for clean PDF reading order, positioned visually in column 2 */}
-          <div className="cv-col-main col-start-2 row-start-1 space-y-4">
+          <div
+            className="cv-col-main col-start-2 row-start-1 flex flex-col"
+            style={{ gap: "var(--cv-section-gap, 4.2mm)" }}
+          >
             <CvHeader basics={document.basics} style={style} compact />
             {mainSections.map((section) => (
               <CvSectionView
@@ -99,8 +117,11 @@ export function CvDocumentRenderer({
             ))}
           </div>
           <aside
-            className="cv-col-secondary col-start-1 row-start-1 space-y-4 rounded-md p-3.5"
-            style={{ backgroundColor: "var(--cv-secondary-bg)" }}
+            className="cv-col-secondary col-start-1 row-start-1 flex flex-col rounded-md p-3.5"
+            style={{
+              backgroundColor: "var(--cv-secondary-bg)",
+              gap: "var(--cv-section-gap, 4.2mm)",
+            }}
           >
             {secondarySections.map((section) => (
               <CvSectionView
@@ -115,7 +136,10 @@ export function CvDocumentRenderer({
 
       {preset.layout === "sidebar-right" ? (
         <div className="grid grid-cols-[minmax(0,1.95fr)_minmax(0,0.95fr)] gap-6">
-          <div className="cv-col-main space-y-4">
+          <div
+            className="cv-col-main flex flex-col"
+            style={{ gap: "var(--cv-section-gap, 4.2mm)" }}
+          >
             <CvHeader basics={document.basics} style={style} compact />
             {mainSections.map((section) => (
               <CvSectionView
@@ -126,8 +150,11 @@ export function CvDocumentRenderer({
             ))}
           </div>
           <aside
-            className="cv-col-secondary space-y-4 rounded-md p-3.5"
-            style={{ backgroundColor: "var(--cv-secondary-bg)" }}
+            className="cv-col-secondary flex flex-col rounded-md p-3.5"
+            style={{
+              backgroundColor: "var(--cv-secondary-bg)",
+              gap: "var(--cv-section-gap, 4.2mm)",
+            }}
           >
             {secondarySections.map((section) => (
               <CvSectionView

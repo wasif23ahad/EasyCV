@@ -6,14 +6,29 @@ import {
   AlertTriangle,
   ArrowDown,
   ArrowUp,
+  Award,
+  BadgeCheck,
+  BookOpen,
+  Briefcase,
   Check,
+  ChevronDown,
   Eye,
   EyeOff,
   FileDown,
+  FileText,
+  FolderKanban,
   GitCompare,
+  Globe,
+  GraduationCap,
   GripVertical,
+  HeartHandshake,
+  Layers,
+  LayoutGrid,
+  Mail,
+  MapPin,
   Palette,
   PenLine,
+  Phone,
   Plus,
   Redo2,
   RefreshCw,
@@ -21,10 +36,27 @@ import {
   Trash2,
   Undo2,
   UserPlus,
+  UserRound,
+  Wrench,
 } from "lucide-react";
 import { CvPaginatedPreview } from "@/components/cv/cv-paginated-preview";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
+import {
+  Collapsible,
+  CollapsibleContent,
+  CollapsibleTrigger,
+} from "@/components/ui/collapsible";
 import { Input } from "@/components/ui/input";
+import { StudioNavTrigger } from "@/components/shell/app-shell";
+import { NativeSelect } from "@/components/ui/native-select";
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipProvider,
+  TooltipTrigger,
+} from "@/components/ui/tooltip";
 import {
   SECTION_TYPES,
   type CvDocument,
@@ -45,6 +77,7 @@ import {
 import type { CvOmittedMasterEntry } from "@/lib/cv/diff";
 import { DEFAULT_TEMPLATE_ID } from "@/lib/cv/templates";
 import { loadGuestDraft, saveGuestDraft } from "@/lib/editor/guest-draft";
+import { cn } from "@/lib/utils";
 import { DesignPanel } from "./design-panel";
 import { DiffPanel } from "./diff-panel";
 import { BasicsForm, SectionEntriesForm } from "./section-forms";
@@ -74,6 +107,8 @@ export interface CvThreePaneEditorProps {
   masterDocument?: CvDocument;
   origin?: string;
   policyVersion?: string | null;
+  targetJobTitle?: string | null;
+  targetCompany?: string | null;
   initialWarnings?: StoredValidationWarning[];
 }
 
@@ -84,6 +119,33 @@ type SaveStatus =
   | "saved"
   | "conflict"
   | "error";
+
+function getSectionIcon(type: CvSectionType) {
+  switch (type) {
+    case "summary":
+      return UserRound;
+    case "experience":
+      return Briefcase;
+    case "education":
+      return GraduationCap;
+    case "skills":
+      return Wrench;
+    case "projects":
+      return FolderKanban;
+    case "certifications":
+      return BadgeCheck;
+    case "publications":
+      return BookOpen;
+    case "languages":
+      return Globe;
+    case "awards":
+      return Award;
+    case "volunteering":
+      return HeartHandshake;
+    case "custom":
+      return Layers;
+  }
+}
 
 export function CvThreePaneEditor({
   mode,
@@ -96,6 +158,8 @@ export function CvThreePaneEditor({
   masterDocument,
   origin,
   policyVersion,
+  targetJobTitle,
+  targetCompany,
   initialWarnings = [],
 }: CvThreePaneEditorProps) {
   const [history, setHistory] = useState(() =>
@@ -110,7 +174,10 @@ export function CvThreePaneEditor({
   const [activeTab, setActiveTab] = useState<"content" | "design" | "diff">(
     "content",
   );
-  const [selectedNavId, setSelectedNavId] = useState<string>("basics");
+  const [basicsExpanded, setBasicsExpanded] = useState<boolean>(true);
+  const [expandedSectionId, setExpandedSectionId] = useState<string | null>(
+    null,
+  );
   const [previewScale, setPreviewScale] = useState<number>(0.68);
   const [sectionDragIndex, setSectionDragIndex] = useState<number | null>(null);
   const [addSectionType, setAddSectionType] =
@@ -366,7 +433,7 @@ export function CvThreePaneEditor({
         sections: [...prev.document.sections, newSection],
       },
     }));
-    setSelectedNavId(newSection.id);
+    setExpandedSectionId(newSection.id);
     setActiveTab("content");
   }
 
@@ -400,8 +467,8 @@ export function CvThreePaneEditor({
         sections: prev.document.sections.filter((s) => s.id !== sectionId),
       },
     }));
-    if (selectedNavId === sectionId) {
-      setSelectedNavId("basics");
+    if (expandedSectionId === sectionId) {
+      setExpandedSectionId(null);
     }
   }
 
@@ -460,10 +527,6 @@ export function CvThreePaneEditor({
     });
   }
 
-  const activeSection = current.document.sections.find(
-    (s) => s.id === selectedNavId,
-  );
-
   const pdfViewHref =
     mode === "version" && versionId
       ? `/api/versions/${encodeURIComponent(versionId)}/pdf`
@@ -478,506 +541,682 @@ export function CvThreePaneEditor({
         ? `/api/v1/master-cv/pdf?templateId=${encodeURIComponent(current.templateId)}&download=1`
         : undefined;
 
+  const targetSummary =
+    targetJobTitle && targetCompany
+      ? `${targetJobTitle} @ ${targetCompany}`
+      : targetCompany || targetJobTitle || null;
+
   return (
-    <div className="space-y-4">
-      {/* Top Toolbar */}
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border bg-card px-4 py-3 shadow-2xs">
-        <div className="flex flex-wrap items-center gap-3">
-          {mode === "version" ? (
-            <Input
-              aria-label="CV version title"
-              value={current.title}
-              onChange={(e) =>
-                commitChange((prev) => ({ ...prev, title: e.target.value }))
-              }
-              className="h-8 w-64 font-semibold"
-            />
-          ) : (
-            <div>
-              <h1 className="text-base font-semibold">
-                {mode === "master" ? "Master CV" : "EasyCV Guest Editor"}
-              </h1>
-              <p className="text-xs text-muted-foreground">
-                {mode === "master"
-                  ? "Single source of truth for all tailored versions and MCP."
-                  : "Edits save locally in your browser. Create an account to sync & export PDF."}
-              </p>
-            </div>
-          )}
+    <TooltipProvider delayDuration={150}>
+      <div className="space-y-4">
+        {/* Floating Rounded Studio Top Bar */}
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-border/80 bg-white px-3 py-2.5 shadow-xs">
+          {/* Left Navigation & Mode Switcher */}
+          <div className="flex flex-wrap items-center gap-2">
+            {mode !== "guest" ? <StudioNavTrigger /> : null}
 
-          {origin === "ai" ? (
-            <span
-              data-testid="version-origin-ai-badge"
-              className="rounded-full bg-indigo-100 px-2 py-0.5 text-xs font-medium text-indigo-800"
-            >
-              Tailored via MCP
-              {policyVersion ? ` · Policy v${policyVersion}` : ""}
-            </span>
-          ) : null}
-        </div>
-
-        {/* Center Mode Tabs & Undo/Redo */}
-        <div className="flex flex-wrap items-center gap-2">
-          <div className="inline-flex rounded-md border bg-muted/40 p-0.5">
             <Button
-              type="button"
-              size="sm"
-              variant={activeTab === "content" ? "default" : "ghost"}
-              className="h-7 px-2.5 text-xs"
-              onClick={() => setActiveTab("content")}
-            >
-              <PenLine className="mr-1.5 h-3.5 w-3.5" />
-              Content
-            </Button>
-            <Button
-              type="button"
-              size="sm"
-              variant={activeTab === "design" ? "default" : "ghost"}
-              className="h-7 px-2.5 text-xs"
-              onClick={() => setActiveTab("design")}
-            >
-              <Palette className="mr-1.5 h-3.5 w-3.5" />
-              Design
-            </Button>
-            {mode === "version" && masterDocument ? (
-              <Button
-                type="button"
-                size="sm"
-                variant={activeTab === "diff" ? "default" : "ghost"}
-                className="h-7 px-2.5 text-xs"
-                onClick={() => setActiveTab("diff")}
-              >
-                <GitCompare className="mr-1.5 h-3.5 w-3.5" />
-                Diff vs Master
-              </Button>
-            ) : null}
-          </div>
-
-          <div className="flex items-center gap-1 border-l pl-2">
-            <Button
-              type="button"
-              size="icon"
               variant="outline"
-              className="h-8 w-8"
-              disabled={!canUndo}
-              aria-label="Undo"
-              title="Undo (Ctrl+Z)"
-              onClick={handleUndo}
-            >
-              <Undo2 className="h-3.5 w-3.5" />
-            </Button>
-            <Button
-              type="button"
-              size="icon"
-              variant="outline"
-              className="h-8 w-8"
-              disabled={!canRedo}
-              aria-label="Redo"
-              title="Redo (Ctrl+Shift+Z)"
-              onClick={handleRedo}
-            >
-              <Redo2 className="h-3.5 w-3.5" />
-            </Button>
-          </div>
-        </div>
-
-        {/* Save Status & PDF Action */}
-        <div className="flex flex-wrap items-center gap-2">
-          <span
-            data-testid="editor-save-status"
-            className="text-xs text-muted-foreground"
-          >
-            {saveStatus === "saving" ? (
-              "Saving..."
-            ) : saveStatus === "saved" ? (
-              <span className="inline-flex items-center gap-1 text-emerald-700">
-                <Check className="h-3.5 w-3.5" />
-                {mode === "guest" ? "Saved locally" : `Saved · rev ${revision}`}
-              </span>
-            ) : saveStatus === "dirty" ? (
-              "Unsaved changes..."
-            ) : saveStatus === "conflict" ? (
-              <span className="font-medium text-amber-800">
-                Revision conflict
-              </span>
-            ) : saveStatus === "error" ? (
-              <span className="text-destructive">Save error</span>
-            ) : mode === "guest" ? (
-              "Local draft"
-            ) : (
-              `Rev ${revision}`
-            )}
-          </span>
-
-          {mode !== "guest" ? (
-            <>
-              <Button
-                type="button"
-                size="sm"
-                variant="outline"
-                disabled={saveStatus === "saving"}
-                onClick={() => void persistNow(current, false)}
-              >
-                <Save className="mr-1.5 h-3.5 w-3.5" />
-                Save
-              </Button>
-              {pdfDownloadHref ? (
-                <Button size="sm" asChild>
-                  <a href={pdfDownloadHref}>
-                    <FileDown className="mr-1.5 h-3.5 w-3.5" />
-                    Download PDF
-                  </a>
-                </Button>
-              ) : null}
-            </>
-          ) : (
-            <Button
-              type="button"
               size="sm"
-              onClick={() => {
-                saveGuestDraft({
-                  document: current.document,
-                  templateId: current.templateId,
-                  styleOverrides: current.styleOverrides,
-                });
-                setGuestPromptOpen(true);
-              }}
+              className="h-9 rounded-xl border-border/80 bg-white px-3 text-xs font-medium hover:bg-muted/60"
+              asChild
             >
-              <UserPlus className="mr-1.5 h-3.5 w-3.5" />
-              Save &amp; Export PDF
-            </Button>
-          )}
-        </div>
-      </div>
-
-      {/* Guest Sign-up Prompt Banner */}
-      {guestPromptOpen && mode === "guest" ? (
-        <div
-          data-testid="guest-signup-prompt"
-          className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-primary/40 bg-primary/5 px-4 py-3 text-sm"
-        >
-          <div>
-            <p className="font-semibold text-foreground">
-              Your draft is saved in this browser
-            </p>
-            <p className="text-xs text-muted-foreground">
-              Create a free EasyCV account to migrate this draft into your
-              Master CV, export Chromium PDFs, and connect your AI via MCP.
-            </p>
-          </div>
-          <div className="flex items-center gap-2">
-            <Button size="sm" asChild>
-              <Link href="/sign-up?from=guest">
-                Create account &amp; keep draft
+              <Link href={mode === "guest" ? "/" : "/dashboard"}>
+                <LayoutGrid className="size-3.5 text-muted-foreground" />
+                <span>{mode === "guest" ? "Home" : "Dashboard"}</span>
               </Link>
             </Button>
-            <Button size="sm" variant="outline" asChild>
-              <Link href="/sign-in?from=guest">Sign in</Link>
-            </Button>
-            <Button
-              type="button"
-              size="sm"
-              variant="ghost"
-              onClick={() => setGuestPromptOpen(false)}
-            >
-              Dismiss
-            </Button>
-          </div>
-        </div>
-      ) : null}
 
-      {/* Optimistic Concurrency Conflict Banner */}
-      {conflictState ? (
-        <div
-          role="alert"
-          data-testid="revision-conflict-banner"
-          className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-amber-400 bg-amber-50 px-4 py-3 text-sm text-amber-950"
-        >
-          <div className="flex items-center gap-2">
-            <AlertTriangle className="h-4 w-4 shrink-0 text-amber-700" />
-            <span>
-              Another tab or MCP tool updated this document to revision{" "}
-              <strong>{conflictState.currentRevision}</strong> while you were
-              editing.
-            </span>
-          </div>
-          <div className="flex items-center gap-2">
-            {conflictState.serverDocument ? (
+            <div className="ml-1 flex flex-wrap items-center gap-1">
               <Button
                 type="button"
                 size="sm"
-                variant="outline"
-                onClick={() => {
-                  setHistory(
-                    createHistoryState({
-                      ...current,
-                      document: conflictState.serverDocument!,
-                    }),
-                  );
-                  setRevision(conflictState.currentRevision);
-                  setConflictState(null);
-                  dirtyRef.current = false;
-                  setSaveStatus("saved");
-                }}
+                variant="ghost"
+                className={cn(
+                  "h-9 rounded-xl px-3.5 text-xs font-medium transition-all",
+                  activeTab === "content"
+                    ? "bg-[var(--studio-accent-soft)] font-semibold text-[var(--studio-accent)] ring-1 ring-[var(--studio-accent)]/25 hover:bg-[var(--studio-accent-soft)] hover:text-[var(--studio-accent)]"
+                    : "text-foreground/80 hover:bg-muted/70",
+                )}
+                onClick={() => setActiveTab("content")}
               >
-                <RefreshCw className="mr-1.5 h-3.5 w-3.5" />
-                Reload latest
+                <FileText className="size-3.5" />
+                Content
               </Button>
-            ) : null}
-            <Button
-              type="button"
-              size="sm"
-              onClick={() => {
-                setRevision(conflictState.currentRevision);
-                setConflictState(null);
-                void persistNow(current, true);
-              }}
-            >
-              Overwrite with my edits
-            </Button>
-          </div>
-        </div>
-      ) : null}
 
-      {saveError ? (
-        <div
-          role="alert"
-          className="rounded-md border border-destructive/40 bg-destructive/10 px-4 py-2 text-xs text-destructive"
-        >
-          {saveError}
-        </div>
-      ) : null}
+              <Button
+                type="button"
+                size="sm"
+                variant="ghost"
+                className={cn(
+                  "h-9 rounded-xl px-3.5 text-xs font-medium transition-all",
+                  activeTab === "design"
+                    ? "bg-[var(--studio-accent-soft)] font-semibold text-[var(--studio-accent)] ring-1 ring-[var(--studio-accent)]/25 hover:bg-[var(--studio-accent-soft)] hover:text-[var(--studio-accent)]"
+                    : "text-foreground/80 hover:bg-muted/70",
+                )}
+                onClick={() => setActiveTab("design")}
+              >
+                <Palette className="size-3.5" />
+                Design
+              </Button>
 
-      {/* Persisted Policy Warnings Banner (versions) */}
-      {warnings.length > 0 ? (
-        <div className="rounded-lg border border-amber-300 bg-amber-50/70 px-4 py-3 text-xs text-amber-950">
-          <div className="flex items-center gap-2 font-semibold">
-            <AlertTriangle className="h-3.5 w-3.5 text-amber-700" />
-            Policy Warnings ({warnings.length})
-          </div>
-          <ul className="mt-1.5 list-disc space-y-1 pl-5">
-            {warnings.slice(0, 6).map((w, idx) => (
-              <li key={`${w.code ?? "warn"}-${idx}`}>
-                <span className="font-mono font-medium">{w.code}</span>:{" "}
-                {w.message}
-              </li>
-            ))}
-          </ul>
-        </div>
-      ) : null}
-
-      {/* Three-Pane Desktop Workspace */}
-      <div className="grid gap-4 lg:grid-cols-[240px_minmax(0,1fr)_minmax(380px,1.15fr)]">
-        {/* Pane 1: Section Navigator */}
-        <aside className="flex flex-col gap-3 rounded-lg border bg-card p-3">
-          <div className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-            Sections
-          </div>
-
-          <button
-            type="button"
-            onClick={() => {
-              setSelectedNavId("basics");
-              setActiveTab("content");
-            }}
-            className={`flex items-center justify-between rounded-md px-2.5 py-2 text-left text-sm transition-colors ${
-              selectedNavId === "basics" && activeTab === "content"
-                ? "bg-primary text-primary-foreground font-medium"
-                : "hover:bg-muted"
-            }`}
-          >
-            <span>Contact &amp; Basics</span>
-          </button>
-
-          <div className="space-y-1.5" data-testid="section-nav-list">
-            {current.document.sections.map((section, idx) => {
-              const isSelected =
-                selectedNavId === section.id && activeTab === "content";
-              return (
-                <div
-                  key={section.id}
-                  data-nav-section-id={section.id}
-                  draggable
-                  onDragStart={() => setSectionDragIndex(idx)}
-                  onDragOver={(ev) => ev.preventDefault()}
-                  onDrop={() => {
-                    if (sectionDragIndex !== null && sectionDragIndex !== idx) {
-                      handleMoveSection(sectionDragIndex, idx);
-                    }
-                    setSectionDragIndex(null);
-                  }}
-                  onDragEnd={() => setSectionDragIndex(null)}
-                  className={`flex items-center gap-1 rounded-md border px-1.5 py-1.5 text-xs transition-colors ${
-                    isSelected
-                      ? "border-primary bg-primary/10 font-medium"
-                      : "border-transparent hover:bg-muted/60"
-                  } ${section.visible === false ? "opacity-55" : ""}`}
-                >
-                  <GripVertical
-                    className="h-3.5 w-3.5 shrink-0 cursor-grab text-slate-400"
-                    aria-hidden="true"
-                  />
-                  <button
-                    type="button"
-                    className="min-w-0 flex-1 truncate text-left"
-                    onClick={() => {
-                      setSelectedNavId(section.id);
-                      setActiveTab("content");
-                    }}
-                  >
-                    {section.title}
-                    <span className="ml-1 text-[10px] text-muted-foreground">
-                      ({section.entries.length})
-                    </span>
-                  </button>
-                  <button
-                    type="button"
-                    aria-label={`Move ${section.title} up`}
-                    disabled={idx === 0}
-                    onClick={() => handleMoveSection(idx, idx - 1)}
-                    className="rounded p-0.5 hover:bg-muted disabled:opacity-30"
-                  >
-                    <ArrowUp className="h-3 w-3" />
-                  </button>
-                  <button
-                    type="button"
-                    aria-label={`Move ${section.title} down`}
-                    disabled={idx === current.document.sections.length - 1}
-                    onClick={() => handleMoveSection(idx, idx + 1)}
-                    className="rounded p-0.5 hover:bg-muted disabled:opacity-30"
-                  >
-                    <ArrowDown className="h-3 w-3" />
-                  </button>
-                  <button
-                    type="button"
-                    aria-label={
-                      section.visible === false
-                        ? `Show ${section.title}`
-                        : `Hide ${section.title}`
-                    }
-                    onClick={() => handleToggleSectionVisible(section.id)}
-                    className="rounded p-0.5 hover:bg-muted"
-                  >
-                    {section.visible === false ? (
-                      <EyeOff className="h-3 w-3" />
-                    ) : (
-                      <Eye className="h-3 w-3" />
-                    )}
-                  </button>
-                  <button
-                    type="button"
-                    aria-label={`Delete ${section.title}`}
-                    onClick={() => handleDeleteSection(section.id)}
-                    className="rounded p-0.5 text-muted-foreground hover:bg-muted hover:text-destructive"
-                  >
-                    <Trash2 className="h-3 w-3" />
-                  </button>
-                </div>
-              );
-            })}
-          </div>
-
-          <div className="mt-auto space-y-2 border-t pt-3">
-            <select
-              aria-label="Section type to add"
-              className="flex h-8 w-full rounded-md border border-input bg-transparent px-2 text-xs"
-              value={addSectionType}
-              onChange={(e) =>
-                setAddSectionType(e.target.value as CvSectionType)
-              }
-            >
-              {SECTION_TYPES.map((type) => (
-                <option key={type} value={type}>
-                  {SECTION_LABELS[type]}
-                </option>
-              ))}
-            </select>
-            <Button
-              type="button"
-              size="sm"
-              variant="outline"
-              className="w-full"
-              onClick={handleAddSection}
-            >
-              <Plus className="mr-1.5 h-3.5 w-3.5" />
-              Add section
-            </Button>
-          </div>
-        </aside>
-
-        {/* Pane 2: Active Editor / Design / Diff */}
-        <section className="max-h-[calc(100vh-14rem)] overflow-y-auto rounded-lg border bg-card p-4">
-          {activeTab === "design" ? (
-            <DesignPanel
-              templateId={current.templateId}
-              styleOverrides={current.styleOverrides}
-              onChangeTemplate={(templateId) =>
-                commitChange((prev) => ({ ...prev, templateId }))
-              }
-              onChangeStyle={(styleOverrides) =>
-                commitChange((prev) => ({ ...prev, styleOverrides }))
-              }
-            />
-          ) : activeTab === "diff" && masterDocument ? (
-            <DiffPanel
-              masterDocument={masterDocument}
-              versionDocument={current.document}
-              onRestoreEntry={handleRestoreOmittedEntry}
-            />
-          ) : selectedNavId === "basics" || !activeSection ? (
-            <BasicsForm
-              basics={current.document.basics}
-              onChange={(basics) =>
-                commitChange((prev) => ({
-                  ...prev,
-                  document: { ...prev.document, basics },
-                }))
-              }
-            />
-          ) : (
-            <SectionEntriesForm
-              section={activeSection}
-              onChangeSection={handleUpdateSection}
-            />
-          )}
-        </section>
-
-        {/* Pane 3: Live Paginated Preview */}
-        <section className="flex max-h-[calc(100vh-14rem)] flex-col overflow-hidden rounded-lg border bg-slate-100/90">
-          <div className="flex items-center justify-between border-b bg-white px-3 py-2 text-xs">
-            <span className="font-medium text-slate-700">Live Preview</span>
-            <div className="flex items-center gap-1">
-              {[0.55, 0.68, 0.82, 1].map((z) => (
-                <button
-                  key={z}
+              {mode === "version" && masterDocument ? (
+                <Button
                   type="button"
-                  onClick={() => setPreviewScale(z)}
-                  className={`rounded px-1.5 py-0.5 text-[11px] ${
-                    previewScale === z
-                      ? "bg-slate-900 text-white"
-                      : "text-slate-600 hover:bg-slate-100"
-                  }`}
+                  size="sm"
+                  variant="ghost"
+                  className={cn(
+                    "h-9 rounded-xl px-3.5 text-xs font-medium transition-all",
+                    activeTab === "diff"
+                      ? "bg-[var(--studio-accent-soft)] font-semibold text-[var(--studio-accent)] ring-1 ring-[var(--studio-accent)]/25 hover:bg-[var(--studio-accent-soft)] hover:text-[var(--studio-accent)]"
+                      : "text-foreground/80 hover:bg-muted/70",
+                  )}
+                  onClick={() => setActiveTab("diff")}
                 >
-                  {Math.round(z * 100)}%
-                </button>
-              ))}
+                  <GitCompare className="size-3.5" />
+                  Diff vs Master
+                </Button>
+              ) : null}
             </div>
           </div>
 
-          <div className="flex-1 overflow-auto p-4">
-            <CvPaginatedPreview
-              document={current.document}
-              templateId={current.templateId}
-              styleOverrides={current.styleOverrides}
-              scale={previewScale}
-              finalPdfHref={pdfViewHref}
-              onViewFinalPdf={
-                mode === "guest" ? () => setGuestPromptOpen(true) : undefined
-              }
-            />
+          {/* Right Document Title, Status & Primary CTA */}
+          <div className="flex flex-wrap items-center gap-2">
+            {mode === "version" ? (
+              <Input
+                aria-label="CV version title"
+                value={current.title}
+                onChange={(e) =>
+                  commitChange((prev) => ({ ...prev, title: e.target.value }))
+                }
+                className="h-9 w-52 rounded-xl border-border/80 bg-muted/40 text-xs font-semibold sm:w-60"
+              />
+            ) : (
+              <Badge
+                variant="secondary"
+                className="h-8 rounded-xl bg-muted/70 px-3 text-xs font-semibold text-foreground"
+              >
+                {mode === "master" ? "Master CV" : "Guest Draft"}
+              </Badge>
+            )}
+
+            {targetSummary ? (
+              <Badge
+                variant="outline"
+                className="hidden h-8 rounded-xl px-2.5 text-[11px] text-muted-foreground xl:inline-flex"
+              >
+                {targetSummary}
+              </Badge>
+            ) : null}
+
+            {origin === "ai" ? (
+              <Badge
+                data-testid="version-origin-ai-badge"
+                className="h-7 rounded-full bg-indigo-100 px-2.5 text-[11px] font-medium text-indigo-800 hover:bg-indigo-100"
+              >
+                Tailored via MCP
+                {policyVersion ? ` · Policy v${policyVersion}` : ""}
+              </Badge>
+            ) : null}
+
+            <span
+              data-testid="editor-save-status"
+              className="px-1 text-xs text-muted-foreground"
+            >
+              {saveStatus === "saving" ? (
+                "Saving..."
+              ) : saveStatus === "saved" ? (
+                <span className="inline-flex items-center gap-1 text-emerald-700">
+                  <Check className="size-3.5" />
+                  {mode === "guest" ? "Saved locally" : `Saved · rev ${revision}`}
+                </span>
+              ) : saveStatus === "dirty" ? (
+                "Unsaved changes..."
+              ) : saveStatus === "conflict" ? (
+                <span className="font-medium text-amber-800">
+                  Revision conflict
+                </span>
+              ) : saveStatus === "error" ? (
+                <span className="text-destructive">Save error</span>
+              ) : mode === "guest" ? (
+                "Local draft"
+              ) : (
+                `Rev ${revision}`
+              )}
+            </span>
+
+            {mode !== "guest" ? (
+              <>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  className="h-9 rounded-xl"
+                  disabled={saveStatus === "saving"}
+                  onClick={() => void persistNow(current, false)}
+                >
+                  <Save className="size-3.5" />
+                  Save
+                </Button>
+                {pdfDownloadHref ? (
+                  <Button
+                    size="sm"
+                    className="h-9 rounded-xl px-4 font-semibold shadow-xs"
+                    asChild
+                  >
+                    <a href={pdfDownloadHref}>
+                      <FileDown className="size-3.5" />
+                      Download PDF
+                    </a>
+                  </Button>
+                ) : null}
+              </>
+            ) : (
+              <Button
+                type="button"
+                size="sm"
+                className="h-9 rounded-xl px-4 font-semibold shadow-xs"
+                onClick={() => {
+                  saveGuestDraft({
+                    document: current.document,
+                    templateId: current.templateId,
+                    styleOverrides: current.styleOverrides,
+                  });
+                  setGuestPromptOpen(true);
+                }}
+              >
+                <UserPlus className="size-3.5" />
+                Save &amp; Export PDF
+              </Button>
+            )}
           </div>
-        </section>
+        </div>
+
+        {/* Guest Sign-up Prompt Banner */}
+        {guestPromptOpen && mode === "guest" ? (
+          <Card
+            data-testid="guest-signup-prompt"
+            className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border-primary/30 bg-white px-5 py-3.5 text-sm shadow-xs"
+          >
+            <div>
+              <p className="font-semibold text-foreground">
+                Your draft is saved in this browser
+              </p>
+              <p className="text-xs text-muted-foreground">
+                Create a free EasyCV account to migrate this draft into your
+                Master CV, export Chromium PDFs, and connect your AI via MCP.
+              </p>
+            </div>
+            <div className="flex items-center gap-2">
+              <Button size="sm" className="rounded-xl" asChild>
+                <Link href="/sign-up?from=guest">
+                  Create account &amp; keep draft
+                </Link>
+              </Button>
+              <Button size="sm" variant="outline" className="rounded-xl" asChild>
+                <Link href="/sign-in?from=guest">Sign in</Link>
+              </Button>
+              <Button
+                type="button"
+                size="sm"
+                variant="ghost"
+                className="rounded-xl"
+                onClick={() => setGuestPromptOpen(false)}
+              >
+                Dismiss
+              </Button>
+            </div>
+          </Card>
+        ) : null}
+
+        {/* Optimistic Concurrency Conflict Banner */}
+        {conflictState ? (
+          <div
+            role="alert"
+            data-testid="revision-conflict-banner"
+            className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-amber-400 bg-amber-50 px-4 py-3 text-sm text-amber-950"
+          >
+            <div className="flex items-center gap-2">
+              <AlertTriangle className="size-4 shrink-0 text-amber-700" />
+              <span>
+                Another tab or MCP tool updated this document to revision{" "}
+                <strong>{conflictState.currentRevision}</strong> while you were
+                editing.
+              </span>
+            </div>
+            <div className="flex items-center gap-2">
+              {conflictState.serverDocument ? (
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  className="rounded-xl bg-white"
+                  onClick={() => {
+                    setHistory(
+                      createHistoryState({
+                        ...current,
+                        document: conflictState.serverDocument!,
+                      }),
+                    );
+                    setRevision(conflictState.currentRevision);
+                    setConflictState(null);
+                    dirtyRef.current = false;
+                    setSaveStatus("saved");
+                  }}
+                >
+                  <RefreshCw className="size-3.5" />
+                  Reload latest
+                </Button>
+              ) : null}
+              <Button
+                type="button"
+                size="sm"
+                className="rounded-xl"
+                onClick={() => {
+                  setRevision(conflictState.currentRevision);
+                  setConflictState(null);
+                  void persistNow(current, true);
+                }}
+              >
+                Overwrite with my edits
+              </Button>
+            </div>
+          </div>
+        ) : null}
+
+        {saveError ? (
+          <div
+            role="alert"
+            className="rounded-2xl border border-destructive/40 bg-destructive/10 px-4 py-2.5 text-xs text-destructive"
+          >
+            {saveError}
+          </div>
+        ) : null}
+
+        {/* Persisted Policy Warnings Banner (versions) */}
+        {warnings.length > 0 ? (
+          <div className="rounded-2xl border border-amber-300 bg-amber-50/90 px-4 py-3 text-xs text-amber-950">
+            <div className="flex items-center gap-2 font-semibold">
+              <AlertTriangle className="size-3.5 text-amber-700" />
+              Policy Warnings ({warnings.length})
+            </div>
+            <ul className="mt-1.5 list-disc space-y-1 pl-5">
+              {warnings.slice(0, 6).map((w, idx) => (
+                <li key={`${w.code ?? "warn"}-${idx}`}>
+                  <span className="font-mono font-medium">{w.code}</span>:{" "}
+                  {w.message}
+                </li>
+              ))}
+            </ul>
+          </div>
+        ) : null}
+
+        {/* 2-Column Studio Workspace */}
+        <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,0.95fr)_minmax(420px,1.05fr)]">
+          {/* Left Column: Content Cards / Customize Studio / Diff + Floating Undo/Redo */}
+          <div className="relative flex min-w-0 flex-col gap-3.5 pb-14">
+            {activeTab === "design" ? (
+              <DesignPanel
+                templateId={current.templateId}
+                styleOverrides={current.styleOverrides}
+                onChangeTemplate={(templateId) =>
+                  commitChange((prev) => ({ ...prev, templateId }))
+                }
+                onChangeStyle={(styleOverrides) =>
+                  commitChange((prev) => ({ ...prev, styleOverrides }))
+                }
+                sections={current.document.sections}
+                onMoveSection={handleMoveSection}
+                onToggleSectionVisible={handleToggleSectionVisible}
+              />
+            ) : activeTab === "diff" && masterDocument ? (
+              <Card className="rounded-2xl border-border/80 bg-white p-5 shadow-xs">
+                <DiffPanel
+                  masterDocument={masterDocument}
+                  versionDocument={current.document}
+                  onRestoreEntry={handleRestoreOmittedEntry}
+                />
+              </Card>
+            ) : (
+              <>
+                {/* Personal Details Summary + Collapsible Form Card */}
+                <Card className="overflow-hidden rounded-2xl border-border/80 bg-white shadow-xs">
+                  <Collapsible
+                    open={basicsExpanded}
+                    onOpenChange={setBasicsExpanded}
+                  >
+                    <div className="flex items-start justify-between gap-4 p-5">
+                      <div className="min-w-0 flex-1 space-y-2">
+                        <div>
+                          <h2 className="truncate text-lg font-bold tracking-tight text-foreground">
+                            {current.document.basics.fullName.trim() ||
+                              "Personal Details"}
+                          </h2>
+                          {current.document.basics.headline ? (
+                            <p className="truncate text-xs font-medium uppercase tracking-wide text-muted-foreground">
+                              {current.document.basics.headline}
+                            </p>
+                          ) : null}
+                        </div>
+
+                        <div className="flex flex-wrap gap-x-4 gap-y-1.5 text-xs text-muted-foreground">
+                          {current.document.basics.email ? (
+                            <span className="inline-flex items-center gap-1.5">
+                              <Mail className="size-3.5 text-foreground/60" />
+                              {current.document.basics.email}
+                            </span>
+                          ) : null}
+                          {current.document.basics.phone ? (
+                            <span className="inline-flex items-center gap-1.5">
+                              <Phone className="size-3.5 text-foreground/60" />
+                              {current.document.basics.phone}
+                            </span>
+                          ) : null}
+                          {current.document.basics.location ? (
+                            <span className="inline-flex items-center gap-1.5">
+                              <MapPin className="size-3.5 text-foreground/60" />
+                              {current.document.basics.location}
+                            </span>
+                          ) : null}
+                        </div>
+                      </div>
+
+                      <CollapsibleTrigger asChild>
+                        <Button
+                          type="button"
+                          size="icon"
+                          aria-label={
+                            basicsExpanded
+                              ? "Collapse personal details"
+                              : "Edit personal details"
+                          }
+                          className="size-9 shrink-0 rounded-full bg-[var(--studio-accent)] text-[var(--studio-accent-foreground)] shadow-xs hover:bg-[var(--studio-accent)]/90"
+                        >
+                          <PenLine className="size-4" />
+                        </Button>
+                      </CollapsibleTrigger>
+                    </div>
+
+                    <CollapsibleContent>
+                      <div className="border-t border-border/70 px-5 pt-4 pb-5">
+                        <BasicsForm
+                          basics={current.document.basics}
+                          onChange={(basics) =>
+                            commitChange((prev) => ({
+                              ...prev,
+                              document: { ...prev.document, basics },
+                            }))
+                          }
+                        />
+                      </div>
+                    </CollapsibleContent>
+                  </Collapsible>
+                </Card>
+
+                {/* Stacked Accordion Section Cards */}
+                <div className="space-y-3" data-testid="section-nav-list">
+                  {current.document.sections.map((section, idx) => {
+                    const isOpen = expandedSectionId === section.id;
+                    const Icon = getSectionIcon(section.type);
+
+                    return (
+                      <Card
+                        key={section.id}
+                        data-nav-section-id={section.id}
+                        draggable
+                        onDragStart={() => setSectionDragIndex(idx)}
+                        onDragOver={(ev) => ev.preventDefault()}
+                        onDrop={() => {
+                          if (
+                            sectionDragIndex !== null &&
+                            sectionDragIndex !== idx
+                          ) {
+                            handleMoveSection(sectionDragIndex, idx);
+                          }
+                          setSectionDragIndex(null);
+                        }}
+                        onDragEnd={() => setSectionDragIndex(null)}
+                        className={cn(
+                          "overflow-hidden rounded-2xl border-border/80 bg-white shadow-xs transition-all",
+                          section.visible === false && "opacity-60",
+                        )}
+                      >
+                        <Collapsible
+                          open={isOpen}
+                          onOpenChange={(nextOpen) =>
+                            setExpandedSectionId(nextOpen ? section.id : null)
+                          }
+                        >
+                          <div className="flex items-center gap-2 px-4 py-3.5">
+                            <GripVertical
+                              className="size-4 shrink-0 cursor-grab text-muted-foreground/50 hover:text-muted-foreground"
+                              aria-hidden="true"
+                            />
+
+                            <CollapsibleTrigger asChild>
+                              <button
+                                type="button"
+                                className="flex min-w-0 flex-1 items-center gap-2.5 text-left"
+                              >
+                                <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-muted/70 text-foreground/85">
+                                  <Icon className="size-4" aria-hidden="true" />
+                                </span>
+                                <span className="min-w-0 flex-1 truncate text-[15px] font-semibold text-foreground">
+                                  {section.title}
+                                </span>
+                                <Badge
+                                  variant="secondary"
+                                  className="rounded-full bg-muted/80 px-2 py-0 text-[11px] font-medium text-muted-foreground"
+                                >
+                                  {section.entries.length}
+                                </Badge>
+                              </button>
+                            </CollapsibleTrigger>
+
+                            <div className="flex items-center gap-0.5">
+                              <Button
+                                type="button"
+                                size="icon"
+                                variant="ghost"
+                                className="size-7 rounded-lg text-muted-foreground hover:text-foreground"
+                                aria-label={`Move ${section.title} up`}
+                                disabled={idx === 0}
+                                onClick={() => handleMoveSection(idx, idx - 1)}
+                              >
+                                <ArrowUp className="size-3.5" />
+                              </Button>
+                              <Button
+                                type="button"
+                                size="icon"
+                                variant="ghost"
+                                className="size-7 rounded-lg text-muted-foreground hover:text-foreground"
+                                aria-label={`Move ${section.title} down`}
+                                disabled={
+                                  idx === current.document.sections.length - 1
+                                }
+                                onClick={() => handleMoveSection(idx, idx + 1)}
+                              >
+                                <ArrowDown className="size-3.5" />
+                              </Button>
+                              <Button
+                                type="button"
+                                size="icon"
+                                variant="ghost"
+                                className="size-7 rounded-lg text-muted-foreground hover:text-foreground"
+                                aria-label={
+                                  section.visible === false
+                                    ? `Show ${section.title}`
+                                    : `Hide ${section.title}`
+                                }
+                                onClick={() =>
+                                  handleToggleSectionVisible(section.id)
+                                }
+                              >
+                                {section.visible === false ? (
+                                  <EyeOff className="size-3.5" />
+                                ) : (
+                                  <Eye className="size-3.5" />
+                                )}
+                              </Button>
+                              <Button
+                                type="button"
+                                size="icon"
+                                variant="ghost"
+                                className="size-7 rounded-lg text-muted-foreground hover:text-destructive"
+                                aria-label={`Delete ${section.title}`}
+                                onClick={() => handleDeleteSection(section.id)}
+                              >
+                                <Trash2 className="size-3.5" />
+                              </Button>
+                              <CollapsibleTrigger asChild>
+                                <Button
+                                  type="button"
+                                  size="icon"
+                                  variant="ghost"
+                                  className="size-7 rounded-lg text-muted-foreground"
+                                  aria-label={
+                                    isOpen
+                                      ? `Collapse ${section.title}`
+                                      : `Expand ${section.title}`
+                                  }
+                                >
+                                  <ChevronDown
+                                    className={cn(
+                                      "size-4 transition-transform duration-200",
+                                      isOpen && "rotate-180",
+                                    )}
+                                  />
+                                </Button>
+                              </CollapsibleTrigger>
+                            </div>
+                          </div>
+
+                          <CollapsibleContent>
+                            <div className="border-t border-border/70 px-5 pt-4 pb-5">
+                              <SectionEntriesForm
+                                section={section}
+                                onChangeSection={handleUpdateSection}
+                              />
+                            </div>
+                          </CollapsibleContent>
+                        </Collapsible>
+                      </Card>
+                    );
+                  })}
+                </div>
+
+                {/* Add Section Control Bar */}
+                <Card className="flex flex-wrap items-center gap-2.5 rounded-2xl border-dashed border-foreground/20 bg-white/75 p-3.5 shadow-none">
+                  <NativeSelect
+                    aria-label="Section type to add"
+                    wrapperClassName="min-w-[180px] flex-1"
+                    className="h-9 rounded-xl bg-white text-xs font-medium"
+                    value={addSectionType}
+                    onChange={(e) =>
+                      setAddSectionType(e.target.value as CvSectionType)
+                    }
+                  >
+                    {SECTION_TYPES.map((type) => (
+                      <option key={type} value={type}>
+                        {SECTION_LABELS[type]}
+                      </option>
+                    ))}
+                  </NativeSelect>
+
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="default"
+                    className="h-9 rounded-xl px-4"
+                    onClick={handleAddSection}
+                  >
+                    <Plus className="size-4" />
+                    Add section
+                  </Button>
+                </Card>
+              </>
+            )}
+
+            {/* Floating Bottom Undo / Redo Pill */}
+            <div className="sticky bottom-4 z-20 mx-auto mt-1 flex w-fit items-center gap-1 rounded-full border border-border/80 bg-white/95 p-1 shadow-md backdrop-blur-xs">
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <Button
+                    type="button"
+                    size="icon"
+                    variant="ghost"
+                    className="size-8 rounded-full"
+                    disabled={!canUndo}
+                    aria-label="Undo"
+                    onClick={handleUndo}
+                  >
+                    <Undo2 className="size-4" />
+                  </Button>
+                </TooltipTrigger>
+                <TooltipContent side="top">Undo (Ctrl+Z)</TooltipContent>
+              </Tooltip>
+
+              <div className="h-4 w-px bg-border" aria-hidden="true" />
+
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <Button
+                    type="button"
+                    size="icon"
+                    variant="ghost"
+                    className="size-8 rounded-full"
+                    disabled={!canRedo}
+                    aria-label="Redo"
+                    onClick={handleRedo}
+                  >
+                    <Redo2 className="size-4" />
+                  </Button>
+                </TooltipTrigger>
+                <TooltipContent side="top">Redo (Ctrl+Shift+Z)</TooltipContent>
+              </Tooltip>
+            </div>
+          </div>
+
+          {/* Right Column: Sticky Live Paginated Preview */}
+          <section className="flex flex-col overflow-hidden rounded-2xl border border-border/70 bg-muted/45 lg:sticky lg:top-4 lg:max-h-[calc(100vh-5.5rem)]">
+            <div className="flex items-center justify-between border-b border-border/70 bg-white/85 px-4 py-2 text-xs backdrop-blur-xs">
+              <span className="font-semibold text-foreground/80">
+                Live Preview
+              </span>
+              <div className="flex items-center gap-1">
+                {[0.55, 0.68, 0.82, 1].map((z) => (
+                  <button
+                    key={z}
+                    type="button"
+                    onClick={() => setPreviewScale(z)}
+                    className={cn(
+                      "rounded-lg px-2 py-1 text-[11px] font-medium transition-colors",
+                      previewScale === z
+                        ? "bg-primary text-primary-foreground"
+                        : "text-muted-foreground hover:bg-muted hover:text-foreground",
+                    )}
+                  >
+                    {Math.round(z * 100)}%
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div className="flex-1 overflow-auto p-4 sm:p-5">
+              <CvPaginatedPreview
+                document={current.document}
+                templateId={current.templateId}
+                styleOverrides={current.styleOverrides}
+                scale={previewScale}
+                finalPdfHref={pdfViewHref}
+                onViewFinalPdf={
+                  mode === "guest" ? () => setGuestPromptOpen(true) : undefined
+                }
+              />
+            </div>
+          </section>
+        </div>
       </div>
-    </div>
+    </TooltipProvider>
   );
 }

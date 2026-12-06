@@ -1,12 +1,14 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import Link from "next/link";
 import {
   AlertTriangle,
   Check,
   FileDown,
+  FileText,
+  LayoutGrid,
   Palette,
-  PenLine,
   Redo2,
   RefreshCw,
   Save,
@@ -15,9 +17,15 @@ import {
 } from "lucide-react";
 import { CoverLetterRenderer } from "@/components/cv/cover-letter-renderer";
 import { DesignPanel } from "@/components/editor/design-panel";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { StudioNavTrigger } from "@/components/shell/app-shell";
+import { NativeSelect } from "@/components/ui/native-select";
+import { Textarea } from "@/components/ui/textarea";
+import { cn } from "@/lib/utils";
 import type { CoverLetterContent } from "@/lib/cv/cover-letter";
 import {
   createHistoryState,
@@ -191,86 +199,75 @@ export function CoverLetterBuilder({
 
   return (
     <div className="space-y-4">
-      {/* Toolbar */}
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border bg-card px-4 py-3 shadow-2xs">
-        <div className="flex flex-wrap items-center gap-3">
+      {/* Floating Studio Toolbar */}
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-border/80 bg-white px-3 py-2.5 shadow-xs">
+        <div className="flex flex-wrap items-center gap-2">
+          <StudioNavTrigger />
+
+          <Button
+            variant="outline"
+            size="sm"
+            className="h-9 rounded-xl border-border/80 bg-white px-3 text-xs font-medium hover:bg-muted/60"
+            asChild
+          >
+            <Link href="/cover-letters">
+              <LayoutGrid className="size-3.5 text-muted-foreground" />
+              <span>Cover Letters</span>
+            </Link>
+          </Button>
+
+          <div className="ml-1 flex items-center gap-1">
+            <Button
+              type="button"
+              size="sm"
+              variant="ghost"
+              className={cn(
+                "h-9 rounded-xl px-3.5 text-xs font-medium transition-all",
+                activeTab === "content"
+                  ? "bg-[var(--studio-accent-soft)] font-semibold text-[var(--studio-accent)] ring-1 ring-[var(--studio-accent)]/25 hover:bg-[var(--studio-accent-soft)] hover:text-[var(--studio-accent)]"
+                  : "text-foreground/80 hover:bg-muted/70",
+              )}
+              onClick={() => setActiveTab("content")}
+            >
+              <FileText className="size-3.5" />
+              Content
+            </Button>
+            <Button
+              type="button"
+              size="sm"
+              variant="ghost"
+              className={cn(
+                "h-9 rounded-xl px-3.5 text-xs font-medium transition-all",
+                activeTab === "design"
+                  ? "bg-[var(--studio-accent-soft)] font-semibold text-[var(--studio-accent)] ring-1 ring-[var(--studio-accent)]/25 hover:bg-[var(--studio-accent-soft)] hover:text-[var(--studio-accent)]"
+                  : "text-foreground/80 hover:bg-muted/70",
+              )}
+              onClick={() => setActiveTab("design")}
+            >
+              <Palette className="size-3.5" />
+              Design
+            </Button>
+          </div>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2">
           <Input
             aria-label="Cover letter title"
             value={current.title}
             onChange={(e) =>
               commitChange((prev) => ({ ...prev, title: e.target.value }))
             }
-            className="h-8 w-64 font-semibold"
+            className="h-9 w-52 rounded-xl border-border/80 bg-muted/40 text-xs font-semibold sm:w-60"
           />
           {origin === "ai" ? (
-            <span className="rounded-full bg-indigo-100 px-2 py-0.5 text-xs font-medium text-indigo-800">
+            <Badge className="rounded-full bg-indigo-100 text-indigo-800 hover:bg-indigo-100">
               Drafted via MCP
-            </span>
+            </Badge>
           ) : null}
-        </div>
 
-        <div className="flex flex-wrap items-center gap-2">
-          <div className="inline-flex rounded-md border bg-muted/40 p-0.5">
-            <Button
-              type="button"
-              size="sm"
-              variant={activeTab === "content" ? "default" : "ghost"}
-              className="h-7 px-2.5 text-xs"
-              onClick={() => setActiveTab("content")}
-            >
-              <PenLine className="mr-1.5 h-3.5 w-3.5" />
-              Content
-            </Button>
-            <Button
-              type="button"
-              size="sm"
-              variant={activeTab === "design" ? "default" : "ghost"}
-              className="h-7 px-2.5 text-xs"
-              onClick={() => setActiveTab("design")}
-            >
-              <Palette className="mr-1.5 h-3.5 w-3.5" />
-              Design
-            </Button>
-          </div>
-
-          <div className="flex items-center gap-1 border-l pl-2">
-            <Button
-              type="button"
-              size="icon"
-              variant="outline"
-              className="h-8 w-8"
-              disabled={!canUndo}
-              aria-label="Undo"
-              onClick={() => {
-                setHistory((prev) => undoHistory(prev));
-                dirtyRef.current = true;
-                setSaveStatus("dirty");
-              }}
-            >
-              <Undo2 className="h-3.5 w-3.5" />
-            </Button>
-            <Button
-              type="button"
-              size="icon"
-              variant="outline"
-              className="h-8 w-8"
-              disabled={!canRedo}
-              aria-label="Redo"
-              onClick={() => {
-                setHistory((prev) => redoHistory(prev));
-                dirtyRef.current = true;
-                setSaveStatus("dirty");
-              }}
-            >
-              <Redo2 className="h-3.5 w-3.5" />
-            </Button>
-          </div>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2">
           <span
             data-testid="cover-letter-save-status"
-            className="text-xs text-muted-foreground"
+            className="px-1 text-xs text-muted-foreground"
           >
             {saveStatus === "saving" ? (
               "Saving..."
@@ -294,20 +291,21 @@ export function CoverLetterBuilder({
             type="button"
             size="sm"
             variant="outline"
+            className="h-9 rounded-xl"
             disabled={saveStatus === "saving"}
             onClick={() => void persistNow(current, false)}
           >
-            <Save className="mr-1.5 h-3.5 w-3.5" />
+            <Save className="size-3.5" />
             Save
           </Button>
-          <Button size="sm" variant="outline" asChild>
+          <Button size="sm" variant="outline" className="h-9 rounded-xl" asChild>
             <a href={pdfInlineHref} target="_blank" rel="noopener noreferrer">
               View final PDF
             </a>
           </Button>
-          <Button size="sm" asChild>
+          <Button size="sm" className="h-9 rounded-xl px-4 font-semibold" asChild>
             <a href={pdfDownloadHref}>
-              <FileDown className="mr-1.5 h-3.5 w-3.5" />
+              <FileDown className="size-3.5" />
               Download PDF
             </a>
           </Button>
@@ -358,9 +356,9 @@ export function CoverLetterBuilder({
       ) : null}
 
       {/* Two-Pane Builder + Live Preview */}
-      <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(420px,1.1fr)]">
+      <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,0.95fr)_minmax(420px,1.05fr)]">
         {/* Left: Content or Design Panel */}
-        <section className="max-h-[calc(100vh-14rem)] overflow-y-auto rounded-lg border bg-card p-5">
+        <div className="relative flex min-w-0 flex-col gap-4 pb-14">
           {activeTab === "design" ? (
             <DesignPanel
               templateId={current.templateId}
@@ -373,15 +371,14 @@ export function CoverLetterBuilder({
               }
             />
           ) : (
-            <div className="space-y-5">
+            <Card className="space-y-5 rounded-2xl border-border/80 bg-white p-5 shadow-xs">
               {/* Linked CV version */}
               <div className="space-y-1.5">
                 <Label htmlFor="cl-linked-cv" className="text-xs">
                   Linked CV version (optional)
                 </Label>
-                <select
+                <NativeSelect
                   id="cl-linked-cv"
-                  className="flex h-9 w-full rounded-md border border-input bg-transparent px-3 py-1 text-sm shadow-xs"
                   value={current.cvVersionId ?? ""}
                   onChange={(e) => {
                     const nextId = e.target.value || null;
@@ -399,7 +396,7 @@ export function CoverLetterBuilder({
                       {v.title} ({v.templateId})
                     </option>
                   ))}
-                </select>
+                </NativeSelect>
               </div>
 
               {/* Sender details */}
@@ -605,13 +602,12 @@ export function CoverLetterBuilder({
                       {wordCount} words
                     </span>
                   </div>
-                  <textarea
+                  <Textarea
                     id="cl-body"
                     rows={12}
                     value={current.content.body}
                     onChange={(e) => updateContent("body", e.target.value)}
                     placeholder="Write 3–4 focused paragraphs connecting your Master CV achievements to this role..."
-                    className="flex w-full rounded-md border border-input bg-transparent px-3 py-2 text-sm shadow-xs placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
                   />
                 </div>
 
@@ -626,25 +622,63 @@ export function CoverLetterBuilder({
                   />
                 </div>
               </div>
-            </div>
+            </Card>
           )}
-        </section>
+
+          {/* Floating Bottom Undo / Redo Pill */}
+          <div className="sticky bottom-4 z-20 mx-auto mt-1 flex w-fit items-center gap-1 rounded-full border border-border/80 bg-white/95 p-1 shadow-md backdrop-blur-xs">
+            <Button
+              type="button"
+              size="icon"
+              variant="ghost"
+              className="size-8 rounded-full"
+              disabled={!canUndo}
+              aria-label="Undo"
+              onClick={() => {
+                setHistory((prev) => undoHistory(prev));
+                dirtyRef.current = true;
+                setSaveStatus("dirty");
+              }}
+            >
+              <Undo2 className="size-4" />
+            </Button>
+            <div className="h-4 w-px bg-border" aria-hidden="true" />
+            <Button
+              type="button"
+              size="icon"
+              variant="ghost"
+              className="size-8 rounded-full"
+              disabled={!canRedo}
+              aria-label="Redo"
+              onClick={() => {
+                setHistory((prev) => redoHistory(prev));
+                dirtyRef.current = true;
+                setSaveStatus("dirty");
+              }}
+            >
+              <Redo2 className="size-4" />
+            </Button>
+          </div>
+        </div>
 
         {/* Right: Live Sheet Preview */}
-        <section className="flex max-h-[calc(100vh-14rem)] flex-col overflow-hidden rounded-lg border bg-slate-100/90">
-          <div className="flex items-center justify-between border-b bg-white px-3 py-2 text-xs">
-            <span className="font-medium text-slate-700">Live Preview</span>
+        <section className="flex flex-col overflow-hidden rounded-2xl border border-border/70 bg-muted/45 lg:sticky lg:top-4 lg:max-h-[calc(100vh-5.5rem)]">
+          <div className="flex items-center justify-between border-b border-border/70 bg-white/85 px-4 py-2 text-xs backdrop-blur-xs">
+            <span className="font-semibold text-foreground/80">
+              Live Preview
+            </span>
             <div className="flex items-center gap-1">
               {[0.55, 0.68, 0.82, 1].map((z) => (
                 <button
                   key={z}
                   type="button"
                   onClick={() => setPreviewScale(z)}
-                  className={`rounded px-1.5 py-0.5 text-[11px] ${
+                  className={cn(
+                    "rounded-lg px-2 py-1 text-[11px] font-medium transition-colors",
                     previewScale === z
-                      ? "bg-slate-900 text-white"
-                      : "text-slate-600 hover:bg-slate-100"
-                  }`}
+                      ? "bg-primary text-primary-foreground"
+                      : "text-muted-foreground hover:bg-muted hover:text-foreground",
+                  )}
                 >
                   {Math.round(z * 100)}%
                 </button>

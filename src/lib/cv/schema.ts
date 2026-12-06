@@ -307,6 +307,9 @@ export const cvStyleOverridesSchema = z.object({
   headingStyle: z
     .enum(["underline", "uppercase-subtle", "accent-bar", "minimal", "academic-rule"])
     .optional(),
+  headingCase: z.enum(["uppercase", "capitalize"]).optional(),
+  entryStyle: z.enum(["inline", "academic"]).optional(),
+  sectionSpacingMm: z.number().min(2).max(10).optional(),
   showPageNumbers: z.boolean().optional(),
 });
 

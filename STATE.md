@@ -23,13 +23,13 @@ This file is the live handoff log shared across all coding agents (**ZAI / ZCode
 
 | Field | Value |
 |---|---|
-| **Last Updated** | `2026-12-06 23:19 +06:00` |
+| **Last Updated** | `2026-12-07 01:20 +06:00` |
 | **Last Active Agent** | Gemini Antigravity (`Gemini 4 Neon`) |
 | **Branch** | `development` |
-| **HEAD Commit** | Accurate PDF parsing + Academic Classic template commit (see `git log -n 1`) |
+| **HEAD Commit** | FlowCV-inspired shadcn/ui redesign commit (see `git log -n 1`) |
 | **Uncommitted Changes** | None (working tree clean after commit/push) |
-| **Active Milestone** | **All v1 Milestones (0–9) are `done` and verified live against Docker PostgreSQL** |
-| **Verification Status** | `npm run check` (`tsc` + `eslint` + 37 test files / 141 Vitest tests): PASS; `npm run build`: PASS; `npm run test:e2e`: **27/27 PASS (0 skipped)**; live Docker (`http://localhost:3000`) upload & `classic-academic` PDF export on user's 2-page PDF: PASS (0 warnings) |
+| **Active Milestone** | **All v1 Milestones (0–9) + shadcn/ui Studio Redesign are `done` and verified live against Docker PostgreSQL** |
+| **Verification Status** | `npm run check` (`tsc` + `eslint` + 37 test files / 142 Vitest tests): PASS; `npm run build`: PASS; `npm run test:e2e`: **27/27 PASS (0 skipped)**; live Docker (`http://localhost:3000`) visual verification of Sidebar Dashboard, Content Studio, and Customize Studio: PASS |
 
 ---
 
@@ -70,6 +70,21 @@ This file is the live handoff log shared across all coding agents (**ZAI / ZCode
 ---
 
 ## Session Log (Newest First)
+
+### 2026-12-07 01:20 +06:00 — Antigravity (`Gemini 4 Neon`)
+
+- **Branch / HEAD:** `development` @ FlowCV-inspired shadcn/ui redesign commit (pushed to `origin/development`)
+- **Completed:**
+  - Installed 16 official shadcn/ui (`new-york`) primitives (`sidebar`, `sheet`, `separator`, `skeleton`, `avatar`, `badge`, `tooltip`, `collapsible`, `dropdown-menu`, `scroll-area`, `slider`, `switch`, `toggle`, `toggle-group`, `textarea`, `src/hooks/use-mobile.ts`) + shadcn-styled `native-select.tsx`, and updated `src/app/globals.css` with warm alabaster & warm-stone `--sidebar*` theme tokens.
+  - Replaced top horizontal nav with persistent warm-stone shadcn `Sidebar` shell (`src/components/shell/app-shell.tsx`, `src/app/(app)/layout.tsx`) on workspace/overview pages and full-width Studio canvas + slide-over `Sheet` menu (`StudioNavTrigger`) on editor routes.
+  - Rebuilt `/dashboard` (`src/app/(app)/dashboard/page.tsx`, `src/components/dashboard/resume-thumbnail-card.tsx`, `src/components/dashboard/new-version-button.tsx`) into a visual **"My Resumes"** gallery with dashed `+ New version from Master CV` creation tile and responsive live-scaled `<CvDocumentRenderer />` thumbnail cards for Master CV and all versions.
+  - Rebuilt the Resume Studio Editor (`src/components/editor/cv-three-pane-editor.tsx`, `section-forms.tsx`) with floating rounded studio top bar, collapsible Personal Details card, stacked draggable accordion section cards, floating bottom Undo/Redo pill, and sticky live preview; rebuilt `src/components/editor/design-panel.tsx` into an anchored multi-card Customize Studio (sticky jump rail, visual 13-template grid, column toggles + section order list, stepped shadcn `Slider`s, visual Entry Layout & Section Heading cards, font pickers, color swatches, header alignment, page numbers `Switch`).
+  - Extended `cvStyleOverridesSchema` & template/preview/PDF renderer (`src/lib/cv/schema.ts`, `templates/{types,index}.ts`, `src/components/cv/{cv-theme,section-blocks,cv-document-renderer,cv-paginated-preview}.tsx`) with optional `entryStyle`, `headingCase`, and `sectionSpacingMm` overrides + unit tests (`templates.test.ts`).
+  - Aligned Cover Letters gallery & builder (`src/app/(app)/cover-letters/*`, `src/components/cover-letters/*`) and Guest `/try` (`src/app/try/page.tsx`) with the warm shadcn/ui studio design.
+  - Rebuilt Docker container (`easycv-app-1`) and visually verified live screenshots on `http://localhost:3000`.
+- **Uncommitted:** None after commit/push.
+- **Checks run:** `npm run check`: pass (`37/37` files, `142/142` tests); `npm run build`: pass; `npm run test:e2e`: **27/27 passed (0 skipped)**; Docker live visual verification: **PASS**.
+- **Stopped at:** Ready for user testing at `http://localhost:3000` and merge to `main` when approved.
 
 ### 2026-12-06 23:19 +06:00 — Antigravity (`Gemini 4 Neon`)
 
