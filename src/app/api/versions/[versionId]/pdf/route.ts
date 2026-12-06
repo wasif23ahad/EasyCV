@@ -14,7 +14,7 @@ export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 export async function GET(
-  _request: Request,
+  request: Request,
   { params }: { params: Promise<{ versionId: string }> },
 ): Promise<Response> {
   const session = await auth.api.getSession({ headers: await headers() });
@@ -62,11 +62,13 @@ export async function GET(
       .replace(/^-+|-+$/g, "")
       .slice(0, 60) || "easycv";
 
+  const download = new URL(request.url).searchParams.get("download") === "1";
+
   return new Response(Buffer.from(rendered.pdfBytes), {
     status: 200,
     headers: {
       "Content-Type": "application/pdf",
-      "Content-Disposition": `inline; filename="${safeFileBase}.pdf"`,
+      "Content-Disposition": `${download ? "attachment" : "inline"}; filename="${safeFileBase}.pdf"`,
       "Cache-Control": "private, max-age=300",
     },
   });

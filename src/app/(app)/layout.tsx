@@ -26,7 +26,7 @@ export default async function AppLayout({
   return (
     <div className="flex min-h-screen flex-col">
       <header className="border-b">
-        <div className="mx-auto flex h-16 max-w-5xl items-center justify-between px-6">
+        <div className="mx-auto flex h-16 max-w-7xl items-center justify-between px-6">
           <div className="flex items-center gap-6">
             <Link
               href="/dashboard"
@@ -40,6 +40,12 @@ export default async function AppLayout({
                 className="transition-colors hover:text-foreground"
               >
                 Dashboard
+              </Link>
+              <Link
+                href="/master-cv"
+                className="transition-colors hover:text-foreground"
+              >
+                Master CV
               </Link>
               <Link
                 href="/settings/mcp"
@@ -57,7 +63,7 @@ export default async function AppLayout({
           </div>
         </div>
       </header>
-      <main className="mx-auto w-full max-w-5xl flex-1 px-6 py-8">
+      <main className="mx-auto w-full max-w-7xl flex-1 px-6 py-6">
         {children}
       </main>
     </div>

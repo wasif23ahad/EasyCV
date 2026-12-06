@@ -23,13 +23,13 @@ This file is the live handoff log shared across all coding agents (**ZAI / ZCode
 
 | Field | Value |
 |---|---|
-| **Last Updated** | `2026-12-06 18:15 +06:00` |
+| **Last Updated** | `2026-12-06 18:30 +06:00` |
 | **Last Active Agent** | Gemini Antigravity (`Gemini 4 Neon`) |
 | **Branch** | `development` |
-| **HEAD Commit** | Milestone 4 MCP server commit (see `git log -n 1` after push to `origin/development`) |
-| **Uncommitted Changes** | None (working tree clean after Milestone 4 commit) |
-| **Active Milestone** | **Milestone 5: Master CV and editor** (`not started` — **Milestones 0, 1, 2, 3, and 4 are `done`**) |
-| **Verification Status** | `npm run check` (`tsc` + `eslint` + 25 test files / 88 Vitest tests): PASS; `npm run build`: PASS; `npm run test:e2e`: PASS (10 passed, 2 DB-dependent auth/MCP SDK E2E tests skipped while Docker Postgres is offline) |
+| **HEAD Commit** | Milestone 5 Master CV & Editor commit (see `git log -n 1` after push to `origin/development`) |
+| **Uncommitted Changes** | None (working tree clean after Milestone 5 commit) |
+| **Active Milestone** | **Milestone 6: Import** (`not started` — **Milestones 0–5 are `done`**) |
+| **Verification Status** | `npm run check` (`tsc` + `eslint` + 27 test files / 93 Vitest tests): PASS; `npm run build`: PASS; `npm run test:e2e`: PASS (12 passed, 3 DB-dependent auth/MCP/editor E2E tests skipped while Docker Postgres is offline) |
 
 ---
 
@@ -40,36 +40,48 @@ This file is the live handoff log shared across all coding agents (**ZAI / ZCode
   - **Milestone 1 (`Foundation`)**: Done (`9964218`).
   - **Milestone 2 (`CV domain core`)**: Done (`003e332`).
   - **Milestone 3 (`Rendering`)**: Done (`651ae42`).
-  - **Milestone 4 (`MCP server`)**: Done (started by ZCode/GLM, reviewed, bug-fixed, finished, and verified by Antigravity):
-    - **SDK line:** Uses official v2 packages `@modelcontextprotocol/server` (`^2.4.0`, dependency) and `@modelcontextprotocol/client` (`^2.4.0`, devDependency), targeting MCP spec `2026-07-28` with stateless legacy fallback for 2025-era clients. `tests/architecture/boundaries.test.ts` continues to enforce `@modelcontextprotocol/*` imports inside `src/lib/mcp/` and `src/app/mcp/` only.
-    - **MCP Core (`src/lib/mcp/`):** `scopes.ts`, `tokens.ts` (`ecv_` + 32 random bytes, SHA-256 stored), `rate-limit.ts` (per-token-hash fixed window returning `429` + `Retry-After`), `audit.ts`, `schemas.ts`, `queries.ts` (all user-scoped DB access + fixed `mergeCvDocuments`), `snippets.ts` (ZCode/HTTP, Claude Desktop/stdio, Cursor, curl config builders), `tools.ts` (all 16 planned tools in deterministic order, ownership checks, template/style inheritance on `render_cv_pdf`), `server.ts` (bearer auth gate + per-request scoped `McpServer` factory + `easycv://policies/cv-writing` resource + `tailor-cv` prompt), and full unit tests (`scopes.test.ts`, `tokens.test.ts`, `rate-limit.test.ts`, `queries.test.ts`, `snippets.test.ts`, `tools.test.ts`, `server.test.ts`, `tailor-flow.test.ts`).
-    - **HTTP Routes:** `POST /mcp` (`src/app/mcp/route.ts`, `405` on GET/DELETE), `/api/mcp-tokens` (`GET`/`POST`/`DELETE` with UUID validation), `/api/mcp-audit` (`GET`), `/api/pdf/[cacheKey]` (`GET`), and `/api/versions/[versionId]/pdf` (`GET`).
-    - **UI:** Updated `src/app/(app)/layout.tsx` nav, upgraded `/dashboard` (`src/app/(app)/dashboard/page.tsx`) with account metrics and CV version cards (`Tailored via MCP` origin badge, warning badges, score summary), built `/settings/mcp` (`src/app/(app)/settings/mcp/page.tsx` + `src/components/mcp/mcp-settings-client.tsx`) with token creation/revocation, one-time token banner, tabbed client config snippets, and refreshable audit log table, and built read-only `/versions/[versionId]` (`src/app/(app)/versions/[versionId]/page.tsx`) with score cards, policy warnings banner, `<CvPaginatedPreview />`, and `"View final PDF"`.
-    - **Stdio Bridge (`packages/easycv-mcp/`):** Zero-dependency Node ESM stdio-to-HTTP bridge (`bin/easycv-mcp.mjs`, `src/bridge.mjs`, `src/bridge.d.mts`, `src/bridge.test.ts`, `package.json`, `README.md`) forwarding `EASYCV_API_KEY` + `EASYCV_URL` to `POST /mcp`.
-    - **E2E (`tests/e2e/mcp.spec.ts`):** Verifies `401`/`405` MCP HTTP protections and session guards unconditionally, plus a full official `@modelcontextprotocol/client` (`Client` + `StreamableHTTPClientTransport`) end-to-end tailor, scoping, UI, audit-log, and `429` rate-limit test whenever PostgreSQL is running.
+  - **Milestone 4 (`MCP server`)**: Done (`f56b71f`, synced to `main`).
+  - **Milestone 5 (`Master CV and editor`)**: Done:
+    - Pure-TS editor helpers in `src/lib/cv/` (`diff.ts` + `diff.test.ts` with `diffCvAgainstMaster()` and `createVersionFromMasterDocument()`; `editor-helpers.ts` + `editor-helpers.test.ts` with 11-section defaults, starter CV, `reorderItems()`, and bounded Undo/Redo history stack).
+    - Optimistic revision concurrency (`RevisionConflictError`, `expectedRevision` -> `409 Conflict`) and `deleteCvVersionRow()` added in `src/lib/mcp/queries.ts` and exposed via `/api/v1/master-cv`, `/api/v1/master-cv/pdf`, `/api/v1/versions`, and `/api/v1/versions/[versionId]`.
+    - Modular three-pane editor in `src/components/editor/` (`section-forms.tsx` for basics + all 11 section types with entry drag-and-drop & provenance pills, `design-panel.tsx` for all 12 templates + 8 self-hosted SIL OFL fonts + typography/margins/accent/page-size controls, `diff-panel.tsx` with field-level before/after highlights & 1-click restore from Master CV, `cv-three-pane-editor.tsx` with debounced revision-checked autosave, conflict resolution banner, Undo/Redo + keyboard shortcuts, section drag-and-drop, zoomable `<CvPaginatedPreview />`, and PDF download).
+    - Zero-account `/try` guest editor (`src/app/try/page.tsx` + `src/lib/editor/guest-draft.ts`) linked from `/` with automatic localStorage draft -> Master CV migration on `/sign-up?from=guest` (`src/components/auth/auth-form.tsx`).
+    - Authenticated `/master-cv`, upgraded `/versions/[versionId]` editor, `"New version from Master CV"` + delete controls on `/dashboard` (`src/components/dashboard/new-version-button.tsx`), and `import "dotenv/config"` in `playwright.config.ts` so Playwright workers and Next.js share `.env` secrets.
+    - Playwright E2E suite in `tests/e2e/editor.spec.ts` verifying guest 3-pane editing, undo/redo, reordering, design panel, localStorage reload persistence, sign-up handoff, `/api/v1/*` 401 guards, plus full live-DB migration/conflict/diff/PDF E2E when Postgres is running.
 - **Git-ignored local files (`research/`, never commit):** Phase 0 FlowCV captures and REA helper scripts.
 
 ---
 
 ## Blockers & Open Decisions
 
-1. **Docker Desktop / Postgres live smoke check (carry-over from Milestones 1 & 4):**
-   - Start Docker Desktop and run `docker compose up -d postgres && npm run db:migrate && npm run test:e2e` to execute the 2 currently skipped live-DB E2E tests (Better Auth sign-up/sign-in and full MCP SDK client + UI + audit log + rate-limit flow) against real PostgreSQL.
-2. **No code blockers for Milestone 5:** Shared CV domain (`src/lib/cv/`), shared `<CvPaginatedPreview />` (`src/components/cv/`), PDF pipeline (`src/lib/pdf/`), and DB queries (`src/lib/mcp/queries.ts`) are all in place for the three-pane editor.
+1. **Docker Desktop / Postgres live smoke check (carry-over from Milestones 1, 4 & 5):**
+   - Start Docker Desktop and run `docker compose up -d postgres && npm run db:migrate && npm run test:e2e` to run the 3 currently skipped live-DB E2E tests (Better Auth, MCP SDK tailor flow, and guest-to-Master-CV migration + 409 conflict + diff + PDF download) against real PostgreSQL.
+2. **No code blockers for Milestone 6:** `src/lib/cv/schema.ts`, `src/lib/mcp/queries.ts` (`saveMasterCvDocument` merge/replace), `src/lib/pdf/inspect.ts`, and the `import_job` DB table are ready for PDF/DOCX/paste import parsing and the review screen.
 
 ---
 
 ## Next Actions
 
-1. Begin **Milestone 5: Master CV and editor** (`docs/plan.md` lines 209–220):
-   - Build authenticated Master CV & CV version CRUD REST endpoints (with optimistic concurrency revision check) and guest draft localStorage -> sign-up migration flow.
-   - Build the three-pane editor (section rail, entry editor with undo/redo and drag-and-drop reordering, live `<CvPaginatedPreview />` + Design panel for templates/fonts/margins/accent color).
-   - Add `"New version from Master CV"`, field-level diff view against Master CV (`sourceEntryId` comparison), and one-click PDF download.
-   - Add unit + Playwright E2E tests, verify `npm run check` and `npm run test:e2e`, update `docs/plan.md` and `STATE.md`, and push to `origin/development`.
+1. Begin **Milestone 6: Import** (`docs/plan.md` lines 221–225):
+   - Build pure/Node deterministic parsers under `src/lib/import/` (`pdf.ts`, `docx.ts`, `text.ts`, `heuristics.ts`) mapping uploaded PDF/DOCX/pasted resume text into a `CvDocument` + extraction warnings (zero AI — deterministic rules only).
+   - Add authenticated upload/parse/confirm REST routes persisting `import_job` records and merging/saving reviewed output into the user's Master CV (`saveMasterCvDocument`).
+   - Build the `/import` UI with drag-and-drop file upload / text paste, parsed-field review & editing screen, warnings display, and `"Save to Master CV"` (merge or replace) action.
+   - Add unit tests for all parsers/heuristics + Playwright E2E tests, verify `npm run check` and `npm run test:e2e`, update `docs/plan.md` & `STATE.md`, and push to `origin/development`.
 
 ---
 
 ## Session Log (Newest First)
+
+### 2026-12-06 18:30 +06:00 — Antigravity (`Gemini 4 Neon`)
+- **Branch / HEAD:** `development` @ Milestone 5 commit (pushed to `origin/development`)
+- **Completed:**
+  - Implemented Milestone 5 Master CV and three-pane editor (`src/lib/cv/{diff,editor-helpers}.ts`, `/api/v1/{master-cv,versions}`, `src/components/editor/*`, `/try` guest editor + localStorage sign-up migration, `/master-cv`, upgraded `/versions/[versionId]`, `"New version from Master CV"` + delete controls on `/dashboard`).
+  - Added `import "dotenv/config"` in `playwright.config.ts` so Playwright workers and Next.js share `.env` secrets.
+  - Added unit tests (`diff.test.ts`, `editor-helpers.test.ts`) and Playwright E2E suite (`tests/e2e/editor.spec.ts`).
+  - Updated `docs/plan.md` (Milestone 5 marked `done`) and `STATE.md`.
+- **Uncommitted:** None after commit/push.
+- **Checks run:** `npm run check`: pass (`tsc --noEmit` + `eslint .` + `27/27` test files, `93/93` tests); `npm run build`: pass; `npm run test:e2e`: pass (`12 passed, 3 skipped` while Docker Postgres is offline).
+- **Stopped at:** Milestone 5 committed and pushed to `origin/development`; ready to start Milestone 6 (Import).
 
 ### 2026-12-06 18:15 +06:00 — Antigravity (`Gemini 4 Neon`)
 - **Branch / HEAD:** `development` @ Milestone 4 commit (pushed to `origin/development`)

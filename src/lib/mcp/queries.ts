@@ -253,6 +253,17 @@ export async function getMasterCvSnapshot(
   };
 }
 
+export class RevisionConflictError extends Error {
+  readonly currentRevision: number;
+  constructor(currentRevision: number, expectedRevision: number) {
+    super(
+      `Revision conflict: current revision is ${currentRevision}, expected ${expectedRevision}.`,
+    );
+    this.name = "RevisionConflictError";
+    this.currentRevision = currentRevision;
+  }
+}
+
 export interface SavedMasterCv extends MasterCvSnapshot {
   created: boolean;
 }
@@ -265,8 +276,16 @@ export async function saveMasterCvDocument(input: {
   userId: string;
   document: CvDocument;
   mode: "replace" | "merge";
+  expectedRevision?: number;
 }): Promise<SavedMasterCv> {
   const existing = await getMasterCvSnapshot(input.userId);
+  if (
+    input.expectedRevision !== undefined &&
+    existing.revision !== input.expectedRevision
+  ) {
+    throw new RevisionConflictError(existing.revision, input.expectedRevision);
+  }
+
   const nextDocument =
     input.mode === "merge" && existing.id
       ? mergeCvDocuments(existing.document, input.document)
@@ -280,11 +299,20 @@ export async function saveMasterCvDocument(input: {
         revision: existing.revision + 1,
         updatedAt: new Date(),
       })
-      .where(eq(masterCv.id, existing.id))
+      .where(
+        and(
+          eq(masterCv.id, existing.id),
+          eq(masterCv.revision, existing.revision),
+        ),
+      )
       .returning();
     const row = rows[0];
     if (!row) {
-      throw new Error("Failed to update Master CV: update returned no row.");
+      const latest = await getMasterCvSnapshot(input.userId);
+      throw new RevisionConflictError(
+        latest.revision,
+        input.expectedRevision ?? existing.revision,
+      );
     }
     return {
       id: row.id,
@@ -462,10 +490,14 @@ export async function updateCvVersionRow(
   userId: string,
   versionId: string,
   patch: CvVersionPatch,
+  expectedRevision?: number,
 ): Promise<CvVersionRow> {
   const current = await getCvVersionRow(userId, versionId);
   if (!current) {
     throw new Error("CV version not found.");
+  }
+  if (expectedRevision !== undefined && current.revision !== expectedRevision) {
+    throw new RevisionConflictError(current.revision, expectedRevision);
   }
 
   const rows = await db
@@ -486,13 +518,34 @@ export async function updateCvVersionRow(
       revision: current.revision + 1,
       updatedAt: new Date(),
     })
-    .where(and(eq(cvVersion.userId, userId), eq(cvVersion.id, versionId)))
+    .where(
+      and(
+        eq(cvVersion.userId, userId),
+        eq(cvVersion.id, versionId),
+        eq(cvVersion.revision, current.revision),
+      ),
+    )
     .returning();
   const row = rows[0];
   if (!row) {
-    throw new Error("Failed to update CV version: update returned no row.");
+    const latest = await getCvVersionRow(userId, versionId);
+    throw new RevisionConflictError(
+      latest?.revision ?? current.revision + 1,
+      expectedRevision ?? current.revision,
+    );
   }
   return row;
+}
+
+export async function deleteCvVersionRow(
+  userId: string,
+  versionId: string,
+): Promise<boolean> {
+  const deleted = await db
+    .delete(cvVersion)
+    .where(and(eq(cvVersion.userId, userId), eq(cvVersion.id, versionId)))
+    .returning({ id: cvVersion.id });
+  return deleted.length > 0;
 }
 
 // ---------------------------------------------------------------------------

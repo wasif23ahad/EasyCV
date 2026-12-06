@@ -1,0 +1,45 @@
+import { headers } from "next/headers";
+import { auth } from "@/lib/auth";
+import { getServerEnv } from "@/lib/env";
+import { getMasterCvSnapshot } from "@/lib/mcp/queries";
+import { renderPdf } from "@/lib/pdf";
+
+export const runtime = "nodejs";
+export const dynamic = "force-dynamic";
+
+export async function GET(request: Request): Promise<Response> {
+  const session = await auth.api.getSession({ headers: await headers() });
+  if (!session?.user?.id) {
+    return Response.json({ error: "unauthorized" }, { status: 401 });
+  }
+
+  const snapshot = await getMasterCvSnapshot(session.user.id);
+  const url = new URL(request.url);
+  const templateId = url.searchParams.get("templateId") ?? undefined;
+  const download = url.searchParams.get("download") === "1";
+
+  const env = getServerEnv();
+  const rendered = await renderPdf({
+    document: snapshot.document,
+    templateId,
+    userId: session.user.id,
+    sourceId: snapshot.id ?? undefined,
+    baseUrl: env.NEXT_PUBLIC_APP_URL,
+  });
+
+  const nameSlug =
+    snapshot.document.basics.fullName
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, "-")
+      .replace(/^-+|-+$/g, "")
+      .slice(0, 50) || "master-cv";
+
+  return new Response(Buffer.from(rendered.pdfBytes), {
+    status: 200,
+    headers: {
+      "Content-Type": "application/pdf",
+      "Content-Disposition": `${download ? "attachment" : "inline"}; filename="${nameSlug}.pdf"`,
+      "Cache-Control": "private, max-age=300",
+    },
+  });
+}
