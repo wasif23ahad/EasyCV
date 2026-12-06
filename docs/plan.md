@@ -15,7 +15,7 @@ tick the checklists, and update the "Status" table after each milestone is pushe
 | 5. Master CV and editor | done | Pure-TS `src/lib/cv/{diff,editor-helpers}.ts`, `/api/v1/master-cv` & `/api/v1/versions` with optimistic revision checks (`409 Conflict`), three-pane editor (`src/components/editor/*`) with undo/redo, drag-and-drop reordering, 12-template Design panel, Diff vs Master CV + restore, PDF download, `"New version from Master CV"`, and zero-account `/try` guest draft with localStorage -> sign-up migration |
 | 6. Import | done | Deterministic `src/lib/import/{heuristics,text,docx,pdf,index}.ts` (`mammoth` for DOCX + `pdfjs-dist` legacy build with two-column reading order & `nameHint` for PDF + paste rules, 33 unit tests), authenticated `POST /api/v1/import` & `POST /api/v1/import/[importJobId]/confirm` (`import_job` persistence + merge/replace into Master CV), `/import` drag-and-drop/paste + editable three-pane review screen, and Playwright E2E guards/flow |
 | 7. Cover letters | done | Pure-TS `src/lib/cv/cover-letter.ts`, shared `<CoverLetterRenderer />` + `renderCoverLetterPdf()` + signed `/render/cover-letter/[renderId]`, `/api/v1/cover-letters*` CRUD & PDF routes, upgraded/expanded MCP tools (`create_cover_letter`, `list_cover_letters`, `get_cover_letter`, `update_cover_letter`, `render_cover_letter_pdf`), `/cover-letters` list & live builder UI reusing `<DesignPanel />`, and golden cover-letter PDF E2E suite |
-| 8. Job tracker | not started | |
+| 8. Job tracker | done | Pure-TS `src/lib/jobs/stats.ts` + unit tests, enriched job/document/task DB queries, `/api/v1/jobs`, `/api/v1/jobs/[jobId]`, `/api/v1/jobs/[jobId]/tasks` REST APIs, expanded MCP job tools (`upsert_job`, `list_jobs`, `get_job`, `upsert_job_task`), `/jobs` Kanban drag-and-drop & Table views with stats, linked CV/cover letters, and task checklists, plus Playwright E2E suite |
 | 9. Hardening | not started | |
 
 ## Context
@@ -232,11 +232,11 @@ the revision it supports, since the transport and auth design are the same.
 
 ### Milestone 8: Job tracker
 
-- [ ] Kanban and table views
-- [ ] Linked documents
-- [ ] Tasks
-- [ ] Stats
-- [ ] MCP job tools
+- [x] Kanban and table views
+- [x] Linked documents
+- [x] Tasks
+- [x] Stats
+- [x] MCP job tools
 
 ### Milestone 9: Hardening
 

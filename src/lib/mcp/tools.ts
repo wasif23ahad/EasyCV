@@ -32,6 +32,7 @@ import {
 import { getTemplateOrDefault } from "@/lib/cv/templates";
 import { renderCoverLetterPdf, renderPdf } from "@/lib/pdf";
 import * as queries from "@/lib/mcp/queries";
+import { computeJobTrackerStats } from "@/lib/jobs/stats";
 import {
   analyzeJobDescriptionArgsSchema,
   createCvVersionArgsSchema,
@@ -39,6 +40,7 @@ import {
   emptyArgsSchema,
   getCoverLetterArgsSchema,
   getCvVersionArgsSchema,
+  getJobArgsSchema,
   listCoverLettersArgsSchema,
   listCvVersionsArgsSchema,
   listJobsArgsSchema,
@@ -48,6 +50,7 @@ import {
   updateCoverLetterArgsSchema,
   updateCvVersionArgsSchema,
   upsertJobArgsSchema,
+  upsertJobTaskArgsSchema,
   upsertMasterCvArgsSchema,
   validateCvArgsSchema,
 } from "@/lib/mcp/schemas";
@@ -1075,8 +1078,15 @@ export const MCP_TOOLS: readonly McpToolDefinition[] = [
       }
 
       return {
-        text: `${created ? "Created" : "Updated"} job "${args.role} at ${args.company}" (status: ${args.status}, id: ${jobId}).`,
-        structured: { jobId, created, status: args.status, cvVersionId: args.cvVersionId ?? null, coverLetterId: args.coverLetterId ?? null },
+        text: `${created ? "Created" : "Updated"} job "${args.role} at ${args.company}" (status: ${args.status}, id: ${jobId}).\nOpen in EasyCV: ${ctx.appUrl}/jobs?selected=${jobId}`,
+        structured: {
+          jobId,
+          created,
+          status: args.status,
+          cvVersionId: args.cvVersionId ?? null,
+          coverLetterId: args.coverLetterId ?? null,
+          jobUrl: `${ctx.appUrl}/jobs?selected=${jobId}`,
+        },
       };
     },
   }),
@@ -1085,34 +1095,132 @@ export const MCP_TOOLS: readonly McpToolDefinition[] = [
     name: "list_jobs",
     title: "List tracked job applications",
     description:
-      "Lists the account's tracked job applications, optionally filtered by " +
-      "status.",
+      "Lists the account's tracked job applications with linked documents, open task counts, and application stats, optionally filtered by status.",
     argsSchema: listJobsArgsSchema,
     requiredScopes: ["jobs:read"],
     annotations: { readOnlyHint: true },
     async handler(ctx, args) {
-      const rows = await queries.listJobRows(ctx.userId, {
+      const detailed = await queries.listJobsWithDetails(ctx.userId, {
         status: args.status,
         limit: args.limit ?? 100,
       });
-      const jobs = rows.map((row) => ({
+      const stats = computeJobTrackerStats(detailed);
+      const jobs = detailed.map((row) => ({
         id: row.id,
         company: row.company,
         role: row.role,
         status: row.status,
         location: row.location,
         url: row.url,
-        appliedAt: iso(row.appliedAt),
-        updatedAt: row.updatedAt.toISOString(),
+        appliedAt: row.appliedAt,
+        updatedAt: row.updatedAt,
+        linkedDocuments: row.linkedDocuments,
+        openTaskCount: row.tasks.filter((t) => !t.completed).length,
       }));
       return {
         text:
           jobs.length === 0
             ? "No tracked jobs."
             : jobs
-                .map((j) => `- [${j.status}] ${j.role} @ ${j.company} id=${j.id}`)
+                .map(
+                  (j) =>
+                    `- [${j.status}] ${j.role} @ ${j.company} (docs: ${j.linkedDocuments.length}, open tasks: ${j.openTaskCount}) id=${j.id}`,
+                )
                 .join("\n"),
-        structured: { jobs },
+        structured: { jobs, stats },
+      };
+    },
+  }),
+
+  defineTool({
+    name: "get_job",
+    title: "Read one tracked job application",
+    description:
+      "Returns a tracked job application with its full description, notes, linked CV versions and cover letters, and tasks.",
+    argsSchema: getJobArgsSchema,
+    requiredScopes: ["jobs:read"],
+    annotations: { readOnlyHint: true },
+    async handler(ctx, args) {
+      const detailed = await queries.getJobWithDetails(ctx.userId, args.jobId);
+      if (!detailed) {
+        return { text: `No job with id ${args.jobId}.`, isError: true };
+      }
+      return {
+        text: `[${detailed.status}] ${detailed.role} @ ${detailed.company} (docs: ${detailed.linkedDocuments.length}, tasks: ${detailed.tasks.length})\nOpen in EasyCV: ${ctx.appUrl}/jobs?selected=${detailed.id}`,
+        structured: {
+          job: detailed,
+          jobUrl: `${ctx.appUrl}/jobs?selected=${detailed.id}`,
+        },
+      };
+    },
+  }),
+
+  defineTool({
+    name: "upsert_job_task",
+    title: "Create or update a task on a tracked job",
+    description:
+      "Adds a follow-up task to a tracked job (omit taskId) or updates/completes an existing task (provide taskId).",
+    argsSchema: upsertJobTaskArgsSchema,
+    requiredScopes: ["jobs:write"],
+    annotations: { idempotentHint: true },
+    async handler(ctx, args) {
+      const ownedJob = await queries.getJobRow(ctx.userId, args.jobId);
+      if (!ownedJob) {
+        return { text: `No job with id ${args.jobId}.`, isError: true };
+      }
+
+      const parsedDue =
+        args.dueAt && !Number.isNaN(Date.parse(args.dueAt))
+          ? new Date(args.dueAt)
+          : null;
+
+      if (args.taskId) {
+        const updated = await queries.updateJobTask(
+          ctx.userId,
+          args.jobId,
+          args.taskId,
+          {
+            title: args.title,
+            ...(args.dueAt !== undefined ? { dueAt: parsedDue } : {}),
+            ...(args.completed !== undefined ? { completed: args.completed } : {}),
+          },
+        );
+        if (!updated) {
+          return { text: `No task with id ${args.taskId} on job ${args.jobId}.`, isError: true };
+        }
+        return {
+          text: `Updated task "${updated.title}" (completed: ${updated.completed}) on ${ownedJob.role} @ ${ownedJob.company}.`,
+          structured: {
+            task: {
+              id: updated.id,
+              jobId: updated.jobId,
+              title: updated.title,
+              completed: updated.completed,
+              dueAt: iso(updated.dueAt),
+            },
+            created: false,
+          },
+        };
+      }
+
+      const created = await queries.insertJobTask({
+        userId: ctx.userId,
+        jobId: args.jobId,
+        title: args.title,
+        dueAt: parsedDue,
+      });
+      return {
+        text: `Added task "${created.title}" to ${ownedJob.role} @ ${ownedJob.company}.`,
+        structured: {
+          task: {
+            id: created.id,
+            jobId: created.jobId,
+            title: created.title,
+            completed: created.completed,
+            dueAt: iso(created.dueAt),
+          },
+          created: true,
+        },
       };
     },
   }),

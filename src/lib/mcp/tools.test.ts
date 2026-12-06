@@ -25,6 +25,8 @@ describe("MCP tool registry", () => {
       "render_cover_letter_pdf",
       "upsert_job",
       "list_jobs",
+      "get_job",
+      "upsert_job_task",
     ]);
   });
 
@@ -62,6 +64,7 @@ describe("MCP tool registry", () => {
       "get_cover_letter",
       "render_cover_letter_pdf",
       "list_jobs",
+      "get_job",
     ];
     for (const tool of MCP_TOOLS) {
       if (readNames.includes(tool.name)) {

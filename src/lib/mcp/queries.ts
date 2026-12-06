@@ -6,7 +6,7 @@
  * account's rows.
  */
 
-import { and, desc, eq, isNull, sql } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, isNull, sql } from "drizzle-orm";
 import { db } from "@/lib/db";
 import {
   coverLetter,
@@ -14,11 +14,17 @@ import {
   importJob,
   job,
   jobDocument,
+  jobTask,
   masterCv,
   mcpAuditLog,
   mcpToken,
   user,
 } from "@/lib/db/schema";
+import {
+  isJobStatus,
+  type JobStatus,
+  type TrackedJobSummary,
+} from "@/lib/jobs/stats";
 import {
   cvDocumentSchema,
   createEmptyCvDocument,
@@ -813,6 +819,212 @@ export async function linkJobDocument(input: {
     cvVersionId: input.cvVersionId,
     coverLetterId: input.coverLetterId,
   });
+}
+
+export async function unlinkJobDocument(
+  userId: string,
+  jobId: string,
+  linkId: string,
+): Promise<boolean> {
+  const ownedJob = await getJobRow(userId, jobId);
+  if (!ownedJob) return false;
+  const deleted = await db
+    .delete(jobDocument)
+    .where(and(eq(jobDocument.id, linkId), eq(jobDocument.jobId, jobId)))
+    .returning({ id: jobDocument.id });
+  return deleted.length > 0;
+}
+
+export async function deleteJobRow(
+  userId: string,
+  jobId: string,
+): Promise<boolean> {
+  const deleted = await db
+    .delete(job)
+    .where(and(eq(job.userId, userId), eq(job.id, jobId)))
+    .returning({ id: job.id });
+  return deleted.length > 0;
+}
+
+export type JobTaskRow = typeof jobTask.$inferSelect;
+
+export async function insertJobTask(input: {
+  userId: string;
+  jobId: string;
+  title: string;
+  dueAt?: Date | null;
+}): Promise<JobTaskRow> {
+  const rows = await db
+    .insert(jobTask)
+    .values({
+      userId: input.userId,
+      jobId: input.jobId,
+      title: input.title,
+      dueAt: input.dueAt ?? null,
+    })
+    .returning();
+  const row = rows[0];
+  if (!row) {
+    throw new Error("Failed to create job task: insert returned no row.");
+  }
+  return row;
+}
+
+export async function updateJobTask(
+  userId: string,
+  jobId: string,
+  taskId: string,
+  patch: Partial<{ title: string; dueAt: Date | null; completed: boolean }>,
+): Promise<JobTaskRow | null> {
+  const [row] = await db
+    .update(jobTask)
+    .set({ ...patch, updatedAt: new Date() })
+    .where(
+      and(
+        eq(jobTask.id, taskId),
+        eq(jobTask.jobId, jobId),
+        eq(jobTask.userId, userId),
+      ),
+    )
+    .returning();
+  return row ?? null;
+}
+
+export async function deleteJobTask(
+  userId: string,
+  jobId: string,
+  taskId: string,
+): Promise<boolean> {
+  const deleted = await db
+    .delete(jobTask)
+    .where(
+      and(
+        eq(jobTask.id, taskId),
+        eq(jobTask.jobId, jobId),
+        eq(jobTask.userId, userId),
+      ),
+    )
+    .returning({ id: jobTask.id });
+  return deleted.length > 0;
+}
+
+function toJobStatus(raw: string): JobStatus {
+  return isJobStatus(raw) ? raw : "wishlist";
+}
+
+export async function listJobsWithDetails(
+  userId: string,
+  options?: { status?: string; limit?: number },
+): Promise<TrackedJobSummary[]> {
+  const rows = await listJobRows(userId, options);
+  if (rows.length === 0) return [];
+
+  const jobIds = rows.map((r) => r.id);
+  const [links, tasks] = await Promise.all([
+    db
+      .select()
+      .from(jobDocument)
+      .where(inArray(jobDocument.jobId, jobIds))
+      .orderBy(asc(jobDocument.createdAt)),
+    db
+      .select()
+      .from(jobTask)
+      .where(and(eq(jobTask.userId, userId), inArray(jobTask.jobId, jobIds)))
+      .orderBy(asc(jobTask.completed), asc(jobTask.createdAt)),
+  ]);
+
+  const linksByJob = new Map<string, TrackedJobSummary["linkedDocuments"]>();
+  for (const link of links) {
+    const arr = linksByJob.get(link.jobId) ?? [];
+    arr.push({
+      id: link.id,
+      cvVersionId: link.cvVersionId ?? null,
+      coverLetterId: link.coverLetterId ?? null,
+    });
+    linksByJob.set(link.jobId, arr);
+  }
+
+  const tasksByJob = new Map<string, TrackedJobSummary["tasks"]>();
+  for (const t of tasks) {
+    const arr = tasksByJob.get(t.jobId) ?? [];
+    arr.push({
+      id: t.id,
+      jobId: t.jobId,
+      title: t.title,
+      dueAt: t.dueAt?.toISOString() ?? null,
+      completed: t.completed,
+      createdAt: t.createdAt.toISOString(),
+    });
+    tasksByJob.set(t.jobId, arr);
+  }
+
+  return rows.map((row) => ({
+    id: row.id,
+    company: row.company,
+    role: row.role,
+    status: toJobStatus(row.status),
+    location: row.location ?? null,
+    url: row.url ?? null,
+    salaryRange: row.salaryRange ?? null,
+    description: row.description ?? null,
+    notes: row.notes ?? null,
+    appliedAt: row.appliedAt?.toISOString() ?? null,
+    sortOrder: row.sortOrder,
+    createdAt: row.createdAt.toISOString(),
+    updatedAt: row.updatedAt.toISOString(),
+    linkedDocuments: linksByJob.get(row.id) ?? [],
+    tasks: tasksByJob.get(row.id) ?? [],
+  }));
+}
+
+export async function getJobWithDetails(
+  userId: string,
+  jobId: string,
+): Promise<TrackedJobSummary | null> {
+  const row = await getJobRow(userId, jobId);
+  if (!row) return null;
+
+  const [links, tasks] = await Promise.all([
+    db
+      .select()
+      .from(jobDocument)
+      .where(eq(jobDocument.jobId, jobId))
+      .orderBy(asc(jobDocument.createdAt)),
+    db
+      .select()
+      .from(jobTask)
+      .where(and(eq(jobTask.userId, userId), eq(jobTask.jobId, jobId)))
+      .orderBy(asc(jobTask.completed), asc(jobTask.createdAt)),
+  ]);
+
+  return {
+    id: row.id,
+    company: row.company,
+    role: row.role,
+    status: toJobStatus(row.status),
+    location: row.location ?? null,
+    url: row.url ?? null,
+    salaryRange: row.salaryRange ?? null,
+    description: row.description ?? null,
+    notes: row.notes ?? null,
+    appliedAt: row.appliedAt?.toISOString() ?? null,
+    sortOrder: row.sortOrder,
+    createdAt: row.createdAt.toISOString(),
+    updatedAt: row.updatedAt.toISOString(),
+    linkedDocuments: links.map((link) => ({
+      id: link.id,
+      cvVersionId: link.cvVersionId ?? null,
+      coverLetterId: link.coverLetterId ?? null,
+    })),
+    tasks: tasks.map((t) => ({
+      id: t.id,
+      jobId: t.jobId,
+      title: t.title,
+      dueAt: t.dueAt?.toISOString() ?? null,
+      completed: t.completed,
+      createdAt: t.createdAt.toISOString(),
+    })),
+  };
 }
 
 // ---------------------------------------------------------------------------

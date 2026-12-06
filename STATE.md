@@ -23,13 +23,13 @@ This file is the live handoff log shared across all coding agents (**ZAI / ZCode
 
 | Field | Value |
 |---|---|
-| **Last Updated** | `2026-12-06 19:45 +06:00` |
+| **Last Updated** | `2026-12-06 19:55 +06:00` |
 | **Last Active Agent** | Gemini Antigravity (`Gemini 4 Neon`) |
 | **Branch** | `development` |
-| **HEAD Commit** | Milestone 7 Cover letters commit (see `git log -n 1` after push to `origin/development`) |
-| **Uncommitted Changes** | None (working tree clean after Milestone 7 commit) |
-| **Active Milestone** | **Milestone 8: Job tracker** (`not started` — **Milestones 0–7 are `done`**) |
-| **Verification Status** | `npm run check` (`tsc` + `eslint` + 33 test files / 129 Vitest tests): PASS; `npm run build`: PASS; `npm run test:e2e`: PASS (15 passed, 5 DB-dependent auth/MCP/editor/import/cover-letter E2E tests skipped while Docker Postgres is offline) |
+| **HEAD Commit** | Milestone 8 Job tracker commit (see `git log -n 1` after push to `origin/development`) |
+| **Uncommitted Changes** | None (working tree clean after Milestone 8 commit) |
+| **Active Milestone** | **Milestone 9: Hardening** (`not started` — **Milestones 0–8 are `done`**) |
+| **Verification Status** | `npm run check` (`tsc` + `eslint` + 34 test files / 131 Vitest tests): PASS; `npm run build`: PASS; `npm run test:e2e`: PASS (16 passed, 6 DB-dependent E2E tests skipped while Docker Postgres is offline) |
 
 ---
 
@@ -43,34 +43,50 @@ This file is the live handoff log shared across all coding agents (**ZAI / ZCode
   - **Milestone 4 (`MCP server`)**: Done (`f56b71f`, synced to `main`).
   - **Milestone 5 (`Master CV and editor`)**: Done (`4ded98b`).
   - **Milestone 6 (`Import`)**: Done (`1a5e45f`).
-  - **Milestone 7 (`Cover letters`)**: Done:
-    - **Pure-TS domain (`src/lib/cv/cover-letter.ts` + `cover-letter.test.ts`):** `coverLetterContentSchema`, `createCoverLetterFromMaster()` (prefills sender details from Master CV), `normalizeCoverLetterContent()` (normalizes legacy minimal MCP records), `renderCoverLetterToMarkdown()`, and `renderCoverLetterToPlainText()`.
-    - **Shared templates & PDF (`src/components/cv/cover-letter-renderer.tsx` + `src/lib/pdf/` + `/render/cover-letter/[renderId]`):** `<CoverLetterRenderer />` shares all 12 EasyCV templates, 8 self-hosted SIL OFL fonts, CSS tokens, and inline bold/italic formatting; `renderCoverLetterPdf()` uses the shared concurrency-2 Chromium queue, SHA-256 disk cache, and 2-minute HMAC-signed `/render/cover-letter/[renderId]` print route.
-    - **REST APIs & MCP tools:** Added `listCoverLetters`, `updateCoverLetterRow` (optimistic revision check), `deleteCoverLetterRow` in `src/lib/mcp/queries.ts`; built `/api/v1/cover-letters`, `/api/v1/cover-letters/[coverLetterId]`, and `/api/v1/cover-letters/[coverLetterId]/pdf`; upgraded `create_cover_letter` & `get_cover_letter` and added `list_cover_letters`, `update_cover_letter`, and `render_cover_letter_pdf` (19 deterministic MCP tools total).
-    - **UI & E2E:** Built `/cover-letters` list (`src/app/(app)/cover-letters/page.tsx`) and `/cover-letters/[coverLetterId]` live two-pane builder (`src/components/cover-letters/cover-letter-builder.tsx`) with Master CV sender sync, linked CV version selector, Undo/Redo, revision-checked autosave, shared `<DesignPanel />`, live `<CoverLetterRenderer />`, and PDF download; added `tests/e2e/cover-letters.spec.ts` verifying 404 token guards, golden cover-letter PDF rendering + cache hit + reading order, 401 guards, and live-DB builder/PDF E2E.
+  - **Milestone 7 (`Cover letters`)**: Done (`fbba0cb`).
+  - **Milestone 8 (`Job tracker`)**: Done:
+    - **Pure-TS stats & filtering (`src/lib/jobs/stats.ts` + `stats.test.ts`):** `JOB_STATUSES`, `JOB_STATUS_META`, `computeJobTrackerStats()` (counts by stage, active pipeline, interview/offer rates, open/completed/overdue tasks), and `filterTrackedJobs()`.
+    - **DB Queries & REST APIs:** Added `listJobsWithDetails`, `getJobWithDetails`, `deleteJobRow`, `unlinkJobDocument`, `insertJobTask`, `updateJobTask`, `deleteJobTask` in `src/lib/mcp/queries.ts`; built `/api/v1/jobs` (`GET`/`POST`), `/api/v1/jobs/[jobId]` (`GET`/`PATCH`/`DELETE`), and `/api/v1/jobs/[jobId]/tasks` (`POST`/`PATCH`/`DELETE`).
+    - **Expanded MCP job tools:** Upgraded `upsert_job` & `list_jobs` (linked documents, open task counts, stats, `jobUrl`) and added `get_job` (`jobs:read`) and `upsert_job_task` (`jobs:write`) — 21 deterministic MCP tools total (`src/lib/mcp/tools.test.ts` updated).
+    - **UI & E2E:** Built `/jobs` (`src/app/(app)/jobs/page.tsx`, `src/components/jobs/job-tracker-client.tsx`) with 5-column drag-and-drop Kanban board, Table view toggle, search & status filters, stats cards, job detail panel (notes, linked CV versions & cover letters, task checklist with due dates), nav link in `src/app/(app)/layout.tsx`, and `tests/e2e/jobs.spec.ts`.
 - **Git-ignored local files (`research/`, never commit):** Phase 0 FlowCV captures, REA helper scripts, and Milestone 6 one-off patch helpers.
 
 ---
 
 ## Blockers & Open Decisions
 
-1. **Docker Desktop / Postgres live smoke check (carry-over from Milestones 1, 4, 5, 6 & 7):**
-   - Start Docker Desktop and run `docker compose up -d postgres && npm run db:migrate && npm run test:e2e` to execute the 5 currently skipped live-DB E2E tests against real PostgreSQL.
-2. **No code blockers for Milestone 8:** `job`, `job_document`, and `job_task` DB tables plus MCP `upsert_job` / `list_jobs` queries already exist in `src/lib/db/schema.ts` and `src/lib/mcp/queries.ts`.
+1. **Docker Desktop / Postgres live smoke check (carry-over from Milestones 1, 4–8):**
+   - Start Docker Desktop and run `docker compose up -d postgres && npm run db:migrate && npm run test:e2e` to execute all 6 currently skipped live-DB E2E tests against real PostgreSQL.
+2. **No code blockers for Milestone 9:** All v1 product features are complete; Milestone 9 is the final hardening pass (rate limits, CSP/security headers, email verification & password reset flows, account export & delete, production Dockerfile, and deployment notes).
 
 ---
 
 ## Next Actions
 
-1. Begin **Milestone 8: Job tracker** (`docs/plan.md` lines 233–239):
-   - Build `/api/v1/jobs`, `/api/v1/jobs/[jobId]` (CRUD + linked CV versions/cover letters), and `/api/v1/jobs/[jobId]/tasks` (create/toggle/delete job tasks).
-   - Build `/jobs` page with Kanban board (`Wishlist`, `Applied`, `Interviewing`, `Offer`, `Rejected` with drag-and-drop & status selectors), Table view toggle, search/filter, linked documents panel, task checklist per job, and application stats cards.
-   - Expand MCP job tools (`upsert_job`, `list_jobs`, plus `get_job` / `upsert_job_task` if helpful, keeping deterministic order and tests updated).
-   - Add unit + Playwright E2E tests, verify `npm run check`, `npm run build`, and `npm run test:e2e`, update `docs/plan.md` & `STATE.md`, and push to `origin/development`.
+1. Begin **Milestone 9: Hardening** (`docs/plan.md` lines 241–248):
+   - Rate limits on auth, API write endpoints, and PDF/import routes (shared lightweight fixed-window rate limiter + unit tests).
+   - Security headers & CSP in `next.config.ts` / middleware (`Content-Security-Policy`, `X-Content-Type-Options`, `Referrer-Policy`, `X-Frame-Options`, `Permissions-Policy`).
+   - Email verification & password reset flows (Better Auth hooks/config + `/forgot-password`, `/reset-password`, `/verify-email` UI + pluggable SMTP/console dev mailer).
+   - Account settings UI (`/settings/account`) with full JSON data export (`GET /api/v1/account/export`) and confirmed account deletion (`DELETE /api/v1/account`).
+   - Hardened multi-stage production `Dockerfile` (installing Chromium system deps + non-root runtime user + standalone Next.js build) and `docs/deployment.md` deployment notes.
+   - Add unit + Playwright E2E tests, verify `npm run check`, `npm run build`, and `npm run test:e2e`, tick Milestone 9 in `docs/plan.md`, update `STATE.md`, commit, and push to `origin/development`.
 
 ---
 
 ## Session Log (Newest First)
+
+### 2026-12-06 19:55 +06:00 — Antigravity (`Gemini 4 Neon`)
+
+- **Branch / HEAD:** `development` @ Milestone 8 commit (pushed to `origin/development`)
+- **Completed:**
+  - Implemented pure-TS `src/lib/jobs/stats.ts` + `stats.test.ts`.
+  - Added job/document/task DB queries to `src/lib/mcp/queries.ts` and built `/api/v1/jobs`, `/api/v1/jobs/[jobId]`, and `/api/v1/jobs/[jobId]/tasks`.
+  - Upgraded `upsert_job` / `list_jobs` and added `get_job` & `upsert_job_task` MCP tools (21 deterministic tools total).
+  - Built `/jobs` Kanban & Table views with stats, linked documents, and task checklists (`src/app/(app)/jobs/page.tsx`, `src/components/jobs/job-tracker-client.tsx`) plus `tests/e2e/jobs.spec.ts`.
+  - Updated `docs/plan.md` (Milestone 8 marked `done`) and `STATE.md`.
+- **Uncommitted:** None after commit/push.
+- **Checks run:** `npm run check`: pass (`tsc --noEmit` + `eslint .` + `34/34` test files, `131/131` tests); `npm run build`: pass; `npm run test:e2e`: pass (`16 passed, 6 skipped` while Docker Postgres is offline).
+- **Stopped at:** Milestone 8 committed and pushed to `origin/development`; ready to start Milestone 9 (Hardening).
 
 ### 2026-12-06 19:45 +06:00 — Antigravity (`Gemini 4 Neon`)
 

@@ -54,6 +54,12 @@ export default async function AppLayout({
                 Cover Letters
               </Link>
               <Link
+                href="/jobs"
+                className="transition-colors hover:text-foreground"
+              >
+                Jobs
+              </Link>
+              <Link
                 href="/import"
                 className="transition-colors hover:text-foreground"
               >

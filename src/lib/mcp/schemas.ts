@@ -153,3 +153,15 @@ export const listJobsArgsSchema = z.looseObject({
   status: z.enum(JOB_STATUSES).optional(),
   limit: z.number().int().min(1).max(200).optional(),
 });
+
+export const getJobArgsSchema = z.object({
+  jobId: uuidSchema,
+});
+
+export const upsertJobTaskArgsSchema = z.object({
+  jobId: uuidSchema,
+  taskId: uuidSchema.optional(),
+  title: z.string().trim().min(1).max(200),
+  dueAt: z.string().max(40).optional(),
+  completed: z.boolean().optional(),
+});
