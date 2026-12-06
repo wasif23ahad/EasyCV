@@ -14,7 +14,7 @@ tick the checklists, and update the "Status" table after each milestone is pushe
 | 4. MCP server | done | Stateless Streamable HTTP `POST /mcp` (`@modelcontextprotocol/server` 2.4.0, spec 2026-07-28), SHA-256 `ecv_` bearer tokens + 9 scopes + per-token rate limiting + audit logging, all 16 tools + `easycv://policies/cv-writing` resource + `tailor-cv` prompt, token/audit/client-snippets UI (`/settings/mcp`), dashboard with AI-tailored badges & read-only version viewer (`/versions/[versionId]`), `packages/easycv-mcp` stdio bridge, and unit + Playwright MCP SDK E2E tests (live DB E2E pending Docker Desktop Postgres) |
 | 5. Master CV and editor | done | Pure-TS `src/lib/cv/{diff,editor-helpers}.ts`, `/api/v1/master-cv` & `/api/v1/versions` with optimistic revision checks (`409 Conflict`), three-pane editor (`src/components/editor/*`) with undo/redo, drag-and-drop reordering, 12-template Design panel, Diff vs Master CV + restore, PDF download, `"New version from Master CV"`, and zero-account `/try` guest draft with localStorage -> sign-up migration |
 | 6. Import | done | Deterministic `src/lib/import/{heuristics,text,docx,pdf,index}.ts` (`mammoth` for DOCX + `pdfjs-dist` legacy build with two-column reading order & `nameHint` for PDF + paste rules, 33 unit tests), authenticated `POST /api/v1/import` & `POST /api/v1/import/[importJobId]/confirm` (`import_job` persistence + merge/replace into Master CV), `/import` drag-and-drop/paste + editable three-pane review screen, and Playwright E2E guards/flow |
-| 7. Cover letters | not started | |
+| 7. Cover letters | done | Pure-TS `src/lib/cv/cover-letter.ts`, shared `<CoverLetterRenderer />` + `renderCoverLetterPdf()` + signed `/render/cover-letter/[renderId]`, `/api/v1/cover-letters*` CRUD & PDF routes, upgraded/expanded MCP tools (`create_cover_letter`, `list_cover_letters`, `get_cover_letter`, `update_cover_letter`, `render_cover_letter_pdf`), `/cover-letters` list & live builder UI reusing `<DesignPanel />`, and golden cover-letter PDF E2E suite |
 | 8. Job tracker | not started | |
 | 9. Hardening | not started | |
 
@@ -226,9 +226,9 @@ the revision it supports, since the transport and auth design are the same.
 
 ### Milestone 7: Cover letters
 
-- [ ] Builder
-- [ ] Shared templates and PDF
-- [ ] MCP tools
+- [x] Builder
+- [x] Shared templates and PDF
+- [x] MCP tools
 
 ### Milestone 8: Job tracker
 

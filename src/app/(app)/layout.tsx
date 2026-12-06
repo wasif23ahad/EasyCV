@@ -48,6 +48,12 @@ export default async function AppLayout({
                 Master CV
               </Link>
               <Link
+                href="/cover-letters"
+                className="transition-colors hover:text-foreground"
+              >
+                Cover Letters
+              </Link>
+              <Link
                 href="/import"
                 className="transition-colors hover:text-foreground"
               >

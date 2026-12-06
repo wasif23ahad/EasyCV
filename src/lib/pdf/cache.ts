@@ -10,6 +10,10 @@ import {
 } from "node:fs";
 import path from "node:path";
 import {
+  coverLetterContentSchema,
+  type CoverLetterContent,
+} from "@/lib/cv/cover-letter";
+import {
   cvDocumentSchema,
   cvStyleOverridesSchema,
   type CvDocument,
@@ -214,6 +218,123 @@ export function deleteEphemeralRenderJob(
   try {
     const safeId = sanitizeKey(renderId);
     const targetPath = path.join(storageDir, "render-jobs", `${safeId}.json`);
+    rmSync(targetPath, { force: true });
+  } catch {
+    // Ignore cleanup errors
+  }
+}
+
+export interface CoverLetterPdfCacheKeyInput {
+  content: CoverLetterContent;
+  templateId: string;
+  style: TemplateDefaultStyle;
+  rendererVersion?: string;
+}
+
+export function computeCoverLetterPdfCacheKey(
+  input: CoverLetterPdfCacheKeyInput,
+): string {
+  const canonical = stableSerialize({
+    kind: "cover_letter",
+    rendererVersion: input.rendererVersion ?? PDF_RENDERER_VERSION,
+    templateId: input.templateId,
+    style: input.style,
+    content: input.content,
+  });
+
+  return createHash("sha256").update(canonical).digest("hex");
+}
+
+export interface EphemeralCoverLetterRenderJob {
+  renderId: string;
+  content: CoverLetterContent;
+  templateId: string;
+  styleOverrides?: CvStyleOverrides;
+  expiresAtMs: number;
+}
+
+export function saveEphemeralCoverLetterJob(
+  job: Omit<EphemeralCoverLetterRenderJob, "expiresAtMs"> & {
+    expiresAtMs?: number;
+  },
+  storageDir: string = getDefaultStorageDir(),
+): EphemeralCoverLetterRenderJob {
+  const safeId = sanitizeKey(job.renderId);
+  const jobsDir = path.join(storageDir, "render-jobs");
+  mkdirSync(jobsDir, { recursive: true });
+
+  const stored: EphemeralCoverLetterRenderJob = {
+    renderId: safeId,
+    content: job.content,
+    templateId: job.templateId,
+    styleOverrides: job.styleOverrides,
+    expiresAtMs: job.expiresAtMs ?? Date.now() + RENDER_TOKEN_TTL_MS,
+  };
+
+  const targetPath = path.join(jobsDir, `cl-${safeId}.json`);
+  const tmpPath = `${targetPath}.tmp.${randomUUID()}`;
+  writeFileSync(tmpPath, JSON.stringify(stored), "utf8");
+  renameSync(tmpPath, targetPath);
+
+  return stored;
+}
+
+export function loadEphemeralCoverLetterJob(
+  renderId: string,
+  nowMs: number = Date.now(),
+  storageDir: string = getDefaultStorageDir(),
+): EphemeralCoverLetterRenderJob | null {
+  let safeId: string;
+  try {
+    safeId = sanitizeKey(renderId);
+  } catch {
+    return null;
+  }
+
+  const targetPath = path.join(storageDir, "render-jobs", `cl-${safeId}.json`);
+  if (!existsSync(targetPath)) {
+    return null;
+  }
+
+  try {
+    const raw = JSON.parse(
+      readFileSync(targetPath, "utf8"),
+    ) as EphemeralCoverLetterRenderJob;
+    if (
+      typeof raw.expiresAtMs !== "number" ||
+      raw.expiresAtMs < nowMs ||
+      typeof raw.templateId !== "string"
+    ) {
+      rmSync(targetPath, { force: true });
+      return null;
+    }
+
+    const parsedContent = coverLetterContentSchema.safeParse(raw.content);
+    if (!parsedContent.success) return null;
+
+    const parsedOverrides = raw.styleOverrides
+      ? cvStyleOverridesSchema.safeParse(raw.styleOverrides)
+      : null;
+
+    return {
+      renderId: safeId,
+      content: parsedContent.data,
+      templateId: raw.templateId,
+      styleOverrides: parsedOverrides?.success ? parsedOverrides.data : undefined,
+      expiresAtMs: raw.expiresAtMs,
+    };
+  } catch {
+    return null;
+  }
+}
+
+export function deleteEphemeralCoverLetterJob(
+  renderId: string,
+  storageDir: string = getDefaultStorageDir(),
+): void {
+  try {
+    const safeId = sanitizeKey(renderId);
+    const targetPath = path.join(storageDir, "render-jobs", `cl-${safeId}.json`);
     rmSync(targetPath, { force: true });
   } catch {
     // Ignore cleanup errors

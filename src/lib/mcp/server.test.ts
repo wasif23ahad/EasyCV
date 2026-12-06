@@ -185,6 +185,7 @@ describe("MCP protocol over the SDK handler", () => {
       "create_cv_version",
       "update_cv_version",
       "render_cv_pdf",
+      "render_cover_letter_pdf",
     ]);
     expect(result.result.tools.every((tool) => tool.inputSchema.type === "object")).toBe(true);
   });

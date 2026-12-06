@@ -18,13 +18,19 @@ import { scoreCv } from "@/lib/cv/score";
 import { validateCv } from "@/lib/cv/validate";
 import { renderCvToMarkdown, renderCvToPlainText } from "@/lib/cv/render-text";
 import {
+  createCoverLetterFromMaster,
+  normalizeCoverLetterContent,
+  renderCoverLetterToMarkdown,
+  renderCoverLetterToPlainText,
+} from "@/lib/cv/cover-letter";
+import {
   cvDocumentSchema,
   cvStyleOverridesSchema,
   type CvDocument,
   type CvStyleOverrides,
 } from "@/lib/cv/schema";
 import { getTemplateOrDefault } from "@/lib/cv/templates";
-import { renderPdf } from "@/lib/pdf";
+import { renderCoverLetterPdf, renderPdf } from "@/lib/pdf";
 import * as queries from "@/lib/mcp/queries";
 import {
   analyzeJobDescriptionArgsSchema,
@@ -33,10 +39,13 @@ import {
   emptyArgsSchema,
   getCoverLetterArgsSchema,
   getCvVersionArgsSchema,
+  listCoverLettersArgsSchema,
   listCvVersionsArgsSchema,
   listJobsArgsSchema,
+  renderCoverLetterPdfArgsSchema,
   renderCvPdfArgsSchema,
   scoreCvArgsSchema,
+  updateCoverLetterArgsSchema,
   updateCvVersionArgsSchema,
   upsertJobArgsSchema,
   upsertMasterCvArgsSchema,
@@ -683,13 +692,204 @@ export const MCP_TOOLS: readonly McpToolDefinition[] = [
     name: "create_cover_letter",
     title: "Save a cover letter",
     description:
-      "Creates and saves a cover letter. Body text should be plain prose " +
-      "written from the Master CV facts. Optionally link it to a CV version " +
-      "with cvVersionId.",
+      "Creates and saves a cover letter prefilled with the user's Master CV " +
+      "sender details. Body text should be truthful prose based on the Master " +
+      "CV. Optionally link it to a CV version with cvVersionId and choose a " +
+      "shared EasyCV templateId. Paste the returned markdown into chat and " +
+      "point the user at editorUrl.",
     argsSchema: createCoverLetterArgsSchema,
     requiredScopes: ["cover_letters:write"],
     annotations: { idempotentHint: true },
     async handler(ctx, args) {
+      let linkedTemplateId: string | undefined;
+      if (args.cvVersionId) {
+        const ownedVersion = await queries.getCvVersionRow(ctx.userId, args.cvVersionId);
+        if (!ownedVersion) {
+          return {
+            text: `No CV version with id ${args.cvVersionId} found in this account.`,
+            isError: true,
+          };
+        }
+        linkedTemplateId = ownedVersion.templateId;
+      }
+      const master = await queries.getMasterCvSnapshot(ctx.userId);
+      if (args.clientRequestId) {
+        const existing = await queries.findCoverLetterByClientRequestId(
+          ctx.userId,
+          args.clientRequestId,
+        );
+        if (existing) {
+          const normalized = normalizeCoverLetterContent(
+            existing.content,
+            master.document.basics,
+          );
+          const markdown = renderCoverLetterToMarkdown(normalized);
+          return {
+            text: `A cover letter for clientRequestId ${args.clientRequestId} already exists (id ${existing.id}). Returning it unchanged.\n\n${markdown}`,
+            structured: {
+              coverLetterId: existing.id,
+              title: existing.title,
+              created: false,
+              markdown,
+              plainText: renderCoverLetterToPlainText(normalized),
+              editorUrl: `${ctx.appUrl}/cover-letters/${existing.id}`,
+            },
+          };
+        }
+      }
+
+      const content = createCoverLetterFromMaster(master.document, {
+        ...(args.date ? { date: args.date } : {}),
+        recipientName: args.recipientName,
+        recipientTitle: args.recipientTitle,
+        company: args.company,
+        companyAddress: args.companyAddress,
+        role: args.role,
+        subject: args.subject,
+        salutation:
+          args.salutation ??
+          (args.recipientName
+            ? `Dear ${args.recipientName},`
+            : "Dear Hiring Manager,"),
+        closing: args.closing ?? "Sincerely,",
+        body: args.body,
+      });
+
+      const templateId = getTemplateOrDefault(
+        args.templateId ?? linkedTemplateId,
+      ).id;
+
+      const row = await queries.insertCoverLetter({
+        userId: ctx.userId,
+        title: args.title,
+        templateId,
+        content: content as unknown as Record<string, unknown>,
+        styleConfig:
+          (args.styleOverrides as Record<string, unknown> | undefined) ?? null,
+        cvVersionId: args.cvVersionId ?? null,
+        origin: "ai",
+        clientRequestId: args.clientRequestId ?? null,
+      });
+
+      const markdown = renderCoverLetterToMarkdown(content);
+      const plainText = renderCoverLetterToPlainText(content);
+      return {
+        text: [
+          `Saved cover letter "${args.title}" (id: ${row.id}).`,
+          `Open in EasyCV: ${ctx.appUrl}/cover-letters/${row.id}`,
+          "",
+          markdown,
+        ].join("\n"),
+        structured: {
+          coverLetterId: row.id,
+          title: row.title,
+          templateId: row.templateId,
+          created: true,
+          cvVersionId: args.cvVersionId ?? null,
+          markdown,
+          plainText,
+          editorUrl: `${ctx.appUrl}/cover-letters/${row.id}`,
+        },
+      };
+    },
+  }),
+
+  defineTool({
+    name: "list_cover_letters",
+    title: "List saved cover letters",
+    description: "Lists the account's saved cover letters, newest first.",
+    argsSchema: listCoverLettersArgsSchema,
+    requiredScopes: ["cover_letters:read"],
+    annotations: { readOnlyHint: true },
+    async handler(ctx, args) {
+      const rows = await queries.listCoverLetters(ctx.userId, args.limit ?? 50);
+      const coverLetters = rows.map((row) => ({
+        id: row.id,
+        title: row.title,
+        templateId: row.templateId,
+        cvVersionId: row.cvVersionId,
+        origin: row.origin,
+        revision: row.revision,
+        updatedAt: row.updatedAt.toISOString(),
+        editorUrl: `${ctx.appUrl}/cover-letters/${row.id}`,
+      }));
+      return {
+        text:
+          coverLetters.length === 0
+            ? "No cover letters saved yet."
+            : coverLetters
+                .map(
+                  (item) =>
+                    `- ${item.title} (${item.origin}, rev ${item.revision}) id=${item.id}`,
+                )
+                .join("\n"),
+        structured: { coverLetters },
+      };
+    },
+  }),
+
+  defineTool({
+    name: "get_cover_letter",
+    title: "Read a saved cover letter",
+    description:
+      "Returns one saved cover letter including its structured fields, rendered markdown, plain text, and editorUrl.",
+    argsSchema: getCoverLetterArgsSchema,
+    requiredScopes: ["cover_letters:read"],
+    annotations: { readOnlyHint: true },
+    async handler(ctx, args) {
+      const [row, master] = await Promise.all([
+        queries.getCoverLetterRow(ctx.userId, args.coverLetterId),
+        queries.getMasterCvSnapshot(ctx.userId),
+      ]);
+      if (!row) {
+        return { text: `No cover letter with id ${args.coverLetterId}.`, isError: true };
+      }
+      const content = normalizeCoverLetterContent(
+        row.content,
+        master.document.basics,
+      );
+      const markdown = renderCoverLetterToMarkdown(content);
+      return {
+        text: markdown,
+        structured: {
+          coverLetter: {
+            id: row.id,
+            title: row.title,
+            templateId: row.templateId,
+            cvVersionId: row.cvVersionId,
+            content,
+            revision: row.revision,
+          },
+          markdown,
+          plainText: renderCoverLetterToPlainText(content),
+          editorUrl: `${ctx.appUrl}/cover-letters/${row.id}`,
+        },
+      };
+    },
+  }),
+
+  defineTool({
+    name: "update_cover_letter",
+    title: "Update a saved cover letter",
+    description:
+      "Updates an existing cover letter's title, body, recipient, template, or linked CV version. Pass expectedRevision to guard against concurrent edits.",
+    argsSchema: updateCoverLetterArgsSchema,
+    requiredScopes: ["cover_letters:write"],
+    annotations: { idempotentHint: true },
+    async handler(ctx, args) {
+      const [row, master] = await Promise.all([
+        queries.getCoverLetterRow(ctx.userId, args.coverLetterId),
+        queries.getMasterCvSnapshot(ctx.userId),
+      ]);
+      if (!row) {
+        return { text: `No cover letter with id ${args.coverLetterId}.`, isError: true };
+      }
+      if (args.expectedRevision !== undefined && row.revision !== args.expectedRevision) {
+        return {
+          text: `Revision mismatch: stored revision is ${row.revision}, you sent ${args.expectedRevision}.`,
+          isError: true,
+        };
+      }
       if (args.cvVersionId) {
         const ownedVersion = await queries.getCvVersionRow(ctx.userId, args.cvVersionId);
         if (!ownedVersion) {
@@ -699,59 +899,103 @@ export const MCP_TOOLS: readonly McpToolDefinition[] = [
           };
         }
       }
-      if (args.clientRequestId) {
-        const existing = await queries.findCoverLetterByClientRequestId(
-          ctx.userId,
-          args.clientRequestId,
-        );
-        if (existing) {
-          return {
-            text: `A cover letter for clientRequestId ${args.clientRequestId} already exists (id ${existing.id}). Returning it unchanged.`,
-            structured: { coverLetterId: existing.id, title: existing.title, created: false },
-          };
-        }
-      }
-      const row = await queries.insertCoverLetter({
-        userId: ctx.userId,
-        title: args.title,
-        content: {
-          recipientName: args.recipientName ?? null,
-          company: args.company ?? null,
-          role: args.role ?? null,
-          body: args.body,
+
+      const currentContent = normalizeCoverLetterContent(
+        row.content,
+        master.document.basics,
+      );
+      const nextContent = {
+        ...currentContent,
+        ...(args.recipientName !== undefined ? { recipientName: args.recipientName } : {}),
+        ...(args.recipientTitle !== undefined ? { recipientTitle: args.recipientTitle } : {}),
+        ...(args.company !== undefined ? { company: args.company } : {}),
+        ...(args.companyAddress !== undefined ? { companyAddress: args.companyAddress } : {}),
+        ...(args.role !== undefined ? { role: args.role } : {}),
+        ...(args.subject !== undefined ? { subject: args.subject } : {}),
+        ...(args.salutation !== undefined ? { salutation: args.salutation } : {}),
+        ...(args.closing !== undefined ? { closing: args.closing } : {}),
+        ...(args.date !== undefined ? { date: args.date } : {}),
+        ...(args.body !== undefined ? { body: args.body } : {}),
+      };
+
+      const updated = await queries.updateCoverLetterRow(
+        ctx.userId,
+        args.coverLetterId,
+        {
+          ...(args.title !== undefined ? { title: args.title } : {}),
+          ...(args.templateId !== undefined
+            ? { templateId: getTemplateOrDefault(args.templateId).id }
+            : {}),
+          content: nextContent as unknown as Record<string, unknown>,
+          ...(args.styleOverrides !== undefined
+            ? { styleConfig: args.styleOverrides as Record<string, unknown> }
+            : {}),
+          ...(args.cvVersionId !== undefined
+            ? { cvVersionId: args.cvVersionId }
+            : {}),
         },
-        cvVersionId: args.cvVersionId ?? null,
-        origin: "ai",
-        clientRequestId: args.clientRequestId ?? null,
-      });
+        args.expectedRevision,
+      );
+
+      const markdown = renderCoverLetterToMarkdown(nextContent);
       return {
-        text: `Saved cover letter "${args.title}" (id: ${row.id}).`,
+        text: `Updated cover letter "${updated.title}" (revision ${updated.revision}).\n\n${markdown}`,
         structured: {
-          coverLetterId: row.id,
-          title: row.title,
-          created: true,
-          cvVersionId: args.cvVersionId ?? null,
+          coverLetterId: updated.id,
+          title: updated.title,
+          revision: updated.revision,
+          markdown,
+          plainText: renderCoverLetterToPlainText(nextContent),
+          editorUrl: `${ctx.appUrl}/cover-letters/${updated.id}`,
         },
       };
     },
   }),
 
   defineTool({
-    name: "get_cover_letter",
-    title: "Read a saved cover letter",
-    description: "Returns one saved cover letter including its full body text.",
-    argsSchema: getCoverLetterArgsSchema,
-    requiredScopes: ["cover_letters:read"],
-    annotations: { readOnlyHint: true },
+    name: "render_cover_letter_pdf",
+    title: "Render a cover letter to PDF",
+    description:
+      "Renders a saved cover letter to PDF using its shared EasyCV template and returns the download URL and page count.",
+    argsSchema: renderCoverLetterPdfArgsSchema,
+    requiredScopes: ["pdf:read"],
+    annotations: { readOnlyHint: true, idempotentHint: true },
     async handler(ctx, args) {
-      const row = await queries.getCoverLetterRow(ctx.userId, args.coverLetterId);
+      const [row, master] = await Promise.all([
+        queries.getCoverLetterRow(ctx.userId, args.coverLetterId),
+        queries.getMasterCvSnapshot(ctx.userId),
+      ]);
       if (!row) {
         return { text: `No cover letter with id ${args.coverLetterId}.`, isError: true };
       }
-      const content = row.content as Record<string, unknown>;
+      const content = normalizeCoverLetterContent(
+        row.content,
+        master.document.basics,
+      );
+      let styleOverrides: CvStyleOverrides | undefined;
+      if (row.styleConfig) {
+        const parsedStyle = cvStyleOverridesSchema.safeParse(row.styleConfig);
+        if (parsedStyle.success) {
+          styleOverrides = parsedStyle.data;
+        }
+      }
+      const result = await renderCoverLetterPdf({
+        content,
+        templateId: args.templateId ?? row.templateId,
+        styleOverrides,
+        userId: ctx.userId,
+        sourceId: row.id,
+        baseUrl: ctx.appUrl,
+      });
+      const downloadUrl = `${ctx.appUrl}/api/pdf/${result.cacheKey}`;
       return {
-        text: typeof content.body === "string" ? content.body : "(empty body)",
-        structured: { coverLetter: { id: row.id, title: row.title, content, revision: row.revision } },
+        text: `Cover letter PDF rendered: ${result.pageCount} page(s)${result.fromCache ? " (cached)" : ""}.\nDownload: ${downloadUrl}`,
+        structured: {
+          downloadUrl,
+          pageCount: result.pageCount,
+          cacheKey: result.cacheKey,
+          fromCache: result.fromCache,
+        },
       };
     },
   }),

@@ -4,7 +4,7 @@ import { MCP_TOOLS, getToolByName, listToolsForScopes } from "@/lib/mcp/tools";
 import { MCP_SCOPES } from "@/lib/mcp/scopes";
 
 describe("MCP tool registry", () => {
-  it("exposes the 16 planned tools in deterministic order", () => {
+  it("exposes the planned tools in deterministic order", () => {
     expect(MCP_TOOLS.map((tool) => tool.name)).toEqual([
       "get_account",
       "get_cv_policy",
@@ -19,7 +19,10 @@ describe("MCP tool registry", () => {
       "update_cv_version",
       "render_cv_pdf",
       "create_cover_letter",
+      "list_cover_letters",
       "get_cover_letter",
+      "update_cover_letter",
+      "render_cover_letter_pdf",
       "upsert_job",
       "list_jobs",
     ]);
@@ -55,7 +58,9 @@ describe("MCP tool registry", () => {
       "list_cv_versions",
       "get_cv_version",
       "render_cv_pdf",
+      "list_cover_letters",
       "get_cover_letter",
+      "render_cover_letter_pdf",
       "list_jobs",
     ];
     for (const tool of MCP_TOOLS) {

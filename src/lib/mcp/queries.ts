@@ -575,7 +575,9 @@ export async function findCoverLetterByClientRequestId(
 export async function insertCoverLetter(input: {
   userId: string;
   title: string;
+  templateId?: string;
   content: Record<string, unknown>;
+  styleConfig?: Record<string, unknown> | null;
   cvVersionId: string | null;
   origin: "user" | "ai";
   clientRequestId: string | null;
@@ -585,7 +587,9 @@ export async function insertCoverLetter(input: {
     .values({
       userId: input.userId,
       title: input.title,
+      templateId: input.templateId ?? "classic-clean",
       content: input.content,
+      styleConfig: input.styleConfig ?? null,
       cvVersionId: input.cvVersionId,
       origin: input.origin,
       clientRequestId: input.clientRequestId,
@@ -596,6 +600,18 @@ export async function insertCoverLetter(input: {
     throw new Error("Failed to create cover letter: insert returned no row.");
   }
   return row;
+}
+
+export async function listCoverLetters(
+  userId: string,
+  limit = 50,
+): Promise<CoverLetterRow[]> {
+  return db
+    .select()
+    .from(coverLetter)
+    .where(eq(coverLetter.userId, userId))
+    .orderBy(desc(coverLetter.updatedAt))
+    .limit(limit);
 }
 
 export async function getCoverLetterRow(
@@ -610,6 +626,75 @@ export async function getCoverLetterRow(
     )
     .limit(1);
   return row ?? null;
+}
+
+export interface CoverLetterPatch {
+  title?: string;
+  templateId?: string;
+  content?: Record<string, unknown>;
+  styleConfig?: Record<string, unknown> | null;
+  cvVersionId?: string | null;
+}
+
+export async function updateCoverLetterRow(
+  userId: string,
+  coverLetterId: string,
+  patch: CoverLetterPatch,
+  expectedRevision?: number,
+): Promise<CoverLetterRow> {
+  const current = await getCoverLetterRow(userId, coverLetterId);
+  if (!current) {
+    throw new Error("Cover letter not found.");
+  }
+  if (expectedRevision !== undefined && current.revision !== expectedRevision) {
+    throw new RevisionConflictError(current.revision, expectedRevision);
+  }
+
+  const rows = await db
+    .update(coverLetter)
+    .set({
+      ...(patch.title !== undefined ? { title: patch.title } : {}),
+      ...(patch.templateId !== undefined ? { templateId: patch.templateId } : {}),
+      ...(patch.content !== undefined ? { content: patch.content } : {}),
+      ...(patch.styleConfig !== undefined
+        ? { styleConfig: patch.styleConfig }
+        : {}),
+      ...(patch.cvVersionId !== undefined
+        ? { cvVersionId: patch.cvVersionId }
+        : {}),
+      revision: current.revision + 1,
+      updatedAt: new Date(),
+    })
+    .where(
+      and(
+        eq(coverLetter.userId, userId),
+        eq(coverLetter.id, coverLetterId),
+        eq(coverLetter.revision, current.revision),
+      ),
+    )
+    .returning();
+  const row = rows[0];
+  if (!row) {
+    const latest = await getCoverLetterRow(userId, coverLetterId);
+    throw new RevisionConflictError(
+      latest?.revision ?? current.revision + 1,
+      expectedRevision ?? current.revision,
+    );
+  }
+  return row;
+}
+
+export async function deleteCoverLetterRow(
+  userId: string,
+  coverLetterId: string,
+): Promise<boolean> {
+  const deleted = await db
+    .delete(coverLetter)
+    .where(
+      and(eq(coverLetter.userId, userId), eq(coverLetter.id, coverLetterId)),
+    )
+    .returning({ id: coverLetter.id });
+  return deleted.length > 0;
 }
 
 // ---------------------------------------------------------------------------

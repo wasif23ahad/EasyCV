@@ -80,15 +80,51 @@ export const renderCvPdfArgsSchema = z
 export const createCoverLetterArgsSchema = z.object({
   title: z.string().min(1).max(120),
   recipientName: z.string().max(160).optional(),
+  recipientTitle: z.string().max(160).optional(),
   company: z.string().max(160).optional(),
+  companyAddress: z.string().max(240).optional(),
   role: z.string().max(160).optional(),
+  subject: z.string().max(240).optional(),
+  salutation: z.string().max(160).optional(),
+  closing: z.string().max(120).optional(),
+  date: z.string().max(40).optional(),
   body: z.string().min(1).max(20_000),
+  templateId: z.string().max(120).optional(),
+  styleOverrides: cvStyleOverridesSchema.optional(),
   cvVersionId: uuidSchema.optional(),
   clientRequestId: z.string().min(8).max(100).optional(),
 });
 
+export const listCoverLettersArgsSchema = z.looseObject({
+  limit: z.number().int().min(1).max(100).optional(),
+});
+
 export const getCoverLetterArgsSchema = z.object({
   coverLetterId: uuidSchema,
+});
+
+export const updateCoverLetterArgsSchema = z.object({
+  coverLetterId: uuidSchema,
+  title: z.string().min(1).max(120).optional(),
+  recipientName: z.string().max(160).optional(),
+  recipientTitle: z.string().max(160).optional(),
+  company: z.string().max(160).optional(),
+  companyAddress: z.string().max(240).optional(),
+  role: z.string().max(160).optional(),
+  subject: z.string().max(240).optional(),
+  salutation: z.string().max(160).optional(),
+  closing: z.string().max(120).optional(),
+  date: z.string().max(40).optional(),
+  body: z.string().min(1).max(20_000).optional(),
+  templateId: z.string().max(120).optional(),
+  styleOverrides: cvStyleOverridesSchema.optional(),
+  cvVersionId: uuidSchema.nullable().optional(),
+  expectedRevision: z.number().int().min(1).optional(),
+});
+
+export const renderCoverLetterPdfArgsSchema = z.object({
+  coverLetterId: uuidSchema,
+  templateId: z.string().max(120).optional(),
 });
 
 export const JOB_STATUSES = [
