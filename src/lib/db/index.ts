@@ -1,0 +1,29 @@
+import { drizzle, type NodePgDatabase } from "drizzle-orm/node-postgres";
+import { Pool } from "pg";
+import { getServerEnv } from "@/lib/env";
+import { schema } from "./schema";
+
+type GlobalDbState = {
+  easycvPool?: Pool;
+  easycvDb?: NodePgDatabase<typeof schema>;
+};
+
+const globalForDb = globalThis as unknown as GlobalDbState;
+
+export function getPool(): Pool {
+  if (!globalForDb.easycvPool) {
+    globalForDb.easycvPool = new Pool({
+      connectionString: getServerEnv().DATABASE_URL,
+    });
+  }
+  return globalForDb.easycvPool;
+}
+
+export function getDb(): NodePgDatabase<typeof schema> {
+  if (!globalForDb.easycvDb) {
+    globalForDb.easycvDb = drizzle(getPool(), { schema });
+  }
+  return globalForDb.easycvDb;
+}
+
+export const db = getDb();
