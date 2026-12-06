@@ -149,7 +149,7 @@ test.describe("Milestone 7 cover letters, shared templates, and PDF export", () 
     await expect(page).toHaveURL(/\/cover-letters\/[0-9a-f-]+$/);
 
     await page.getByLabel("Company").fill("Helios Cloud");
-    await page.getByLabel("Role").fill("Staff Platform Engineer");
+    await page.getByLabel("Role", { exact: true }).fill("Staff Platform Engineer");
     await page
       .getByLabel(/Body paragraphs/i)
       .fill("Excited to contribute to Helios Cloud infrastructure.");

@@ -6,9 +6,8 @@ import {
   cvStyleOverridesSchema,
   type CvStyleOverrides,
 } from "@/lib/cv/schema";
-import { getServerEnv } from "@/lib/env";
 import { getCvVersionRow } from "@/lib/mcp/queries";
-import { renderPdf } from "@/lib/pdf";
+import { renderPdf, resolveInternalRenderBaseUrl } from "@/lib/pdf";
 import {
   checkHttpRateLimit,
   rateLimitExceededResponse,
@@ -59,14 +58,13 @@ export async function GET(
     }
   }
 
-  const env = getServerEnv();
   const rendered = await renderPdf({
     document: parsedDoc.data,
     templateId: row.templateId,
     styleOverrides,
     userId: session.user.id,
     sourceId: row.id,
-    baseUrl: env.NEXT_PUBLIC_APP_URL,
+    baseUrl: resolveInternalRenderBaseUrl(request.url),
   });
 
   const safeFileBase =

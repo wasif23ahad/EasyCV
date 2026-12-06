@@ -3,9 +3,11 @@ import { z } from "zod";
 import { auth } from "@/lib/auth";
 import { normalizeCoverLetterContent } from "@/lib/cv/cover-letter";
 import { cvStyleOverridesSchema, type CvStyleOverrides } from "@/lib/cv/schema";
-import { getServerEnv } from "@/lib/env";
 import { getCoverLetterRow, getMasterCvSnapshot } from "@/lib/mcp/queries";
-import { renderCoverLetterPdf } from "@/lib/pdf";
+import {
+  renderCoverLetterPdf,
+  resolveInternalRenderBaseUrl,
+} from "@/lib/pdf";
 import {
   checkHttpRateLimit,
   rateLimitExceededResponse,
@@ -59,14 +61,13 @@ export async function GET(
     }
   }
 
-  const env = getServerEnv();
   const rendered = await renderCoverLetterPdf({
     content,
     templateId: row.templateId,
     styleOverrides,
     userId: session.user.id,
     sourceId: row.id,
-    baseUrl: env.NEXT_PUBLIC_APP_URL,
+    baseUrl: resolveInternalRenderBaseUrl(request.url),
   });
 
   const download = new URL(request.url).searchParams.get("download") === "1";

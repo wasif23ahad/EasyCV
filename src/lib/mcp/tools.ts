@@ -30,7 +30,11 @@ import {
   type CvStyleOverrides,
 } from "@/lib/cv/schema";
 import { getTemplateOrDefault } from "@/lib/cv/templates";
-import { renderCoverLetterPdf, renderPdf } from "@/lib/pdf";
+import {
+  renderCoverLetterPdf,
+  renderPdf,
+  resolveInternalRenderBaseUrl,
+} from "@/lib/pdf";
 import * as queries from "@/lib/mcp/queries";
 import { computeJobTrackerStats } from "@/lib/jobs/stats";
 import {
@@ -676,7 +680,7 @@ export const MCP_TOOLS: readonly McpToolDefinition[] = [
         styleOverrides,
         userId: ctx.userId,
         sourceId,
-        baseUrl: ctx.appUrl,
+        baseUrl: resolveInternalRenderBaseUrl(ctx.appUrl),
       });
       const downloadUrl = `${ctx.appUrl}/api/pdf/${result.cacheKey}`;
       return {
@@ -988,7 +992,7 @@ export const MCP_TOOLS: readonly McpToolDefinition[] = [
         styleOverrides,
         userId: ctx.userId,
         sourceId: row.id,
-        baseUrl: ctx.appUrl,
+        baseUrl: resolveInternalRenderBaseUrl(ctx.appUrl),
       });
       const downloadUrl = `${ctx.appUrl}/api/pdf/${result.cacheKey}`;
       return {

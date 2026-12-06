@@ -70,7 +70,7 @@ test.describe("Milestone 6 resume import and review screen", () => {
     await page.getByRole("button", { name: "Create account" }).click();
     await expect(page).toHaveURL(/\/dashboard$/);
 
-    await page.getByRole("link", { name: "Import" }).click();
+    await page.getByRole("link", { name: "Import", exact: true }).click();
     await expect(page).toHaveURL(/\/import$/);
 
     await page.getByRole("button", { name: /Paste Resume Text/i }).click();

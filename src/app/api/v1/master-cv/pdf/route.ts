@@ -1,8 +1,7 @@
 import { headers } from "next/headers";
 import { auth } from "@/lib/auth";
-import { getServerEnv } from "@/lib/env";
 import { getMasterCvSnapshot } from "@/lib/mcp/queries";
-import { renderPdf } from "@/lib/pdf";
+import { renderPdf, resolveInternalRenderBaseUrl } from "@/lib/pdf";
 import {
   checkHttpRateLimit,
   rateLimitExceededResponse,
@@ -32,13 +31,12 @@ export async function GET(request: Request): Promise<Response> {
   const templateId = url.searchParams.get("templateId") ?? undefined;
   const download = url.searchParams.get("download") === "1";
 
-  const env = getServerEnv();
   const rendered = await renderPdf({
     document: snapshot.document,
     templateId,
     userId: session.user.id,
     sourceId: snapshot.id ?? undefined,
-    baseUrl: env.NEXT_PUBLIC_APP_URL,
+    baseUrl: resolveInternalRenderBaseUrl(request.url),
   });
 
   const nameSlug =

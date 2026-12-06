@@ -32,11 +32,16 @@ export function getServerEnv(): ServerEnv {
     return cachedEnv;
   }
 
+  const runtimePublicUrl =
+    process.env["NEXT_PUBLIC_APP_URL"] ||
+    process.env["BETTER_AUTH_URL"] ||
+    undefined;
+
   const parsed = serverEnvSchema.safeParse({
     DATABASE_URL: process.env.DATABASE_URL || undefined,
     BETTER_AUTH_SECRET: process.env.BETTER_AUTH_SECRET || undefined,
     BETTER_AUTH_URL: process.env.BETTER_AUTH_URL || undefined,
-    NEXT_PUBLIC_APP_URL: process.env.NEXT_PUBLIC_APP_URL || undefined,
+    NEXT_PUBLIC_APP_URL: runtimePublicUrl,
     REQUIRE_EMAIL_VERIFICATION:
       process.env.REQUIRE_EMAIL_VERIFICATION || undefined,
     EMAIL_FROM: process.env.EMAIL_FROM || undefined,

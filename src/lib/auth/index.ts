@@ -46,6 +46,15 @@ export const auth = betterAuth({
       });
     },
   },
+  rateLimit: {
+    enabled: true,
+    window: 60,
+    max: 60,
+    customRules: {
+      "/sign-in/email": { window: 60, max: 30 },
+      "/sign-up/email": { window: 60, max: 30 },
+    },
+  },
   plugins: [nextCookies()],
 });
 

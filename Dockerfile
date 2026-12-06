@@ -39,7 +39,9 @@ COPY --from=builder --chown=nextjs:nodejs /app/drizzle ./drizzle
 COPY --from=builder --chown=nextjs:nodejs /app/scripts/migrate.mjs ./scripts/migrate.mjs
 
 # Ensure dynamically resolved runtime externals (pdfjs-dist legacy worker,
-# mammoth, playwright) are present in the standalone runner image.
+# mammoth, playwright, drizzle-orm for scripts/migrate.mjs) are present in the
+# standalone runner image.
+COPY --from=deps --chown=nextjs:nodejs /app/node_modules/drizzle-orm ./node_modules/drizzle-orm
 COPY --from=deps --chown=nextjs:nodejs /app/node_modules/pdfjs-dist ./node_modules/pdfjs-dist
 COPY --from=deps --chown=nextjs:nodejs /app/node_modules/mammoth ./node_modules/mammoth
 COPY --from=deps --chown=nextjs:nodejs /app/node_modules/playwright ./node_modules/playwright

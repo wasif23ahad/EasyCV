@@ -151,7 +151,10 @@ test.describe("Milestone 4 MCP server and UI", () => {
     await expect(page).toHaveURL(/\/dashboard$/);
 
     // 2. Navigate to MCP settings UI and create a read-only token
-    await page.getByRole("link", { name: "MCP & Tokens" }).click();
+    await page
+      .getByRole("navigation")
+      .getByRole("link", { name: "MCP & Tokens" })
+      .click();
     await expect(page).toHaveURL(/\/settings\/mcp$/);
     await expect(
       page.getByRole("heading", { name: /MCP Server & Access Tokens/i }),
@@ -184,6 +187,7 @@ test.describe("Milestone 4 MCP server and UI", () => {
     await page.getByLabel("Token name").fill("Tailor Client");
     await page.getByRole("button", { name: "Generate token" }).click();
     await expect(banner).toBeVisible();
+    await expect(banner.locator("pre")).not.toHaveText(readOnlyToken);
     const fullToken = (await banner.locator("pre").innerText()).trim();
     expect(fullToken).not.toBe(readOnlyToken);
 
@@ -272,8 +276,8 @@ test.describe("Milestone 4 MCP server and UI", () => {
 
     await page.goto(`/versions/${savedVersionId}`);
     await expect(
-      page.getByRole("heading", { name: "Staff Role @ CloudScale" }),
-    ).toBeVisible();
+      page.getByLabel("CV version title"),
+    ).toHaveValue("Staff Role @ CloudScale");
     await expect(page.getByText(/Policy Warnings/i)).toBeVisible();
     await expect(
       page.getByRole("link", { name: /View final PDF/i }).first(),

@@ -158,7 +158,9 @@ test.describe("Milestone 5 Master CV, three-pane editor, and guest draft", () =>
       .fill("Principal Platform Engineer");
     await page.getByRole("button", { name: /Diff vs Master/i }).click();
     await expect(page.getByText(/Diff Against Master CV/i)).toBeVisible();
-    await expect(page.getByText("Principal Platform Engineer")).toBeVisible();
+    await expect(
+      page.getByText("Principal Platform Engineer").first(),
+    ).toBeVisible();
 
     // 6. Verify PDF download endpoint returns a valid PDF document
     const versionId = page.url().split("/versions/")[1];

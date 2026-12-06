@@ -128,6 +128,48 @@ async function recordPdfRenderInDb(params: {
   }
 }
 
+function isLoopbackHost(hostname: string): boolean {
+  return (
+    hostname === "127.0.0.1" || hostname === "localhost" || hostname === "::1"
+  );
+}
+
+/**
+ * Resolves the loopback URL headless Chromium should navigate to for internal
+ * `/render/*` routes, avoiding build-time inlined `NEXT_PUBLIC_*` values or
+ * unnecessary round-trips through an external reverse proxy.
+ */
+export function resolveInternalRenderBaseUrl(requestUrl?: string): string {
+  const override = process.env["INTERNAL_APP_URL"]?.trim();
+  if (override) {
+    return override.replace(/\/+$/, "");
+  }
+
+  if (requestUrl) {
+    try {
+      const parsed = new URL(requestUrl);
+      if (isLoopbackHost(parsed.hostname)) {
+        return parsed.origin;
+      }
+    } catch {
+      // Fall through to env/port lookup
+    }
+  }
+
+  const envUrl = getServerEnv().BETTER_AUTH_URL;
+  try {
+    const parsedEnv = new URL(envUrl);
+    if (isLoopbackHost(parsedEnv.hostname)) {
+      return parsedEnv.origin;
+    }
+  } catch {
+    // Fall through to local port
+  }
+
+  const port = process.env["PORT"]?.trim() || "3000";
+  return `http://127.0.0.1:${port}`;
+}
+
 export async function renderPdf(
   input: RenderPdfInput,
 ): Promise<RenderPdfResult> {
@@ -169,7 +211,9 @@ export async function renderPdf(
   }
 
   const env = getServerEnv();
-  const baseUrl = (input.baseUrl ?? env.BETTER_AUTH_URL).replace(/\/+$/, "");
+  const baseUrl = (
+    input.baseUrl ?? resolveInternalRenderBaseUrl()
+  ).replace(/\/+$/, "");
   const renderId = randomUUID();
 
   pruneExpiredRenderJobs(Date.now(), storageDir);
@@ -319,7 +363,9 @@ export async function renderCoverLetterPdf(
   }
 
   const env = getServerEnv();
-  const baseUrl = (input.baseUrl ?? env.BETTER_AUTH_URL).replace(/\/+$/, "");
+  const baseUrl = (
+    input.baseUrl ?? resolveInternalRenderBaseUrl()
+  ).replace(/\/+$/, "");
   const renderId = randomUUID();
 
   pruneExpiredRenderJobs(Date.now(), storageDir);

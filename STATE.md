@@ -23,13 +23,13 @@ This file is the live handoff log shared across all coding agents (**ZAI / ZCode
 
 | Field | Value |
 |---|---|
-| **Last Updated** | `2026-12-06 20:09 +06:00` |
+| **Last Updated** | `2026-12-06 20:40 +06:00` |
 | **Last Active Agent** | Gemini Antigravity (`Gemini 4 Neon`) |
 | **Branch** | `development` |
-| **HEAD Commit** | Milestone 9 Hardening commit (see `git log -n 1` after push to `origin/development`) |
-| **Uncommitted Changes** | None (working tree clean after Milestone 9 commit) |
-| **Active Milestone** | **All v1 Milestones (0–9) are `done`** |
-| **Verification Status** | `npm run check` (`tsc` + `eslint` + 37 test files / 137 Vitest tests): PASS; `npm run build`: PASS; `npm run test:e2e`: PASS (19 passed, 7 DB-dependent E2E tests skipped while Docker Postgres is offline) |
+| **HEAD Commit** | Post-Milestone 9 live-DB & Docker smoke-test fixes commit (see `git log -n 1`) |
+| **Uncommitted Changes** | None (working tree clean after commit/push) |
+| **Active Milestone** | **All v1 Milestones (0–9) are `done` and verified live against Docker PostgreSQL** |
+| **Verification Status** | `npm run check` (`tsc` + `eslint` + 37 test files / 137 Vitest tests): PASS; `npm run build`: PASS; `npm run test:e2e`: **26/26 PASS (0 skipped)** against live Docker Postgres; Docker `easycv-app` build + `scripts/migrate.mjs` + `/api/health`: PASS |
 
 ---
 
@@ -58,21 +58,32 @@ This file is the live handoff log shared across all coding agents (**ZAI / ZCode
 
 ## Blockers & Open Decisions
 
-1. **Docker Desktop / Postgres live smoke check (carry-over from Milestones 1, 4–9):**
-   - Start Docker Desktop and run `docker compose up -d postgres && npm run db:migrate && npm run test:e2e` to execute all 7 currently skipped live-DB E2E tests against real PostgreSQL, and optionally run `docker compose build` to verify the production Docker image end-to-end.
-2. **Release / Sync to `main`:**
-   - All v1 milestones (0–9) are complete on `development`. Review and merge `development` into `main` when ready for v1 release.
+1. **Release / Sync to `main`:**
+   - All v1 milestones (0–9), live-DB E2E suites (26/26), and Docker container build + migrations are verified and passing on `development`. Review and merge `development` into `main` when ready for v1 release.
 
 ---
 
 ## Next Actions
 
-1. Start Docker Desktop on the host, run `docker compose up -d postgres && npm run db:migrate && npm run test:e2e` to verify all 7 live-DB E2E suites against PostgreSQL, and smoke-test `docker compose build`.
-2. Review and merge `development` into `main` when ready to tag/ship EasyCV v1.
+1. Review and merge `development` into `main` when ready to tag/ship EasyCV v1.
 
 ---
 
 ## Session Log (Newest First)
+
+### 2026-12-06 20:40 +06:00 — Antigravity (`Gemini 4 Neon`)
+
+- **Branch / HEAD:** `development` @ live-DB & Docker hardening fixes commit (pushed to `origin/development`)
+- **Completed:**
+  - Verified production Docker Compose stack (`easycv-postgres-1` + `easycv-app-1`) and ran all 26 Playwright E2E tests against live PostgreSQL, uncovering and fixing 4 real production issues:
+    1. Copied `node_modules/drizzle-orm` in `Dockerfile` so `docker compose exec app node scripts/migrate.mjs` runs cleanly inside the standalone runner image.
+    2. Fixed `src/lib/auth/client.ts` to derive `baseURL` from `window.location.origin` in the browser (preventing build-time inlined `NEXT_PUBLIC_APP_URL` CORS/CSP failures on non-default domains/ports).
+    3. Added `resolveInternalRenderBaseUrl()` in `src/lib/pdf/render.ts` and bracket env lookup in `src/lib/env.ts` so Chromium PDF routes (`/api/v1/master-cv/pdf`, `/api/versions/[versionId]/pdf`, `/api/v1/cover-letters/[coverLetterId]/pdf`, and MCP PDF tools) always hit local loopback instead of build-inlined `NEXT_PUBLIC_APP_URL` or an external reverse proxy.
+    4. Aligned Better Auth `rateLimit` rules in `src/lib/auth/index.ts` (30 req/min on sign-in/sign-up) with the HTTP route limiter.
+  - Updated 4 strict/stale Playwright assertions in `tests/e2e/{cover-letters,editor,import,mcp}.spec.ts` uncovered on the first full live-DB run.
+- **Uncommitted:** None after commit/push.
+- **Checks run:** `npm run check`: pass (`37/37` files, `137/137` tests); `npm run build`: pass; `npm run test:e2e`: **26/26 passed (0 skipped)** against live Docker Postgres; `docker compose up -d --build` + `docker compose exec app node scripts/migrate.mjs` + `/api/health`: pass.
+- **Stopped at:** All v1 milestones (0–9), Docker container stack, and all 26/26 live-DB E2E suites verified passing on `development`.
 
 ### 2026-12-06 20:09 +06:00 — Antigravity (`Gemini 4 Neon`)
 
