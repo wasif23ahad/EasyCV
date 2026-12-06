@@ -11,7 +11,7 @@ tick the checklists, and update the "Status" table after each milestone is pushe
 | 1. Foundation | done | Next.js/Tailwind/shadcn scaffold, Drizzle schema + `0000_flashy_alice.sql`, Better Auth, Docker Compose, `no-ai`/`boundaries` tests, `npm run check` + `build` + Playwright E2E passing (1 DB-dependent auth E2E skipped and `db:migrate` pending Docker Desktop startup) |
 | 2. CV domain core | done | Pure TS `src/lib/cv/*` implemented with Zod + JSON Schema, policy v1, validation, keywords, scoring, Markdown/plain-text rendering, 12 templates across 4 primitives, and full Vitest suite |
 | 3. Rendering | done | Shared `src/components/cv/*` 4-layout & 11-section renderers, 8 self-hosted SIL OFL `@fontsource` fonts + `@page` print CSS, `<CvPaginatedPreview />` block-height pagination + "View final PDF" CTA, `renderPdf()` + concurrency-2 Chromium queue + SHA-256 disk cache + signed 2-min `/render/cv/[renderId]` route, and Playwright golden 1-page/2-page PDF + ATS reading-order E2E suite |
-| 4. MCP server | not started | |
+| 4. MCP server | done | Stateless Streamable HTTP `POST /mcp` (`@modelcontextprotocol/server` 2.4.0, spec 2026-07-28), SHA-256 `ecv_` bearer tokens + 9 scopes + per-token rate limiting + audit logging, all 16 tools + `easycv://policies/cv-writing` resource + `tailor-cv` prompt, token/audit/client-snippets UI (`/settings/mcp`), dashboard with AI-tailored badges & read-only version viewer (`/versions/[versionId]`), `packages/easycv-mcp` stdio bridge, and unit + Playwright MCP SDK E2E tests (live DB E2E pending Docker Desktop Postgres) |
 | 5. Master CV and editor | not started | |
 | 6. Import | not started | |
 | 7. Cover letters | not started | |
@@ -198,13 +198,13 @@ the revision it supports, since the transport and auth design are the same.
 
 ### Milestone 4: MCP server
 
-- [ ] Token management UI
-- [ ] `POST /mcp` endpoint with bearer-token auth and scopes
-- [ ] All tools from the MCP design section
-- [ ] Audit log UI
-- [ ] `easycv-mcp` stdio bridge package
-- [ ] Client snippets
-- [ ] Minimal dashboard with a read-only version view
+- [x] Token management UI
+- [x] `POST /mcp` endpoint with bearer-token auth and scopes
+- [x] All tools from the MCP design section
+- [x] Audit log UI
+- [x] `easycv-mcp` stdio bridge package
+- [x] Client snippets
+- [x] Minimal dashboard with a read-only version view
 
 ### Milestone 5: Master CV and editor
 

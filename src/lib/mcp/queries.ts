@@ -1,0 +1,726 @@
+/**
+ * Database access for the MCP server. Tools stay thin: every read and write
+ * lives here so the web app and the MCP server share one set of queries.
+ *
+ * All user-scoped queries filter by `userId` — a token never reaches another
+ * account's rows.
+ */
+
+import { and, desc, eq, isNull, sql } from "drizzle-orm";
+import { db } from "@/lib/db";
+import {
+  coverLetter,
+  cvVersion,
+  job,
+  jobDocument,
+  masterCv,
+  mcpAuditLog,
+  mcpToken,
+  user,
+} from "@/lib/db/schema";
+import {
+  cvDocumentSchema,
+  createEmptyCvDocument,
+  type CvDocument,
+} from "@/lib/cv/schema";
+import { generateMcpToken } from "@/lib/mcp/tokens";
+import { parseMcpScopes } from "@/lib/mcp/scopes";
+import type { McpAuditStatus } from "@/lib/mcp/audit";
+
+// ---------------------------------------------------------------------------
+// Tokens
+// ---------------------------------------------------------------------------
+
+export interface CreatedMcpToken {
+  id: string;
+  name: string;
+  tokenPrefix: string;
+  scopes: string[];
+  createdAt: Date;
+  expiresAt: Date | null;
+  /** Full token, returned exactly once by the creation API. */
+  token: string;
+}
+
+export async function createMcpToken(input: {
+  userId: string;
+  name: string;
+  scopes: unknown;
+  expiresAt?: Date | null;
+}): Promise<CreatedMcpToken> {
+  const generated = generateMcpToken();
+  const scopes = parseMcpScopes(input.scopes);
+  const rows = await db
+    .insert(mcpToken)
+    .values({
+      userId: input.userId,
+      name: input.name,
+      tokenPrefix: generated.tokenPrefix,
+      tokenHash: generated.tokenHash,
+      scopes,
+      expiresAt: input.expiresAt ?? null,
+    })
+    .returning();
+  const row = rows[0];
+  if (!row) {
+    throw new Error("Failed to create MCP token: insert returned no row.");
+  }
+
+  return {
+    id: row.id,
+    name: row.name,
+    tokenPrefix: row.tokenPrefix,
+    scopes: row.scopes,
+    createdAt: row.createdAt,
+    expiresAt: row.expiresAt,
+    token: generated.token,
+  };
+}
+
+export interface McpTokenRecord {
+  id: string;
+  userId: string;
+  name: string;
+  tokenPrefix: string;
+  tokenHash: string;
+  scopes: string[];
+  lastUsedAt: Date | null;
+  expiresAt: Date | null;
+  revokedAt: Date | null;
+  createdAt: Date;
+}
+
+export async function findMcpTokenByHash(
+  tokenHash: string,
+): Promise<McpTokenRecord | null> {
+  const [row] = await db
+    .select()
+    .from(mcpToken)
+    .where(and(eq(mcpToken.tokenHash, tokenHash), isNull(mcpToken.revokedAt)))
+    .limit(1);
+  return row ?? null;
+}
+
+export interface McpTokenListItem {
+  id: string;
+  name: string;
+  tokenPrefix: string;
+  scopes: string[];
+  lastUsedAt: string | null;
+  expiresAt: string | null;
+  revokedAt: string | null;
+  createdAt: string;
+}
+
+export async function listMcpTokens(userId: string): Promise<McpTokenListItem[]> {
+  const rows = await db
+    .select()
+    .from(mcpToken)
+    .where(eq(mcpToken.userId, userId))
+    .orderBy(desc(mcpToken.createdAt));
+
+  return rows.map((row) => ({
+    id: row.id,
+    name: row.name,
+    tokenPrefix: row.tokenPrefix,
+    scopes: row.scopes,
+    lastUsedAt: row.lastUsedAt?.toISOString() ?? null,
+    expiresAt: row.expiresAt?.toISOString() ?? null,
+    revokedAt: row.revokedAt?.toISOString() ?? null,
+    createdAt: row.createdAt.toISOString(),
+  }));
+}
+
+export async function revokeMcpToken(
+  userId: string,
+  tokenId: string,
+): Promise<boolean> {
+  const result = await db
+    .update(mcpToken)
+    .set({ revokedAt: new Date() })
+    .where(
+      and(
+        eq(mcpToken.id, tokenId),
+        eq(mcpToken.userId, userId),
+        isNull(mcpToken.revokedAt),
+      ),
+    )
+    .returning({ id: mcpToken.id });
+  return result.length > 0;
+}
+
+export async function touchMcpTokenLastUsed(tokenId: string): Promise<void> {
+  try {
+    await db
+      .update(mcpToken)
+      .set({ lastUsedAt: new Date() })
+      .where(eq(mcpToken.id, tokenId));
+  } catch (error) {
+    console.error(
+      "[mcp] failed to update lastUsedAt:",
+      error instanceof Error ? error.message : error,
+    );
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Audit log
+// ---------------------------------------------------------------------------
+
+export async function writeAuditRow(input: {
+  userId: string;
+  mcpTokenId: string | null;
+  toolName: string;
+  status: McpAuditStatus;
+  summary: string | null;
+  durationMs: number | null;
+}): Promise<void> {
+  await db.insert(mcpAuditLog).values({
+    userId: input.userId,
+    mcpTokenId: input.mcpTokenId,
+    toolName: input.toolName,
+    status: input.status,
+    summary: input.summary,
+    durationMs: input.durationMs,
+  });
+}
+
+export interface McpAuditListItem {
+  id: string;
+  toolName: string;
+  status: string;
+  summary: string | null;
+  durationMs: number | null;
+  createdAt: string;
+}
+
+export async function listRecentAuditLogs(
+  userId: string,
+  limit = 25,
+): Promise<McpAuditListItem[]> {
+  const rows = await db
+    .select()
+    .from(mcpAuditLog)
+    .where(eq(mcpAuditLog.userId, userId))
+    .orderBy(desc(mcpAuditLog.createdAt))
+    .limit(limit);
+
+  return rows.map((row) => ({
+    id: row.id,
+    toolName: row.toolName,
+    status: row.status,
+    summary: row.summary,
+    durationMs: row.durationMs,
+    createdAt: row.createdAt.toISOString(),
+  }));
+}
+
+// ---------------------------------------------------------------------------
+// Master CV
+// ---------------------------------------------------------------------------
+
+export interface MasterCvSnapshot {
+  id: string | null;
+  document: CvDocument;
+  revision: number;
+  updatedAt: Date | null;
+}
+
+export async function getMasterCvSnapshot(
+  userId: string,
+): Promise<MasterCvSnapshot> {
+  const [row] = await db
+    .select()
+    .from(masterCv)
+    .where(eq(masterCv.userId, userId))
+    .limit(1);
+
+  if (!row) {
+    return { id: null, document: createEmptyCvDocument(), revision: 0, updatedAt: null };
+  }
+
+  const parsed = cvDocumentSchema.safeParse(row.document);
+  if (!parsed.success) {
+    throw new Error(
+      `Stored Master CV does not match schema v${row.schemaVersion}; re-save it from the editor.`,
+    );
+  }
+  return {
+    id: row.id,
+    document: parsed.data,
+    revision: row.revision,
+    updatedAt: row.updatedAt,
+  };
+}
+
+export interface SavedMasterCv extends MasterCvSnapshot {
+  created: boolean;
+}
+
+/**
+ * Replace or merge the Master CV document. Merge keeps existing entries and
+ * adds new ones; an incoming entry with an existing id replaces that entry.
+ */
+export async function saveMasterCvDocument(input: {
+  userId: string;
+  document: CvDocument;
+  mode: "replace" | "merge";
+}): Promise<SavedMasterCv> {
+  const existing = await getMasterCvSnapshot(input.userId);
+  const nextDocument =
+    input.mode === "merge" && existing.id
+      ? mergeCvDocuments(existing.document, input.document)
+      : input.document;
+
+  if (existing.id) {
+    const rows = await db
+      .update(masterCv)
+      .set({
+        document: nextDocument as unknown as Record<string, unknown>,
+        revision: existing.revision + 1,
+        updatedAt: new Date(),
+      })
+      .where(eq(masterCv.id, existing.id))
+      .returning();
+    const row = rows[0];
+    if (!row) {
+      throw new Error("Failed to update Master CV: update returned no row.");
+    }
+    return {
+      id: row.id,
+      document: nextDocument,
+      revision: row.revision,
+      updatedAt: row.updatedAt,
+      created: false,
+    };
+  }
+
+  const rows = await db
+    .insert(masterCv)
+    .values({
+      userId: input.userId,
+      document: nextDocument as unknown as Record<string, unknown>,
+    })
+    .returning();
+  const row = rows[0];
+  if (!row) {
+    throw new Error("Failed to create Master CV: insert returned no row.");
+  }
+  return {
+    id: row.id,
+    document: nextDocument,
+    revision: row.revision,
+    updatedAt: row.updatedAt,
+    created: true,
+  };
+}
+
+export function mergeCvDocuments(
+  base: CvDocument,
+  incoming: CvDocument,
+): CvDocument {
+  const mergedBasics: CvDocument["basics"] = { ...base.basics };
+  for (const [key, value] of Object.entries(incoming.basics)) {
+    if (Array.isArray(value) && value.length === 0) {
+      continue;
+    }
+    if (value !== undefined && value !== null && value !== "") {
+      (mergedBasics as Record<string, unknown>)[key] = value;
+    }
+  }
+
+  const baseTypes = new Set(base.sections.map((s) => s.type));
+  const mergedSections: CvDocument["sections"] = base.sections.map((s) => ({ ...s }));
+
+  for (const incomingSection of incoming.sections) {
+    const index = mergedSections.findIndex((s) => s.type === incomingSection.type);
+    if (index === -1) {
+      mergedSections.push({ ...incomingSection });
+      continue;
+    }
+    const target = mergedSections[index];
+    if (!target) {
+      continue;
+    }
+    if ("visible" in incomingSection) target.visible = incomingSection.visible;
+    // Merge only ever mixes entries of the same section type, so the per-type
+    // entry shapes agree; TS cannot see this through the discriminated union.
+    const incomingEntries = incomingSection.entries as typeof target.entries;
+    const incomingById = new Map(incomingEntries.map((e) => [e.id, e]));
+    const existingIds = new Set(target.entries.map((t) => t.id));
+    const kept = target.entries.map((e) => incomingById.get(e.id) ?? e);
+    const appended = incomingEntries.filter((e) => !existingIds.has(e.id));
+    target.entries = [...kept, ...appended] as typeof target.entries;
+  }
+
+  // Preserve base order for known types, appending new sections at the end.
+  const ordered = mergedSections.filter((s) => baseTypes.has(s.type));
+  const appended = mergedSections.filter((s) => !baseTypes.has(s.type));
+
+  return {
+    schemaVersion: base.schemaVersion,
+    basics: mergedBasics,
+    sections: [...ordered, ...appended],
+  };
+}
+
+// ---------------------------------------------------------------------------
+// CV versions
+// ---------------------------------------------------------------------------
+
+export type CvVersionRow = typeof cvVersion.$inferSelect;
+
+export async function findCvVersionByClientRequestId(
+  userId: string,
+  clientRequestId: string,
+): Promise<CvVersionRow | null> {
+  const [row] = await db
+    .select()
+    .from(cvVersion)
+    .where(
+      and(
+        eq(cvVersion.userId, userId),
+        eq(cvVersion.clientRequestId, clientRequestId),
+      ),
+    )
+    .limit(1);
+  return row ?? null;
+}
+
+export async function insertCvVersion(input: {
+  userId: string;
+  title: string;
+  document: CvDocument;
+  templateId: string;
+  styleConfig?: Record<string, unknown> | null;
+  origin: "user" | "ai";
+  policyVersion: string | null;
+  validationWarnings: unknown[] | null;
+  scoreSnapshot: Record<string, unknown> | null;
+  targetJobTitle: string | null;
+  targetCompany: string | null;
+  clientRequestId: string | null;
+}): Promise<CvVersionRow> {
+  const rows = await db
+    .insert(cvVersion)
+    .values({
+      userId: input.userId,
+      title: input.title,
+      document: input.document as unknown as Record<string, unknown>,
+      templateId: input.templateId,
+      styleConfig: input.styleConfig ?? null,
+      origin: input.origin,
+      policyVersion: input.policyVersion,
+      validationWarnings: input.validationWarnings,
+      scoreSnapshot: input.scoreSnapshot,
+      targetJobTitle: input.targetJobTitle,
+      targetCompany: input.targetCompany,
+      clientRequestId: input.clientRequestId,
+    })
+    .returning();
+  const row = rows[0];
+  if (!row) {
+    throw new Error("Failed to create CV version: insert returned no row.");
+  }
+  return row;
+}
+
+export async function listCvVersions(
+  userId: string,
+  limit = 50,
+): Promise<CvVersionRow[]> {
+  return db
+    .select()
+    .from(cvVersion)
+    .where(eq(cvVersion.userId, userId))
+    .orderBy(desc(cvVersion.createdAt))
+    .limit(limit);
+}
+
+export async function getCvVersionRow(
+  userId: string,
+  versionId: string,
+): Promise<CvVersionRow | null> {
+  const [row] = await db
+    .select()
+    .from(cvVersion)
+    .where(and(eq(cvVersion.userId, userId), eq(cvVersion.id, versionId)))
+    .limit(1);
+  return row ?? null;
+}
+
+export interface CvVersionPatch {
+  title?: string;
+  document?: CvDocument;
+  templateId?: string;
+  styleConfig?: Record<string, unknown> | null;
+  validationWarnings?: unknown[] | null;
+  scoreSnapshot?: Record<string, unknown> | null;
+}
+
+export async function updateCvVersionRow(
+  userId: string,
+  versionId: string,
+  patch: CvVersionPatch,
+): Promise<CvVersionRow> {
+  const current = await getCvVersionRow(userId, versionId);
+  if (!current) {
+    throw new Error("CV version not found.");
+  }
+
+  const rows = await db
+    .update(cvVersion)
+    .set({
+      ...(patch.title !== undefined ? { title: patch.title } : {}),
+      ...(patch.document !== undefined
+        ? { document: patch.document as unknown as Record<string, unknown> }
+        : {}),
+      ...(patch.templateId !== undefined ? { templateId: patch.templateId } : {}),
+      ...(patch.styleConfig !== undefined ? { styleConfig: patch.styleConfig } : {}),
+      ...(patch.validationWarnings !== undefined
+        ? { validationWarnings: patch.validationWarnings }
+        : {}),
+      ...(patch.scoreSnapshot !== undefined
+        ? { scoreSnapshot: patch.scoreSnapshot }
+        : {}),
+      revision: current.revision + 1,
+      updatedAt: new Date(),
+    })
+    .where(and(eq(cvVersion.userId, userId), eq(cvVersion.id, versionId)))
+    .returning();
+  const row = rows[0];
+  if (!row) {
+    throw new Error("Failed to update CV version: update returned no row.");
+  }
+  return row;
+}
+
+// ---------------------------------------------------------------------------
+// Cover letters (minimal v1 storage; formal builder arrives in milestone 7)
+// ---------------------------------------------------------------------------
+
+export type CoverLetterRow = typeof coverLetter.$inferSelect;
+
+export async function findCoverLetterByClientRequestId(
+  userId: string,
+  clientRequestId: string,
+): Promise<CoverLetterRow | null> {
+  const [row] = await db
+    .select()
+    .from(coverLetter)
+    .where(
+      and(
+        eq(coverLetter.userId, userId),
+        eq(coverLetter.clientRequestId, clientRequestId),
+      ),
+    )
+    .limit(1);
+  return row ?? null;
+}
+
+export async function insertCoverLetter(input: {
+  userId: string;
+  title: string;
+  content: Record<string, unknown>;
+  cvVersionId: string | null;
+  origin: "user" | "ai";
+  clientRequestId: string | null;
+}): Promise<CoverLetterRow> {
+  const rows = await db
+    .insert(coverLetter)
+    .values({
+      userId: input.userId,
+      title: input.title,
+      content: input.content,
+      cvVersionId: input.cvVersionId,
+      origin: input.origin,
+      clientRequestId: input.clientRequestId,
+    })
+    .returning();
+  const row = rows[0];
+  if (!row) {
+    throw new Error("Failed to create cover letter: insert returned no row.");
+  }
+  return row;
+}
+
+export async function getCoverLetterRow(
+  userId: string,
+  coverLetterId: string,
+): Promise<CoverLetterRow | null> {
+  const [row] = await db
+    .select()
+    .from(coverLetter)
+    .where(
+      and(eq(coverLetter.userId, userId), eq(coverLetter.id, coverLetterId)),
+    )
+    .limit(1);
+  return row ?? null;
+}
+
+// ---------------------------------------------------------------------------
+// Jobs (minimal v1 storage; full tracker arrives in milestone 8)
+// ---------------------------------------------------------------------------
+
+export type JobRow = typeof job.$inferSelect;
+
+export async function getJobRow(userId: string, jobId: string): Promise<JobRow | null> {
+  const [row] = await db
+    .select()
+    .from(job)
+    .where(and(eq(job.userId, userId), eq(job.id, jobId)))
+    .limit(1);
+  return row ?? null;
+}
+
+export async function insertJobRow(input: {
+  userId: string;
+  company: string;
+  role: string;
+  status: string;
+  location: string | null;
+  url: string | null;
+  salaryRange: string | null;
+  description: string | null;
+  notes: string | null;
+  appliedAt: Date | null;
+}): Promise<JobRow> {
+  const rows = await db
+    .insert(job)
+    .values({
+      userId: input.userId,
+      company: input.company,
+      role: input.role,
+      status: input.status,
+      location: input.location,
+      url: input.url,
+      salaryRange: input.salaryRange,
+      description: input.description,
+      notes: input.notes,
+      appliedAt: input.appliedAt,
+    })
+    .returning();
+  const row = rows[0];
+  if (!row) {
+    throw new Error("Failed to create job: insert returned no row.");
+  }
+  return row;
+}
+
+export async function updateJobRow(
+  userId: string,
+  jobId: string,
+  patch: Partial<{
+    company: string;
+    role: string;
+    status: string;
+    location: string | null;
+    url: string | null;
+    salaryRange: string | null;
+    description: string | null;
+    notes: string | null;
+    appliedAt: Date | null;
+  }>,
+): Promise<JobRow> {
+  const rows = await db
+    .update(job)
+    .set({ ...patch, updatedAt: new Date() })
+    .where(and(eq(job.userId, userId), eq(job.id, jobId)))
+    .returning();
+  const row = rows[0];
+  if (!row) {
+    throw new Error("Job not found.");
+  }
+  return row;
+}
+
+export async function listJobRows(
+  userId: string,
+  options?: { status?: string; limit?: number },
+): Promise<JobRow[]> {
+  const where = options?.status
+    ? and(eq(job.userId, userId), eq(job.status, options.status))
+    : eq(job.userId, userId);
+  return db
+    .select()
+    .from(job)
+    .where(where)
+    .orderBy(desc(job.updatedAt))
+    .limit(options?.limit ?? 100);
+}
+
+export async function linkJobDocument(input: {
+  jobId: string;
+  cvVersionId: string | null;
+  coverLetterId: string | null;
+}): Promise<void> {
+  if (!input.cvVersionId && !input.coverLetterId) {
+    return;
+  }
+  const existing = await db
+    .select({ cvVersionId: jobDocument.cvVersionId, coverLetterId: jobDocument.coverLetterId })
+    .from(jobDocument)
+    .where(eq(jobDocument.jobId, input.jobId));
+  const hasSameLink = existing.some(
+    (link) =>
+      (link.cvVersionId ?? null) === (input.cvVersionId ?? null) &&
+      (link.coverLetterId ?? null) === (input.coverLetterId ?? null),
+  );
+  if (hasSameLink) {
+    return;
+  }
+  await db.insert(jobDocument).values({
+    jobId: input.jobId,
+    cvVersionId: input.cvVersionId,
+    coverLetterId: input.coverLetterId,
+  });
+}
+
+// ---------------------------------------------------------------------------
+// Account summary
+// ---------------------------------------------------------------------------
+
+export interface McpAccountSummary {
+  hasMasterCv: boolean;
+  cvVersionCount: number;
+  coverLetterCount: number;
+  jobCount: number;
+}
+
+export async function getAccountSummary(
+  userId: string,
+): Promise<McpAccountSummary> {
+  const [master] = await db
+    .select({ id: masterCv.id })
+    .from(masterCv)
+    .where(eq(masterCv.userId, userId))
+    .limit(1);
+  const [versions] = await db
+    .select({ count: sql<number>`count(*)::int` })
+    .from(cvVersion)
+    .where(eq(cvVersion.userId, userId));
+  const [letters] = await db
+    .select({ count: sql<number>`count(*)::int` })
+    .from(coverLetter)
+    .where(eq(coverLetter.userId, userId));
+  const [jobs] = await db
+    .select({ count: sql<number>`count(*)::int` })
+    .from(job)
+    .where(eq(job.userId, userId));
+
+  return {
+    hasMasterCv: Boolean(master),
+    cvVersionCount: versions?.count ?? 0,
+    coverLetterCount: letters?.count ?? 0,
+    jobCount: jobs?.count ?? 0,
+  };
+}
+
+export async function getUserName(userId: string): Promise<string | null> {
+  const [row] = await db
+    .select({ name: user.name })
+    .from(user)
+    .where(eq(user.id, userId))
+    .limit(1);
+  return row?.name ?? null;
+}

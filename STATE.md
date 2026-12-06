@@ -23,13 +23,13 @@ This file is the live handoff log shared across all coding agents (**ZAI / ZCode
 
 | Field | Value |
 |---|---|
-| **Last Updated** | `2026-12-06 14:25 +06:00` |
-| **Last Active Agent** | Gemini Antigravity (`Gemini 4 Carbon`) |
+| **Last Updated** | `2026-12-06 18:15 +06:00` |
+| **Last Active Agent** | Gemini Antigravity (`Gemini 4 Neon`) |
 | **Branch** | `development` |
-| **HEAD Commit** | Milestone 3 Rendering commit (see `git log -n 1` after push to `origin/development`) |
-| **Uncommitted Changes** | None (working tree clean after Milestone 3 commit) |
-| **Active Milestone** | **Milestone 4: MCP server** (`not started` — **Milestones 0, 1, 2, and 3 are `done`**) |
-| **Verification Status** | `npm run check` (`tsc` + `eslint` + 16 test files / 50 Vitest tests): PASS; `npm run build`: PASS; `npm run test:e2e`: PASS (8 passed, 1 DB-dependent auth E2E skipped while Docker Postgres is offline) |
+| **HEAD Commit** | Milestone 4 MCP server commit (see `git log -n 1` after push to `origin/development`) |
+| **Uncommitted Changes** | None (working tree clean after Milestone 4 commit) |
+| **Active Milestone** | **Milestone 5: Master CV and editor** (`not started` — **Milestones 0, 1, 2, 3, and 4 are `done`**) |
+| **Verification Status** | `npm run check` (`tsc` + `eslint` + 25 test files / 88 Vitest tests): PASS; `npm run build`: PASS; `npm run test:e2e`: PASS (10 passed, 2 DB-dependent auth/MCP SDK E2E tests skipped while Docker Postgres is offline) |
 
 ---
 
@@ -38,57 +38,76 @@ This file is the live handoff log shared across all coding agents (**ZAI / ZCode
 - **Completed:**
   - **Phase 0 (`Study FlowCV with REA`)**: Done (`docs/research/flowcv-spec.md`, `docs/research/decisions.md`).
   - **Milestone 1 (`Foundation`)**: Done (`9964218`).
-  - **Milestone 2 (`CV domain core`)**: Done (`003e332` / PR #5 `02e77da` — pure-TS `src/lib/cv/*` with 12 templates across 4 primitives, policy v1, validation, keywords, scoring, Markdown/plain-text rendering).
-  - **Milestone 3 (`Rendering`)**: Done:
-    - Self-hosted all 8 SIL OFL `@fontsource/*` font families (`inter`, `source-sans-3`, `ibm-plex-sans`, `plus-jakarta-sans`, `source-serif-4`, `libre-baskerville`, `merriweather`, `jetbrains-mono`) in `src/components/cv/cv-fonts.ts` + `src/app/layout.tsx`, with print `@media print` / `break-inside: avoid` rules in `src/app/globals.css`.
-    - Shared CV React components in `src/components/cv/` (`inline-text.tsx`, `section-blocks.tsx`, `cv-theme.ts`, `cv-document-renderer.tsx`, `cv-paginated-preview.tsx`, `index.ts`, `cv-render.test.ts`) implementing all 4 layout primitives (`classic`, `header-two-column`, `sidebar-left`, `sidebar-right`) with DOM reading order preserved even on `sidebar-left`, XSS-safe inline formatting, off-screen block-height pagination without splitting entries, and `"View final PDF"` CTA.
-    - Headless Chromium PDF pipeline in `src/lib/pdf/` (`token.ts`, `queue.ts`, `cache.ts`, `inspect.ts`, `render.ts`, `index.ts`, plus unit tests `token.test.ts`, `queue.test.ts`, `cache.test.ts`, `inspect.test.ts`) with 2-minute HMAC-SHA256 signed render tokens, concurrency-2 limiter, canonical SHA-256 cache (`storage/pdfs/`), Skia `/ToUnicode` CMap + content-stream text/page inspector, and chrome-less `/render/cv/[renderId]` route (`src/app/render/cv/[renderId]/page.tsx`).
-    - Playwright golden PDF regression & paginated preview E2E suite in `tests/e2e/rendering.spec.ts` verifying 404 token rejection, 1-page (`classic-clean` & `harbor-rail`) and 2-page (`alder-serif`) page counts, cache hits, ATS text extraction reading order, and non-splitting live preview page frames.
+  - **Milestone 2 (`CV domain core`)**: Done (`003e332`).
+  - **Milestone 3 (`Rendering`)**: Done (`651ae42`).
+  - **Milestone 4 (`MCP server`)**: Done (started by ZCode/GLM, reviewed, bug-fixed, finished, and verified by Antigravity):
+    - **SDK line:** Uses official v2 packages `@modelcontextprotocol/server` (`^2.4.0`, dependency) and `@modelcontextprotocol/client` (`^2.4.0`, devDependency), targeting MCP spec `2026-07-28` with stateless legacy fallback for 2025-era clients. `tests/architecture/boundaries.test.ts` continues to enforce `@modelcontextprotocol/*` imports inside `src/lib/mcp/` and `src/app/mcp/` only.
+    - **MCP Core (`src/lib/mcp/`):** `scopes.ts`, `tokens.ts` (`ecv_` + 32 random bytes, SHA-256 stored), `rate-limit.ts` (per-token-hash fixed window returning `429` + `Retry-After`), `audit.ts`, `schemas.ts`, `queries.ts` (all user-scoped DB access + fixed `mergeCvDocuments`), `snippets.ts` (ZCode/HTTP, Claude Desktop/stdio, Cursor, curl config builders), `tools.ts` (all 16 planned tools in deterministic order, ownership checks, template/style inheritance on `render_cv_pdf`), `server.ts` (bearer auth gate + per-request scoped `McpServer` factory + `easycv://policies/cv-writing` resource + `tailor-cv` prompt), and full unit tests (`scopes.test.ts`, `tokens.test.ts`, `rate-limit.test.ts`, `queries.test.ts`, `snippets.test.ts`, `tools.test.ts`, `server.test.ts`, `tailor-flow.test.ts`).
+    - **HTTP Routes:** `POST /mcp` (`src/app/mcp/route.ts`, `405` on GET/DELETE), `/api/mcp-tokens` (`GET`/`POST`/`DELETE` with UUID validation), `/api/mcp-audit` (`GET`), `/api/pdf/[cacheKey]` (`GET`), and `/api/versions/[versionId]/pdf` (`GET`).
+    - **UI:** Updated `src/app/(app)/layout.tsx` nav, upgraded `/dashboard` (`src/app/(app)/dashboard/page.tsx`) with account metrics and CV version cards (`Tailored via MCP` origin badge, warning badges, score summary), built `/settings/mcp` (`src/app/(app)/settings/mcp/page.tsx` + `src/components/mcp/mcp-settings-client.tsx`) with token creation/revocation, one-time token banner, tabbed client config snippets, and refreshable audit log table, and built read-only `/versions/[versionId]` (`src/app/(app)/versions/[versionId]/page.tsx`) with score cards, policy warnings banner, `<CvPaginatedPreview />`, and `"View final PDF"`.
+    - **Stdio Bridge (`packages/easycv-mcp/`):** Zero-dependency Node ESM stdio-to-HTTP bridge (`bin/easycv-mcp.mjs`, `src/bridge.mjs`, `src/bridge.d.mts`, `src/bridge.test.ts`, `package.json`, `README.md`) forwarding `EASYCV_API_KEY` + `EASYCV_URL` to `POST /mcp`.
+    - **E2E (`tests/e2e/mcp.spec.ts`):** Verifies `401`/`405` MCP HTTP protections and session guards unconditionally, plus a full official `@modelcontextprotocol/client` (`Client` + `StreamableHTTPClientTransport`) end-to-end tailor, scoping, UI, audit-log, and `429` rate-limit test whenever PostgreSQL is running.
 - **Git-ignored local files (`research/`, never commit):** Phase 0 FlowCV captures and REA helper scripts.
 
 ---
 
 ## Blockers & Open Decisions
 
-1. **Docker Desktop / Postgres live smoke check (carry-over from Milestone 1):**
-   - Start Docker Desktop and run `docker compose up -d postgres && npm run db:migrate && npm run test:e2e` before or during Milestone 4 so live DB persistence tests (Better Auth + MCP token/version/audit tables) run against PostgreSQL.
-2. **No code blockers for Milestone 4:** CV domain schemas, validation, scoring, Markdown/plain-text rendering, and `renderPdf()` are all ready to wire into `src/lib/mcp/` and `POST /mcp`.
+1. **Docker Desktop / Postgres live smoke check (carry-over from Milestones 1 & 4):**
+   - Start Docker Desktop and run `docker compose up -d postgres && npm run db:migrate && npm run test:e2e` to execute the 2 currently skipped live-DB E2E tests (Better Auth sign-up/sign-in and full MCP SDK client + UI + audit log + rate-limit flow) against real PostgreSQL.
+2. **No code blockers for Milestone 5:** Shared CV domain (`src/lib/cv/`), shared `<CvPaginatedPreview />` (`src/components/cv/`), PDF pipeline (`src/lib/pdf/`), and DB queries (`src/lib/mcp/queries.ts`) are all in place for the three-pane editor.
 
 ---
 
 ## Next Actions
 
-1. Begin **Milestone 4: MCP server** (`docs/plan.md` lines 199–208 & 250–331):
-   - Install `@modelcontextprotocol/sdk` (restricted strictly to `src/lib/mcp/` and `src/app/mcp/` per `tests/architecture/boundaries.test.ts`).
-   - Implement `ecv_` bearer token hashing (SHA-256), scope checks (`master:read|write`, `versions:read|write`, `cover_letters:read|write`, `jobs:read|write`, `pdf:read`), rate limiting, and audit logging.
-   - Build `POST /mcp` stateless Streamable HTTP endpoint exposing scoped `tools/list`, all v1 tools, resource `easycv://policies/cv-writing`, and prompt `tailor-cv`.
-   - Build token management UI, audit log UI, client config snippets, minimal dashboard with read-only CV version view, and `packages/easycv-mcp` stdio bridge package.
-   - Add automated MCP SDK client E2E/integration tests (`docs/plan.md` line 352) and verify `npm run check` + `npm run test:e2e`.
+1. Begin **Milestone 5: Master CV and editor** (`docs/plan.md` lines 209–220):
+   - Build authenticated Master CV & CV version CRUD REST endpoints (with optimistic concurrency revision check) and guest draft localStorage -> sign-up migration flow.
+   - Build the three-pane editor (section rail, entry editor with undo/redo and drag-and-drop reordering, live `<CvPaginatedPreview />` + Design panel for templates/fonts/margins/accent color).
+   - Add `"New version from Master CV"`, field-level diff view against Master CV (`sourceEntryId` comparison), and one-click PDF download.
+   - Add unit + Playwright E2E tests, verify `npm run check` and `npm run test:e2e`, update `docs/plan.md` and `STATE.md`, and push to `origin/development`.
 
 ---
 
 ## Session Log (Newest First)
 
-### 2026-12-06 14:25 +06:00 — Antigravity (`Gemini 4 Carbon`)
-- **Branch / HEAD:** `development` @ Milestone 3 commit (pushed to `origin/development`)
+### 2026-12-06 18:15 +06:00 — Antigravity (`Gemini 4 Neon`)
+- **Branch / HEAD:** `development` @ Milestone 4 commit (pushed to `origin/development`)
 - **Completed:**
-  - Implemented `src/components/cv/*` (8 self-hosted SIL OFL `@fontsource` fonts, 4 layout primitives, 11 section renderers, `<CvPaginatedPreview />` block-height pagination + `"View final PDF"` CTA) and print CSS in `src/app/globals.css`.
-  - Implemented `src/lib/pdf/*` (`renderPdf()`, concurrency-2 Playwright Chromium queue, SHA-256 content+template+style+rendererVersion disk cache, 2-minute HMAC token signing, and `inspectPdf()` CMap text/page-count inspector) + signed chrome-less `/render/cv/[renderId]` route.
-  - Added 5 unit test suites (`token.test.ts`, `queue.test.ts`, `cache.test.ts`, `inspect.test.ts`, `cv-render.test.ts`) and Playwright golden PDF regression + preview pagination E2E suite (`tests/e2e/rendering.spec.ts`).
-  - Updated `docs/plan.md` (Milestone 3 marked `done`) and `STATE.md`.
+  - Fixed all 5 ESLint errors in ZCode's Milestone 4 core (`src/lib/mcp/tools.ts`, `src/lib/mcp/server.test.ts`) and resolved 4 bugs found on review (`mergeCvDocuments` entry append & empty-array preservation, `render_cv_pdf` template/style inheritance & cross-user ownership checks, `pdf_render` DB persistence on disk cache hits, and UUID validation on `DELETE /api/mcp-tokens`).
+  - Added unit tests `src/lib/mcp/queries.test.ts`, `src/lib/mcp/snippets.test.ts`, and `src/lib/mcp/tailor-flow.test.ts` (scripted tailor flow over the real SDK handler).
+  - Built Milestone 4 UI & routes: `/settings/mcp` (token management, scope presets, one-time reveal, client config snippets, audit log), upgraded `/dashboard` (summary metrics + AI-tailored badges), read-only `/versions/[versionId]` viewer with warnings/scores/`<CvPaginatedPreview />`, plus `/api/mcp-audit` and `/api/versions/[versionId]/pdf`.
+  - Built `packages/easycv-mcp` stdio-to-HTTP bridge package with unit tests (`packages/easycv-mcp/src/bridge.test.ts`).
+  - Added `tests/e2e/mcp.spec.ts` using `@modelcontextprotocol/client`.
+  - Updated `docs/plan.md` (Milestone 4 marked `done`) and `STATE.md`.
 - **Uncommitted:** None after commit/push.
-- **Checks run:** `npm run check`: pass (`tsc --noEmit` + `eslint .` + `16/16` test files, `50/50` tests); `npm run build`: pass; `npm run test:e2e`: pass (`8 passed, 1 skipped` while Docker Postgres is offline).
-- **Stopped at:** Milestone 3 committed and pushed to `origin/development`; ready to start Milestone 4 (MCP server).
+- **Checks run:** `npm run check`: pass (`tsc --noEmit` + `eslint .` + `25/25` test files, `88/88` tests); `npm run build`: pass; `npm run test:e2e`: pass (`10 passed, 2 skipped` while Docker Postgres is offline).
+- **Stopped at:** Milestone 4 committed and pushed to `origin/development`; ready to start Milestone 5 (Master CV and editor).
+
+### 2026-12-06 15:44 +06:00 — ZCode (GLM)
+- **Branch / HEAD:** `development` @ `584ea40` (Milestone 4 work uncommitted, handed off via `STATE.md`)
+- **Completed:**
+  - Switched the MCP dependency from legacy `@modelcontextprotocol/sdk` to v2 `@modelcontextprotocol/server` + `@modelcontextprotocol/client` (`2.4.0`, spec `2026-07-28`).
+  - Wrote the MCP server core (`src/lib/mcp/*`), `POST /mcp`, `/api/mcp-tokens`, `/api/pdf/[cacheKey]`, and 31 unit/protocol tests.
+- **Uncommitted:** Handed off to Antigravity and completed/committed in the session above.
+- **Checks run:** `npm run typecheck`: pass; MCP Vitest suites: pass (31/31); `npm run lint`: 5 unused-symbol errors noted in handoff.
+- **Stopped at:** Handed off Milestone 4 core for lint fixes, UI, stdio bridge, and E2E verification.
+
+### 2026-12-06 14:25 +06:00 — Antigravity (`Gemini 4 Carbon`)
+- **Branch / HEAD:** `development` @ `651ae42` (pushed to `origin/development`)
+- **Completed:**
+  - Completed Milestone 3 Rendering (`src/components/cv/*`, `src/lib/pdf/*`, `/render/cv/[renderId]`, golden 1-page/2-page PDF + ATS reading-order E2E suite).
+- **Uncommitted:** None.
+- **Checks run:** `npm run check`: pass (`16/16` files, `50/50` tests); `npm run build`: pass; `npm run test:e2e`: pass (`8 passed, 1 skipped`).
+- **Stopped at:** Milestone 3 complete.
 
 ### 2026-12-06 13:43 +06:00 — Antigravity (`Gemini 4 Carbon`)
-- **Branch / HEAD:** `development` @ Milestone 2 commit (pushed to `origin/development`)
+- **Branch / HEAD:** `development` @ `003e332` (pushed to `origin/development`)
 - **Completed:**
-  - Implemented complete pure-TS `src/lib/cv/` domain core: `schema.ts`, `policy.ts`, `keywords.ts`, `validate.ts`, `score.ts`, `render-text.ts`, `templates/{types,presets,index}.ts`, and `index.ts`.
-  - Added 7 co-located Vitest unit test suites (`26` new domain tests; `36` total tests across `11` files).
-  - Updated `docs/plan.md` (Milestone 2 marked `done`) and `STATE.md`.
-- **Uncommitted:** None after commit/push.
-- **Checks run:** `npm run check`: pass (`tsc --noEmit` + `eslint .` + `11/11` test files, `36/36` tests); `npm run test:e2e`: pass (`4 passed, 1 skipped` while Postgres is offline).
-- **Stopped at:** Milestone 2 committed and pushed to `origin/development`; ready to start Milestone 3 (Rendering).
+  - Completed Milestone 2 CV domain core (`src/lib/cv/*`, 12 templates, 36 unit tests).
+- **Uncommitted:** None.
+- **Checks run:** `npm run check`: pass; `npm run test:e2e`: pass (`4 passed, 1 skipped`).
+- **Stopped at:** Milestone 2 complete.
 
 ### 2026-12-06 07:00 +06:00 — Antigravity (`Gemini 4 Neon`)
 - **Branch / HEAD:** `development` @ `9964218` (pushed to `origin/development`)

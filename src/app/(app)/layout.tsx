@@ -27,9 +27,28 @@ export default async function AppLayout({
     <div className="flex min-h-screen flex-col">
       <header className="border-b">
         <div className="mx-auto flex h-16 max-w-5xl items-center justify-between px-6">
-          <Link href="/dashboard" className="text-lg font-semibold tracking-tight">
-            EasyCV
-          </Link>
+          <div className="flex items-center gap-6">
+            <Link
+              href="/dashboard"
+              className="text-lg font-semibold tracking-tight"
+            >
+              EasyCV
+            </Link>
+            <nav className="flex items-center gap-4 text-sm text-muted-foreground">
+              <Link
+                href="/dashboard"
+                className="transition-colors hover:text-foreground"
+              >
+                Dashboard
+              </Link>
+              <Link
+                href="/settings/mcp"
+                className="transition-colors hover:text-foreground"
+              >
+                MCP &amp; Tokens
+              </Link>
+            </nav>
+          </div>
           <div className="flex items-center gap-4">
             <span className="text-sm text-muted-foreground">
               {currentSession.user.email}

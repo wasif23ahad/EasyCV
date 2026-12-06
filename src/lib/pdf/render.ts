@@ -142,6 +142,13 @@ export async function renderPdf(
   if (!input.bypassCache) {
     const cached = readCachedPdf(cacheKey, storageDir);
     if (cached) {
+      await recordPdfRenderInDb({
+        userId: input.userId,
+        sourceId: input.sourceId,
+        cacheKey,
+        storagePath: cached.storagePath,
+        pageCount: cached.metadata.pageCount,
+      });
       return {
         pdfBytes: cached.pdfBytes,
         cacheKey,

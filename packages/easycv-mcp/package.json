@@ -1,0 +1,21 @@
+{
+  "name": "easycv-mcp",
+  "version": "0.1.0",
+  "description": "Stdio-to-Streamable-HTTP MCP bridge for EasyCV (Claude Desktop and stdio-only MCP clients).",
+  "type": "module",
+  "license": "MIT",
+  "bin": {
+    "easycv-mcp": "./bin/easycv-mcp.mjs"
+  },
+  "exports": {
+    ".": "./src/bridge.mjs"
+  },
+  "files": [
+    "bin",
+    "src/bridge.mjs",
+    "README.md"
+  ],
+  "engines": {
+    "node": ">=20.0.0"
+  }
+}
