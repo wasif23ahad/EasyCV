@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
+import "@/components/cv/cv-fonts";
 import "./globals.css";
 
 export const metadata: Metadata = {
