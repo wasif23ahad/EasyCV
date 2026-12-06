@@ -23,13 +23,13 @@ This file is the live handoff log shared across all coding agents (**ZAI / ZCode
 
 | Field | Value |
 |---|---|
-| **Last Updated** | `2026-12-06 20:40 +06:00` |
+| **Last Updated** | `2026-12-06 22:04 +06:00` |
 | **Last Active Agent** | Gemini Antigravity (`Gemini 4 Neon`) |
 | **Branch** | `development` |
-| **HEAD Commit** | Post-Milestone 9 live-DB & Docker smoke-test fixes commit (see `git log -n 1`) |
+| **HEAD Commit** | PDF import DOMMatrix fix + Dashboard Master CV overview commit (see `git log -n 1`) |
 | **Uncommitted Changes** | None (working tree clean after commit/push) |
 | **Active Milestone** | **All v1 Milestones (0–9) are `done` and verified live against Docker PostgreSQL** |
-| **Verification Status** | `npm run check` (`tsc` + `eslint` + 37 test files / 137 Vitest tests): PASS; `npm run build`: PASS; `npm run test:e2e`: **26/26 PASS (0 skipped)** against live Docker Postgres; Docker `easycv-app` build + `scripts/migrate.mjs` + `/api/health`: PASS |
+| **Verification Status** | `npm run check` (`tsc` + `eslint` + 37 test files / 139 Vitest tests): PASS; `npm run build`: PASS; `npm run test:e2e`: **27/27 PASS (0 skipped)** against live Docker Postgres; live Docker container (`http://localhost:3000`) PDF import E2E: **3/3 PASS** |
 
 ---
 
@@ -70,6 +70,18 @@ This file is the live handoff log shared across all coding agents (**ZAI / ZCode
 ---
 
 ## Session Log (Newest First)
+
+### 2026-12-06 22:04 +06:00 — Antigravity (`Gemini 4 Neon`)
+
+- **Branch / HEAD:** `development` @ PDF import & dashboard Master CV fix commit (pushed to `origin/development`)
+- **Completed:**
+  - Fixed Docker standalone PDF import crash (`DOMMatrix is not defined`) by adding pure-TS 2D `DOMMatrix`/`ImageData`/`Path2D` polyfills in `src/lib/import/pdf-globals.ts`, registering them at Next.js server boot in `src/instrumentation.ts` (preventing preloaded `pdfjs-dist` module failure), and configuring cross-platform `cMapUrl` & `standardFontDataUrl` in `src/lib/import/pdf.ts`.
+  - Hardened deterministic resume parsing in `src/lib/import/{heuristics,text}.ts` (bare-domain URL stripping & pipe/bullet contact splitting, extended section headings, per-section schema validation resilience).
+  - Improved failed-import recovery UX in `src/components/import/import-review-client.tsx` (explicit failure banner + disabled empty save) and added the **Master CV Overview** card to `src/app/(app)/dashboard/page.tsx`.
+  - Added unit tests (`pdf.test.ts`, `text.test.ts`) and live PDF upload E2E test (`tests/e2e/import.spec.ts`), rebuilt `easycv-app-1`, and verified real PDF upload directly against `http://localhost:3000`.
+- **Uncommitted:** None after commit/push.
+- **Checks run:** `npm run check`: pass (`37/37` files, `139/139` tests); `npm run build`: pass; `npm run test:e2e`: **27/27 passed (0 skipped)**; Docker container PDF import E2E (`PLAYWRIGHT_BASE_URL=http://localhost:3000`): **3/3 passed**.
+- **Stopped at:** Ready for user testing on `http://localhost:3000` and merge to `main` when approved.
 
 ### 2026-12-06 20:40 +06:00 — Antigravity (`Gemini 4 Neon`)
 

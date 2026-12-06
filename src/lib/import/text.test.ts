@@ -290,4 +290,40 @@ describe("parseResumeText: other layouts", () => {
     const { document } = parseResumeText("EXPERIENCE\nAcme Inc.\n2019 – 2021", { nameHint: "Ada Lovelace" });
     expect(document.basics.fullName).toBe("Ada Lovelace");
   });
+
+  it("parses single-line contact headers with bare domain links and extended section headings", () => {
+    const { document } = parseResumeText(
+      [
+        "Mohammad Wasif Ahad",
+        "Full-Stack Software Engineer",
+        "Dhaka, Bangladesh | wasif@example.com | +880 1711 000000 | github.com/wasif23ahad | linkedin.com/in/wasif",
+        "",
+        "Technical Skills & Tools",
+        "Languages: TypeScript, Python, Go",
+        "Frameworks: Next.js, React, Node.js",
+        "",
+        "Academic Projects",
+        "EasyCV Resume Platform",
+        "- Built deterministic ATS scoring and MCP server integration.",
+        "",
+        "Extracurricular Activities",
+        "ACM Student Chapter — President | 2022 - 2024",
+        "- Organized annual collegiate programming contest for 400 students.",
+      ].join("\n"),
+    );
+
+    expect(document.basics.fullName).toBe("Mohammad Wasif Ahad");
+    expect(document.basics.headline).toBe("Full-Stack Software Engineer");
+    expect(document.basics.location).toBe("Dhaka, Bangladesh");
+    expect(document.basics.email).toBe("wasif@example.com");
+    expect(document.basics.phone).toBe("+880 1711 000000");
+    expect(document.basics.links.map((l) => l.url)).toEqual([
+      "https://github.com/wasif23ahad",
+      "https://linkedin.com/in/wasif",
+    ]);
+    expect(sectionOf(document, "skills")?.entries).toHaveLength(2);
+    expect(sectionOf(document, "projects")?.entries).toHaveLength(1);
+    expect(sectionOf(document, "volunteering")?.entries).toHaveLength(1);
+    expect(cvDocumentSchema.safeParse(document).success).toBe(true);
+  });
 });

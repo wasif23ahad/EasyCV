@@ -10,9 +10,11 @@
 import {
   CV_SCHEMA_VERSION,
   cvDocumentSchema,
+  cvSectionSchema,
   type CvDocument,
   type CvEntry,
   type CvLink,
+  type CvSection,
   type CvSectionType,
 } from "@/lib/cv/schema";
 import {
@@ -37,6 +39,7 @@ import {
   stripBulletMarker,
   stripQuotes,
   stripTrailingSeparators,
+  stripUrls,
   type DateRange,
   type ImportWarning,
 } from "./heuristics";
@@ -182,23 +185,38 @@ function parseBasics(header: InputLine[], nameHint?: string | null): ParsedBasic
 
   for (const line of header) {
     let text = line.text;
+    const foundEmail = findEmail(text);
+    if (foundEmail && !email) email = clip(foundEmail, 254);
+    text = text.replace(/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g, " ");
+
     for (const url of findUrls(text)) {
       if (!seenUrls.has(url) && links.length < 10) {
         seenUrls.add(url);
         links.push({ label: clip(labelForUrl(url), 80), url });
       }
     }
-    text = text.replace(/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g, " ");
-    text = text.replace(/\b(?:https?:\/\/|www\.)[^\s<>"')\]]+/gi, " ");
-    const foundEmail = findEmail(line.text);
-    if (foundEmail && !email) email = clip(foundEmail, 254);
+    text = stripUrls(text);
+
     const foundPhone = findPhone(text);
     if (foundPhone && !phone) {
       phone = clip(foundPhone, 50);
       text = text.replace(foundPhone, " ");
     }
-    const rest = text.replace(/\s*[|•·▪]\s*$/g, "").replace(/[()/]+$/g, "").trim();
-    if (rest) leftover.push(rest);
+
+    // Split contact lines delimited by | / • / · / ▪ so location, headline, and
+    // name fragments on a single contact bar are evaluated independently.
+    const pieces = text
+      .split(/\s*[|•·▪]\s*/)
+      .map((part) =>
+        part
+          .replace(/^[\s|•·▪()/,;-]+|[\s|•·▪()/,;-]+$/g, "")
+          .replace(/\s+/g, " ")
+          .trim(),
+      )
+      .filter(Boolean);
+    for (const piece of pieces) {
+      leftover.push(piece);
+    }
   }
 
   let fullName = "";
@@ -877,26 +895,102 @@ export function parseResumeText(text: string, options: ParseResumeTextOptions = 
     }
   }
 
-  // Builders produce draft sections; the schema parse below is what turns
-  // them into a typed CvDocument (and reports any rule that slipped through).
+  // Validate sections individually so one malformed entry or URL never discards
+  // all other valid sections from the imported resume.
+  const validatedSections: CvSection[] = [];
+  let droppedInvalidEntries = 0;
+  for (const rawSection of built.slice(0, 30)) {
+    const direct = cvSectionSchema.safeParse(rawSection);
+    if (direct.success) {
+      validatedSections.push(direct.data);
+      continue;
+    }
+
+    const rawEntries = Array.isArray(rawSection.entries)
+      ? (rawSection.entries as Array<Record<string, unknown>>)
+      : [];
+    const keptEntries: Array<Record<string, unknown>> = [];
+    for (const entry of rawEntries) {
+      const candidateSection = { ...rawSection, entries: [entry] };
+      if (cvSectionSchema.safeParse(candidateSection).success) {
+        keptEntries.push(entry);
+        continue;
+      }
+      // Retry without optional url in case an extracted URL was malformed
+      if ("url" in entry) {
+        const sanitized = { ...entry };
+        delete sanitized.url;
+        if (cvSectionSchema.safeParse({ ...rawSection, entries: [sanitized] }).success) {
+          keptEntries.push(sanitized);
+          continue;
+        }
+      }
+      droppedInvalidEntries += 1;
+    }
+
+    if (keptEntries.length > 0) {
+      const salvaged = cvSectionSchema.safeParse({
+        ...rawSection,
+        entries: keptEntries,
+      });
+      if (salvaged.success) {
+        validatedSections.push(salvaged.data);
+      }
+    }
+  }
+
+  if (droppedInvalidEntries > 0) {
+    warnings.push({
+      code: "PARTIAL_ENTRIES_SKIPPED",
+      message: `${droppedInvalidEntries} entry item(s) could not be mapped cleanly to the CV schema and were skipped.`,
+    });
+  }
+
   const draft = {
     schemaVersion: CV_SCHEMA_VERSION,
     basics: parsedBasics.basics,
-    sections: built.slice(0, 30),
+    sections: validatedSections,
   } as unknown as CvDocument;
 
-  // The rules above are written to produce valid documents; this guard turns
-  // any oversight into a visible warning instead of a failed import.
   const parsed = cvDocumentSchema.safeParse(draft);
   if (!parsed.success) {
+    // Sanitize links/email if basics caused validation failure while keeping sections
+    const safeBasics: CvDocument["basics"] = {
+      fullName: parsedBasics.basics.fullName,
+      headline: parsedBasics.basics.headline,
+      email: "",
+      phone: parsedBasics.basics.phone,
+      location: parsedBasics.basics.location,
+      links: [],
+    };
+    const fallbackParsed = cvDocumentSchema.safeParse({
+      schemaVersion: CV_SCHEMA_VERSION,
+      basics: safeBasics,
+      sections: validatedSections,
+    });
     warnings.push({
       code: "PARSED_DOCUMENT_INVALID",
-      message: "The parsed resume did not fully match the CV schema; only the contact details were kept. Please rebuild the sections.",
+      message:
+        "Some contact details did not match the CV schema and were cleared for review.",
     });
+    const fallbackDoc = fallbackParsed.success
+      ? fallbackParsed.data
+      : {
+          schemaVersion: CV_SCHEMA_VERSION,
+          basics: { fullName: "", email: "", links: [] },
+          sections: [],
+        };
     return {
-      document: { schemaVersion: CV_SCHEMA_VERSION, basics: parsedBasics.basics, sections: [] },
+      document: fallbackDoc,
       warnings,
-      stats: { lineCount: lines.length, sectionsFound: 0, entriesFound: 0 },
+      stats: {
+        lineCount: lines.length,
+        sectionsFound: fallbackDoc.sections.length,
+        entriesFound: fallbackDoc.sections.reduce(
+          (total, section) => total + section.entries.length,
+          0,
+        ),
+      },
     };
   }
 

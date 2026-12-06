@@ -10,6 +10,9 @@ import path from "node:path";
 import { pathToFileURL } from "node:url";
 import type { ImportWarning } from "./heuristics";
 import { looksLikePersonName, matchHeading } from "./heuristics";
+import { ensurePdfJsNodeGlobals } from "./pdf-globals";
+
+export { ensurePdfJsNodeGlobals } from "./pdf-globals";
 
 export const PDF_MAX_BYTES = 5 * 1024 * 1024;
 export const PDF_MAX_PAGES = 20;
@@ -298,9 +301,12 @@ export function pickNameHintFromFirstPage(lines: readonly TextLine[]): string | 
   return candidates[0]?.text ?? null;
 }
 
+ensurePdfJsNodeGlobals();
+
 let workerConfigured = false;
 
 async function loadPdfJs() {
+  ensurePdfJsNodeGlobals();
   const pdfjs = await import("pdfjs-dist/legacy/build/pdf.mjs");
   if (!workerConfigured) {
     const workerPath = path.join(
@@ -341,8 +347,13 @@ export async function extractPdfText(
 
   try {
     const pdfjs = await loadPdfJs();
+    const pdfjsRoot = path.join(process.cwd(), "node_modules", "pdfjs-dist");
+    const toPosixDir = (dir: string) => `${dir.replace(/\\/g, "/").replace(/\/+$/, "")}/`;
     const loadingTask = pdfjs.getDocument({
       data: new Uint8Array(bytes),
+      cMapUrl: toPosixDir(path.join(pdfjsRoot, "cmaps")),
+      cMapPacked: true,
+      standardFontDataUrl: toPosixDir(path.join(pdfjsRoot, "standard_fonts")),
       useSystemFonts: true,
       disableFontFace: true,
       verbosity: 0,

@@ -1,6 +1,14 @@
 import Link from "next/link";
 import { headers } from "next/headers";
-import { AlertTriangle, FileText, FileUp, KeyRound, PenLine, Sparkles } from "lucide-react";
+import {
+  AlertTriangle,
+  Download,
+  FileText,
+  FileUp,
+  KeyRound,
+  PenLine,
+  Sparkles,
+} from "lucide-react";
 import { auth } from "@/lib/auth";
 import {
   DeleteVersionButton,
@@ -16,6 +24,7 @@ import {
 } from "@/components/ui/card";
 import {
   getAccountSummary,
+  getMasterCvSnapshot,
   listCvVersions,
   listMcpTokens,
   listRecentAuditLogs,
@@ -39,15 +48,17 @@ export default async function DashboardPage() {
   });
   const userId = currentSession?.user.id;
 
-  const [summary, versions, tokens, logs] = userId
+  const [summary, masterCv, versions, tokens, logs] = userId
     ? await Promise.all([
         getAccountSummary(userId),
+        getMasterCvSnapshot(userId),
         listCvVersions(userId, 25),
         listMcpTokens(userId),
         listRecentAuditLogs(userId, 10),
       ])
     : [
         { hasMasterCv: false, cvVersionCount: 0, coverLetterCount: 0, jobCount: 0 },
+        null,
         [],
         [],
         [],
@@ -132,6 +143,105 @@ export default async function DashboardPage() {
           </CardContent>
         </Card>
       </div>
+
+      {/* Master CV Overview */}
+      <Card data-testid="dashboard-master-cv-card">
+        <CardHeader className="flex flex-row flex-wrap items-start justify-between gap-4 space-y-0">
+          <div>
+            <CardTitle className="flex items-center gap-2 text-lg">
+              <PenLine className="h-4 w-4" />
+              Master CV
+            </CardTitle>
+            <CardDescription>
+              Your canonical career profile. Imported resumes save here first and
+              power tailored CV versions and cover letters.
+            </CardDescription>
+          </div>
+          {masterCv?.id ? (
+            <div className="flex flex-wrap items-center gap-2">
+              <Button variant="outline" size="sm" asChild>
+                <Link href="/master-cv">Open editor</Link>
+              </Button>
+              <Button variant="ghost" size="sm" asChild>
+                <a href="/api/v1/master-cv/pdf?download=1">
+                  <Download className="mr-1.5 h-3.5 w-3.5" />
+                  PDF
+                </a>
+              </Button>
+            </div>
+          ) : null}
+        </CardHeader>
+        <CardContent>
+          {masterCv?.id ? (
+            <div className="space-y-3">
+              <div className="space-y-1">
+                <div className="flex flex-wrap items-baseline gap-2">
+                  <span className="text-base font-semibold text-foreground">
+                    {masterCv.document.basics.fullName || "Untitled Master CV"}
+                  </span>
+                  {masterCv.document.basics.headline ? (
+                    <span className="text-sm text-muted-foreground">
+                      · {masterCv.document.basics.headline}
+                    </span>
+                  ) : null}
+                </div>
+                <p className="text-xs text-muted-foreground">
+                  {[
+                    masterCv.document.basics.email,
+                    masterCv.document.basics.phone,
+                    masterCv.document.basics.location,
+                    masterCv.document.basics.links.length > 0
+                      ? `${masterCv.document.basics.links.length} link${masterCv.document.basics.links.length === 1 ? "" : "s"}`
+                      : null,
+                    `Rev ${masterCv.revision}`,
+                    masterCv.updatedAt
+                      ? `Updated ${masterCv.updatedAt.toLocaleDateString()}`
+                      : null,
+                  ]
+                    .filter(Boolean)
+                    .join(" · ")}
+                </p>
+              </div>
+
+              {masterCv.document.sections.length > 0 ? (
+                <div className="flex flex-wrap gap-1.5">
+                  {masterCv.document.sections.map((section) => (
+                    <span
+                      key={section.id}
+                      className="rounded-full border bg-muted/40 px-2.5 py-0.5 text-xs text-foreground"
+                    >
+                      {section.title} ({section.entries.length})
+                    </span>
+                  ))}
+                </div>
+              ) : (
+                <p className="text-xs text-muted-foreground">
+                  No sections added yet. Open the editor or import a resume to
+                  populate sections.
+                </p>
+              )}
+            </div>
+          ) : (
+            <div className="flex flex-wrap items-center justify-between gap-4 rounded-md border border-dashed p-5 text-sm text-muted-foreground">
+              <p>
+                No Master CV saved yet. Import an existing PDF/DOCX resume or
+                build one from scratch.
+              </p>
+              <div className="flex flex-wrap items-center gap-2">
+                <Button size="sm" asChild>
+                  <Link href="/import">
+                    <FileUp className="mr-1.5 h-3.5 w-3.5" />
+                    Import Resume
+                  </Link>
+                </Button>
+                <Button size="sm" variant="outline" asChild>
+                  <Link href="/master-cv">Start from Scratch</Link>
+                </Button>
+              </div>
+            </div>
+          )}
+        </CardContent>
+      </Card>
 
       {/* Saved CV versions */}
       <Card>

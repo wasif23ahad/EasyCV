@@ -35,16 +35,16 @@ const HEADING_RULES: ReadonlyArray<{
   type: CvSectionType;
   pattern: RegExp;
 }> = [
-  { type: "volunteering", pattern: /volunte(er|ering)(\s+(experience|work))?|community\s+(service|involvement)|\bcivic\b/i },
+  { type: "volunteering", pattern: /volunte(er|ering)(\s+(experience|work))?|community\s+(service|involvement)|\bcivic\b|extracurricular(\s+activities)?|co-?curricular(\s+activities)?/i },
   { type: "summary", pattern: /^(professional\s+|career\s+|executive\s+)?(summary|profile|objective|about(\s+me)?|highlights|overview|qualifications?|key\s+qualifications)$/i },
-  { type: "experience", pattern: /(work|professional|employment|relevant|internship)?\s*experience|work\s*history|employment\s*history|career\s*history|positions?\s*held|employment/i },
+  { type: "experience", pattern: /(work|professional|employment|relevant|internship|leadership|industry)?\s*experience|work\s*history|employment\s*history|career\s*history|positions?\s*held|employment/i },
   { type: "education", pattern: /education|academic\s*(background|qualifications?)|degrees?|schooling|studies/i },
-  { type: "skills", pattern: /^(technical\s+|key\s+|core\s+|programming\s+|primary\s+|software\s+|additional\s+|other\s+)?(skills?|skill\s*sets?|competenc(y|ies)|technologies|technical\s+(stack|skills)|tools|expertise|proficiencies)$/i },
-  { type: "projects", pattern: /(personal\s+|key\s+|selected\s+|notable\s+|relevant\s+)?projects?/i },
+  { type: "skills", pattern: /^(technical\s+|key\s+|core\s+|programming\s+|primary\s+|software\s+|additional\s+|other\s+)?(skills?|skill\s*sets?|competenc(y|ies)|technologies|technical\s+(stack|skills)|tech\s*stack|tools|frameworks|expertise|proficiencies)(\s*(and|&)\s*(tools|technologies|frameworks|skills|competenc(y|ies)))?$/i },
+  { type: "projects", pattern: /(personal\s+|key\s+|selected\s+|notable\s+|relevant\s+|academic\s+|open\s+source\s+|software\s+)?projects?/i },
   { type: "certifications", pattern: /certifications?|certificates?|licenses?|licences?|credentials|qualifications?\s*(earned|obtained)/i },
   { type: "publications", pattern: /publications?|research(\s+papers?)?|\bpapers?\b|articles|talks?\s*&?\s*publications/i },
   { type: "languages", pattern: /languages?|language\s+(skills|proficiency)|linguistic/i },
-  { type: "awards", pattern: /awards?|honou?rs?(\s*&\s*awards?)?|recognitions?|achievements?|accolades|prizes?/i },
+  { type: "awards", pattern: /awards?|honou?rs?(\s*&\s*awards?)?|recognitions?|achievements?|accomplishments?|accolades|prizes?/i },
 ];
 
 /**
@@ -53,18 +53,22 @@ const HEADING_RULES: ReadonlyArray<{
  * not mistaken for the volunteering heading.
  */
 const HEADING_WORDS: ReadonlySet<string> = new Set([
-  "work", "professional", "employment", "relevant", "internship", "experience", "experiences",
-  "history", "career", "position", "positions", "held", "education", "educational", "academic",
-  "background", "qualification", "qualifications", "degree", "degrees", "schooling", "studies",
-  "technical", "key", "core", "programming", "primary", "software", "additional", "other",
-  "skill", "skills", "competency", "competencies", "technologies", "tools", "expertise",
-  "proficiencies", "personal", "selected", "notable", "project", "projects", "certification",
-  "certifications", "certificate", "certificates", "license", "licenses", "licence", "licences",
-  "credential", "credentials", "earned", "obtained", "publication", "publications", "research",
-  "paper", "papers", "article", "articles", "talk", "talks", "language", "languages",
-  "proficiency", "linguistic", "award", "awards", "honor", "honors", "honour", "honours",
-  "recognition", "recognitions", "achievement", "achievements", "accolades", "prize", "prizes",
+  "work", "professional", "employment", "relevant", "internship", "leadership", "industry",
+  "experience", "experiences", "history", "career", "position", "positions", "held",
+  "education", "educational", "academic", "background", "qualification", "qualifications",
+  "degree", "degrees", "schooling", "studies", "coursework",
+  "technical", "tech", "stack", "key", "core", "programming", "primary", "software",
+  "additional", "other", "skill", "skills", "competency", "competencies", "technologies",
+  "tools", "frameworks", "libraries", "databases", "expertise", "proficiencies",
+  "personal", "selected", "notable", "open", "source", "project", "projects",
+  "certification", "certifications", "certificate", "certificates", "license", "licenses",
+  "licence", "licences", "credential", "credentials", "earned", "obtained",
+  "publication", "publications", "research", "paper", "papers", "article", "articles",
+  "talk", "talks", "language", "languages", "proficiency", "linguistic",
+  "award", "awards", "honor", "honors", "honour", "honours", "recognition", "recognitions",
+  "achievement", "achievements", "accomplishment", "accomplishments", "accolades", "prize", "prizes",
   "volunteer", "volunteers", "volunteering", "community", "service", "involvement", "civic",
+  "extracurricular", "extracurriculars", "cocurricular", "activities", "organizations",
   "summary", "profile", "objective", "about", "me", "highlights", "overview", "and", "of",
   "the", "for", "my", "section", "based", "related", "development", "training", "courses",
   "course", "volunteered", "records", "record", "details", "information", "area", "areas",
@@ -242,6 +246,11 @@ export function findUrls(line: string): string[] {
     if (url.length <= 500) urls.push(url);
   }
   return urls;
+}
+
+/** Remove every matched URL (including bare domains like github.com/user) from a line. */
+export function stripUrls(line: string): string {
+  return line.replace(URL_RE, " ");
 }
 
 export function findEmail(line: string): string | null {

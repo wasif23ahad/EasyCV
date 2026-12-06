@@ -236,6 +236,11 @@ export function ImportReviewClient({
     const activeSection = review.document.sections.find(
       (s) => s.id === selectedNavId,
     );
+    const isEmptyDocument =
+      !review.document.basics.fullName.trim() &&
+      review.document.sections.length === 0;
+    const isFailedExtraction =
+      review.status === "failed" && review.stats.lineCount === 0;
 
     return (
       <div className="space-y-5" data-testid="import-review-screen">
@@ -289,7 +294,12 @@ export function ImportReviewClient({
 
             <Button
               type="button"
-              disabled={saving}
+              disabled={saving || isEmptyDocument}
+              title={
+                isEmptyDocument
+                  ? "Add your name or at least one section before saving."
+                  : undefined
+              }
               onClick={handleConfirmImport}
             >
               <Check className="mr-1.5 h-4 w-4" />
@@ -297,6 +307,49 @@ export function ImportReviewClient({
             </Button>
           </div>
         </div>
+
+        {isFailedExtraction ? (
+          <Card
+            role="alert"
+            data-testid="import-failed-banner"
+            className="border-destructive/40 bg-destructive/5"
+          >
+            <CardHeader className="pb-2">
+              <CardTitle className="flex items-center gap-2 text-sm text-destructive">
+                <AlertTriangle className="h-4 w-4" />
+                Could not extract readable text from this file
+              </CardTitle>
+              <CardDescription className="text-xs text-foreground/80">
+                No resume text could be read from{" "}
+                <strong>{review.fileName ?? "your upload"}</strong>. You can
+                upload another PDF/DOCX file or paste your resume text directly.
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="flex flex-wrap items-center gap-2">
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                onClick={() => {
+                  setReview(null);
+                  setInputTab("upload");
+                }}
+              >
+                Upload a different file
+              </Button>
+              <Button
+                type="button"
+                size="sm"
+                onClick={() => {
+                  setReview(null);
+                  setInputTab("paste");
+                }}
+              >
+                Paste resume text instead
+              </Button>
+            </CardContent>
+          </Card>
+        ) : null}
 
         {errorMessage ? (
           <div

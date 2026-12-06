@@ -2,6 +2,7 @@ import { chromium } from "playwright";
 import { describe, expect, it } from "vitest";
 import {
   PDF_MAX_BYTES,
+  ensurePdfJsNodeGlobals,
   extractPdfText,
   pickNameHintFromFirstPage,
   reconstructPageLines,
@@ -43,6 +44,45 @@ describe("PDF layout reconstruction and extraction", () => {
     expect(idxExp).toBeGreaterThan(idxName);
     expect(idxMentored).toBeGreaterThan(idxExp);
     expect(idxSkills).toBeGreaterThan(idxMentored);
+  });
+
+  it("polyfills DOMMatrix, ImageData, and Path2D cleanly when missing in Node", () => {
+    const g = globalThis as unknown as Record<string, unknown>;
+    const origDomMatrix = g.DOMMatrix;
+    const origImageData = g.ImageData;
+    const origPath2D = g.Path2D;
+    try {
+      delete g.DOMMatrix;
+      delete g.ImageData;
+      delete g.Path2D;
+
+      ensurePdfJsNodeGlobals();
+      expect(typeof g.DOMMatrix).toBe("function");
+      expect(typeof g.ImageData).toBe("function");
+      expect(typeof g.Path2D).toBe("function");
+
+      const MatrixCtor = g.DOMMatrix as new (init?: number[]) => {
+        a: number;
+        d: number;
+        e: number;
+        f: number;
+        translate: (x: number, y: number) => { e: number; f: number };
+        scale: (sx: number, sy?: number) => { a: number; d: number };
+        invertSelf: () => { a: number; d: number; e: number; f: number };
+      };
+      const m = new MatrixCtor();
+      expect(m.translate(10, 20)).toMatchObject({ e: 10, f: 20 });
+      expect(m.scale(2, 3)).toMatchObject({ a: 2, d: 3 });
+      const inv = new MatrixCtor([2, 0, 0, 4, 10, 20]).invertSelf();
+      expect(inv.a).toBeCloseTo(0.5);
+      expect(inv.d).toBeCloseTo(0.25);
+      expect(inv.e).toBeCloseTo(-5);
+      expect(inv.f).toBeCloseTo(-5);
+    } finally {
+      if (origDomMatrix !== undefined) g.DOMMatrix = origDomMatrix;
+      if (origImageData !== undefined) g.ImageData = origImageData;
+      if (origPath2D !== undefined) g.Path2D = origPath2D;
+    }
   });
 
   it("extracts text and nameHint from a real Chromium-rendered resume PDF and warns on scanned/empty/corrupt PDFs", async () => {
