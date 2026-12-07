@@ -19,6 +19,8 @@ import {
   Globe2,
   GraduationCap,
   LayoutGrid,
+  MapPin,
+  Palette,
   PenLine,
   ShieldCheck,
   Sparkles,
@@ -36,6 +38,9 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Switch } from "@/components/ui/switch";
 import { SECTION_LABELS } from "@/lib/cv/editor-helpers";
 import {
   DEFAULT_ONBOARDING_ANSWERS,
@@ -61,34 +66,39 @@ const TRACK_OPTIONS: ReadonlyArray<{
   id: ResumeTrack;
   label: string;
   description: string;
+  badge: string;
   icon: typeof Briefcase;
 }> = [
   {
     id: "professional",
     label: "Professional / Industry Resume",
     description:
-      "Roles across software, product, design, finance, marketing, or operations.",
+      "Software, product, design, finance, marketing, or operations roles.",
+    badge: "Experience-first",
     icon: Briefcase,
   },
   {
     id: "academic",
     label: "Academic / Research CV",
     description:
-      "Ph.D., postdoc, faculty, grants, teaching, and peer-reviewed publications.",
+      "Ph.D., postdoc, faculty, grants, teaching, and peer-reviewed papers.",
+    badge: "Publications & Edu",
     icon: BookOpen,
   },
   {
     id: "executive",
     label: "Executive / Leadership",
     description:
-      "Director, VP, C-Suite, or strategic advisory roles highlighting P&L and scope.",
+      "Director, VP, C-Suite, or advisory roles emphasizing scope & P&L.",
+    badge: "Leadership focus",
     icon: TrendingUp,
   },
   {
     id: "student",
     label: "Student / Entry-Level",
     description:
-      "Internships, recent graduates, coursework, and standout technical projects.",
+      "Internships, recent graduates, coursework, and standout projects.",
+    badge: "Edu & Projects",
     icon: GraduationCap,
   },
 ];
@@ -178,6 +188,7 @@ const LAYOUT_OPTIONS: ReadonlyArray<{
   label: string;
   badge: string;
   description: string;
+  miniKind: "auto" | "classic" | "mix" | "sidebar";
 }> = [
   {
     id: "no-preference",
@@ -185,6 +196,7 @@ const LAYOUT_OPTIONS: ReadonlyArray<{
     badge: "Recommended",
     description:
       "Rank templates automatically from your track, job field, and country.",
+    miniKind: "auto",
   },
   {
     id: "ats-first",
@@ -192,6 +204,7 @@ const LAYOUT_OPTIONS: ReadonlyArray<{
     badge: "Single-Column",
     description:
       "Pure linear single-column flow built for legacy and strict ATS scanners.",
+    miniKind: "classic",
   },
   {
     id: "balanced",
@@ -199,6 +212,7 @@ const LAYOUT_OPTIONS: ReadonlyArray<{
     badge: "Strict ATS DOM",
     description:
       "Full-width header over an asymmetric main + skills/education split.",
+    miniKind: "mix",
   },
   {
     id: "modern-sidebar",
@@ -206,6 +220,7 @@ const LAYOUT_OPTIONS: ReadonlyArray<{
     badge: "Modern ATS",
     description:
       "Tinted left or right credentials rail paired with a clean narrative column.",
+    miniKind: "sidebar",
   },
 ];
 
@@ -221,12 +236,79 @@ const HIGHLIGHT_OPTIONS: ReadonlyArray<{
   { id: "awards", label: "Awards & Grants" },
 ];
 
+const ACCENT_SWATCHES: ReadonlyArray<{
+  label: string;
+  value: string | null;
+  swatch: string;
+}> = [
+  { label: "Template default", value: null, swatch: "conic-gradient(#1e3a8a, #0f766e, #be123c, #1e3a8a)" },
+  { label: "Executive Navy", value: "#1e3a8a", swatch: "#1e3a8a" },
+  { label: "Graphite Ink", value: "#18181b", swatch: "#18181b" },
+  { label: "Teal Studio", value: "#0f766e", swatch: "#0f766e" },
+  { label: "Indigo Craft", value: "#4338ca", swatch: "#4338ca" },
+  { label: "Forest Slate", value: "#14532d", swatch: "#14532d" },
+  { label: "Editorial Crimson", value: "#9f1239", swatch: "#9f1239" },
+];
+
 const STEP_LABELS = [
   "Resume Goal",
   "Field & Country",
   "Style & Focus",
   "Templates",
 ] as const;
+
+function LayoutMiniSchematic({
+  kind,
+  selected,
+}: {
+  kind: "auto" | "classic" | "mix" | "sidebar";
+  selected: boolean;
+}) {
+  const bar = selected ? "bg-primary/70" : "bg-foreground/25";
+  const soft = selected ? "bg-primary/20" : "bg-muted-foreground/20";
+
+  if (kind === "classic") {
+    return (
+      <div className="flex h-11 w-9 shrink-0 flex-col gap-1 rounded-md border border-border/80 bg-white p-1.5 shadow-2xs">
+        <div className={cn("h-1.5 w-5 rounded-xs", bar)} />
+        <div className={cn("h-1 w-full rounded-xs", soft)} />
+        <div className={cn("h-1 w-full rounded-xs", soft)} />
+        <div className={cn("h-1 w-4/5 rounded-xs", soft)} />
+      </div>
+    );
+  }
+  if (kind === "mix") {
+    return (
+      <div className="flex h-11 w-9 shrink-0 flex-col gap-1 rounded-md border border-border/80 bg-white p-1.5 shadow-2xs">
+        <div className={cn("h-1.5 w-full rounded-xs", bar)} />
+        <div className="grid flex-1 grid-cols-[1.5fr_1fr] gap-1">
+          <div className="space-y-1">
+            <div className={cn("h-1 w-full rounded-xs", soft)} />
+            <div className={cn("h-1 w-4/5 rounded-xs", soft)} />
+          </div>
+          <div className={cn("rounded-xs", soft)} />
+        </div>
+      </div>
+    );
+  }
+  if (kind === "sidebar") {
+    return (
+      <div className="grid h-11 w-9 shrink-0 grid-cols-[1fr_1.7fr] gap-1 rounded-md border border-border/80 bg-white p-1 shadow-2xs">
+        <div className={cn("rounded-xs", selected ? "bg-primary/25" : "bg-muted")} />
+        <div className="space-y-1 py-0.5">
+          <div className={cn("h-1.5 w-full rounded-xs", bar)} />
+          <div className={cn("h-1 w-full rounded-xs", soft)} />
+          <div className={cn("h-1 w-3/4 rounded-xs", soft)} />
+        </div>
+      </div>
+    );
+  }
+  return (
+    <div className="flex h-11 w-9 shrink-0 items-center justify-center rounded-md border border-border/80 bg-gradient-to-br from-white to-muted/70 shadow-2xs">
+      <Sparkles className={cn("size-4", selected ? "text-primary" : "text-muted-foreground")} />
+    </div>
+  );
+}
 
 export interface ProfileWizardProps {
   isAuthenticated: boolean;
@@ -247,6 +329,13 @@ export function ProfileWizard({
   const [answers, setAnswers] = useState<OnboardingProfileAnswers>(
     DEFAULT_ONBOARDING_ANSWERS,
   );
+  const [customHeadline, setCustomHeadline] = useState("");
+  const [customLocation, setCustomLocation] = useState("");
+  const [customAccentColor, setCustomAccentColor] = useState<string | null>(
+    null,
+  );
+  const [customShowPhoto, setCustomShowPhoto] = useState<boolean | null>(null);
+  const [livePreviewRank, setLivePreviewRank] = useState<0 | 1 | 2>(0);
   const [showAllTemplates, setShowAllTemplates] = useState(false);
   const [previewPreset, setPreviewPreset] = useState<CvTemplatePreset | null>(
     null,
@@ -259,6 +348,35 @@ export function ProfileWizard({
     () => getSampleProfile(recommendation.sampleProfileId),
     [recommendation.sampleProfileId],
   );
+
+  const effectiveOverrides: CvStyleOverrides = useMemo(
+    () => ({
+      ...recommendation.recommendedOverrides,
+      ...(customAccentColor ? { accentColor: customAccentColor } : {}),
+      ...(customShowPhoto !== null ? { showPhoto: customShowPhoto } : {}),
+    }),
+    [recommendation.recommendedOverrides, customAccentColor, customShowPhoto],
+  );
+
+  // Live preview document reflects user's typed headline & city instantly while keeping realistic sample bullets
+  const interactivePreviewDoc: CvDocument = useMemo(() => {
+    const trimmedHeadline = customHeadline.trim();
+    const trimmedLocation = customLocation.trim();
+    if (!trimmedHeadline && !trimmedLocation) {
+      return sampleProfile.document;
+    }
+    return {
+      ...sampleProfile.document,
+      basics: {
+        ...sampleProfile.document.basics,
+        ...(trimmedHeadline ? { headline: trimmedHeadline } : {}),
+        ...(trimmedLocation ? { location: trimmedLocation } : {}),
+      },
+    };
+  }, [sampleProfile.document, customHeadline, customLocation]);
+
+  const activeLiveMatch =
+    recommendation.topMatches[livePreviewRank] ?? recommendation.topMatches[0]!;
 
   function toggleHighlight(id: ProfileHighlight) {
     setAnswers((prev) => {
@@ -274,14 +392,19 @@ export function ProfileWizard({
   }
 
   async function handleSelectTemplate(preset: CvTemplatePreset) {
-    const styleOverrides = recommendation.recommendedOverrides;
+    const mergedUserHints = {
+      fullName: userHints?.fullName,
+      email: userHints?.email,
+      headline: customHeadline.trim() || undefined,
+      location: customLocation.trim() || undefined,
+    };
 
     if (!isAuthenticated) {
-      const starterDoc = createGuidedStarterDocument(answers);
+      const starterDoc = createGuidedStarterDocument(answers, mergedUserHints);
       saveGuestDraft({
         document: starterDoc,
         templateId: preset.id,
-        styleOverrides,
+        styleOverrides: effectiveOverrides,
       });
       toast.success(`Started with ${preset.name}`);
       router.push("/try?from=onboarding");
@@ -294,17 +417,16 @@ export function ProfileWizard({
       return;
     }
 
-    // Signed-in user with empty Master CV: create it directly with tailored starter sections & regional defaults
     setSubmitting(true);
     try {
-      const starterDoc = createGuidedStarterDocument(answers, userHints);
+      const starterDoc = createGuidedStarterDocument(answers, mergedUserHints);
       const response = await fetch("/api/v1/master-cv", {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           document: starterDoc,
           templateId: preset.id,
-          styleOverrides,
+          styleOverrides: effectiveOverrides,
           mode: "replace",
         }),
       });
@@ -338,7 +460,7 @@ export function ProfileWizard({
 
       const mergedOverrides: CvStyleOverrides = {
         ...(existing.styleOverrides ?? {}),
-        ...recommendation.recommendedOverrides,
+        ...effectiveOverrides,
       };
 
       const putRes = await fetch("/api/v1/master-cv", {
@@ -378,7 +500,7 @@ export function ProfileWizard({
         body: JSON.stringify({
           fromMaster: true,
           templateId: preset.id,
-          styleOverrides: recommendation.recommendedOverrides,
+          styleOverrides: effectiveOverrides,
           title: `${
             answers.resumeTrack === "academic" ? "Academic CV" : "Resume"
           } (${preset.name})`,
@@ -405,408 +527,697 @@ export function ProfileWizard({
   }
 
   const skipHref = isAuthenticated ? "/dashboard" : "/try";
+  const progressPct = step * 25;
+  const effectiveShowPhoto =
+    customShowPhoto ?? Boolean(recommendation.recommendedOverrides.showPhoto);
 
   return (
-    <div className="space-y-7">
-      {/* Top Progress Stepper + Escape Hatch */}
-      <div className="flex flex-col gap-4 rounded-2xl border border-border/80 bg-white p-4 shadow-xs sm:flex-row sm:items-center sm:justify-between sm:px-6">
-        <ol className="flex flex-wrap items-center gap-2">
-          {STEP_LABELS.map((label, idx) => {
-            const num = (idx + 1) as 1 | 2 | 3 | 4;
-            const active = step === num;
-            const completed = step > num;
-            return (
-              <li key={label} className="flex items-center gap-2">
-                <button
-                  type="button"
-                  onClick={() => setStep(num)}
-                  className={cn(
-                    "inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-medium transition-colors",
-                    active
-                      ? "bg-primary text-primary-foreground shadow-2xs"
-                      : completed
-                        ? "bg-emerald-50 text-emerald-800 hover:bg-emerald-100"
-                        : "bg-muted/70 text-muted-foreground hover:text-foreground",
-                  )}
-                >
-                  {completed ? (
-                    <Check className="size-3" />
-                  ) : (
-                    <span>{num}.</span>
-                  )}
-                  <span>{label}</span>
-                </button>
-              </li>
-            );
-          })}
-        </ol>
+    <div className="space-y-6">
+      {/* Top Interactive Progress Bar & Stepper */}
+      <div className="overflow-hidden rounded-2xl border border-border/80 bg-white shadow-xs">
+        <div className="h-1 w-full bg-muted/80">
+          <div
+            className="h-full bg-[var(--studio-accent)] transition-all duration-300 ease-out"
+            style={{ width: `${progressPct}%` }}
+          />
+        </div>
+        <div className="flex flex-col gap-3 px-4 py-3.5 sm:flex-row sm:items-center sm:justify-between sm:px-6">
+          <ol className="flex flex-wrap items-center gap-2">
+            {STEP_LABELS.map((label, idx) => {
+              const num = (idx + 1) as 1 | 2 | 3 | 4;
+              const active = step === num;
+              const completed = step > num;
+              return (
+                <li key={label} className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setStep(num)}
+                    className={cn(
+                      "inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-medium transition-all",
+                      active
+                        ? "bg-primary text-primary-foreground shadow-2xs"
+                        : completed
+                          ? "bg-emerald-50 text-emerald-800 hover:bg-emerald-100"
+                          : "bg-muted/70 text-muted-foreground hover:bg-muted hover:text-foreground",
+                    )}
+                  >
+                    {completed ? (
+                      <Check className="size-3" />
+                    ) : (
+                      <span>{num}.</span>
+                    )}
+                    <span>{label}</span>
+                  </button>
+                </li>
+              );
+            })}
+          </ol>
 
-        <div className="flex flex-wrap items-center gap-2">
-          {isAuthenticated ? (
-            <Button size="sm" variant="outline" className="rounded-xl text-xs" asChild>
-              <Link href="/import">
-                <FileUp className="size-3.5" />
-                Import PDF / DOCX
+          <div className="flex flex-wrap items-center gap-2">
+            {isAuthenticated ? (
+              <Button
+                size="sm"
+                variant="outline"
+                className="rounded-xl text-xs"
+                asChild
+              >
+                <Link href="/import">
+                  <FileUp className="size-3.5" />
+                  Import PDF / DOCX
+                </Link>
+              </Button>
+            ) : null}
+            <Button
+              size="sm"
+              variant="ghost"
+              className="rounded-xl text-xs"
+              asChild
+            >
+              <Link href={skipHref}>
+                {isAuthenticated ? "Skip to dashboard" : "Skip to editor"}
               </Link>
             </Button>
-          ) : null}
-          <Button size="sm" variant="ghost" className="rounded-xl text-xs" asChild>
-            <Link href={skipHref}>
-              {isAuthenticated ? "Skip to dashboard" : "Skip to editor"}
-            </Link>
-          </Button>
+          </div>
         </div>
       </div>
 
-      {/* Step 1: Resume Track & Experience Level */}
-      {step === 1 ? (
-        <Card className="space-y-6 rounded-2xl border-border/80 bg-white p-6 shadow-xs sm:p-8">
-          <div className="space-y-1.5">
-            <p className="text-xs font-semibold uppercase tracking-wider text-[var(--studio-accent)]">
-              Step 1 of 4
-            </p>
-            <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">
-              What type of resume are you building?
-            </h1>
-            <p className="text-sm text-muted-foreground">
-              This helps us order your starter sections (for example, putting
-              Education &amp; Publications first for Academic CVs) and suggest
-              the cleanest templates.
-            </p>
-          </div>
-
-          <div className="grid gap-3 sm:grid-cols-2">
-            {TRACK_OPTIONS.map((opt) => {
-              const Icon = opt.icon;
-              const selected = answers.resumeTrack === opt.id;
-              return (
-                <button
-                  key={opt.id}
-                  type="button"
-                  data-onboarding-track={opt.id}
-                  onClick={() =>
-                    setAnswers((prev) => ({
-                      ...prev,
-                      resumeTrack: opt.id,
-                      ...(opt.id === "academic"
-                        ? { field: "research-academia" }
-                        : opt.id === "student"
-                          ? { experienceLevel: "entry" }
-                          : opt.id === "executive"
-                            ? { experienceLevel: "lead" }
-                            : {}),
-                    }))
-                  }
-                  className={cn(
-                    "flex items-start gap-3.5 rounded-2xl border p-4 text-left transition-all",
-                    selected
-                      ? "border-primary bg-primary/[0.04] ring-2 ring-primary/15"
-                      : "border-border/80 bg-white hover:border-foreground/30 hover:bg-muted/20",
-                  )}
-                >
-                  <span
-                    className={cn(
-                      "flex size-10 shrink-0 items-center justify-center rounded-xl",
-                      selected
-                        ? "bg-primary text-primary-foreground"
-                        : "bg-muted/80 text-foreground/80",
-                    )}
-                  >
-                    <Icon className="size-5" />
-                  </span>
-                  <div className="space-y-0.5">
-                    <p className="text-sm font-semibold text-foreground">
-                      {opt.label}
-                    </p>
-                    <p className="text-xs leading-relaxed text-muted-foreground">
-                      {opt.description}
-                    </p>
-                  </div>
-                </button>
-              );
-            })}
-          </div>
-
-          <div className="space-y-2.5 border-t border-border/70 pt-5">
-            <h2 className="text-sm font-semibold text-foreground">
-              What is your current experience stage?
-            </h2>
-            <div className="grid gap-2.5 sm:grid-cols-4">
-              {EXPERIENCE_OPTIONS.map((opt) => {
-                const selected = answers.experienceLevel === opt.id;
-                return (
-                  <button
-                    key={opt.id}
-                    type="button"
-                    data-onboarding-exp={opt.id}
-                    onClick={() =>
-                      setAnswers((prev) => ({
-                        ...prev,
-                        experienceLevel: opt.id,
-                      }))
-                    }
-                    className={cn(
-                      "rounded-xl border px-3.5 py-2.5 text-left transition-all",
-                      selected
-                        ? "border-primary bg-primary/[0.04] ring-2 ring-primary/15"
-                        : "border-border/80 bg-white hover:border-foreground/30",
-                    )}
-                  >
-                    <p className="text-xs font-semibold text-foreground">
-                      {opt.label}
-                    </p>
-                    <p className="text-[11px] text-muted-foreground">
-                      {opt.hint}
-                    </p>
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-
-          <div className="flex items-center justify-between pt-2">
-            <Button variant="outline" className="rounded-xl" asChild>
-              <Link href="/templates">Browse all 18 templates directly</Link>
-            </Button>
-            <Button
-              type="button"
-              className="rounded-xl px-6 font-semibold"
-              onClick={() => setStep(2)}
-            >
-              Continue
-              <ArrowRight className="size-4" />
-            </Button>
-          </div>
-        </Card>
-      ) : null}
-
-      {/* Step 2: Target Field & Target Country / Region */}
-      {step === 2 ? (
-        <Card className="space-y-6 rounded-2xl border-border/80 bg-white p-6 shadow-xs sm:p-8">
-          <div className="space-y-1.5">
-            <p className="text-xs font-semibold uppercase tracking-wider text-[var(--studio-accent)]">
-              Step 2 of 4
-            </p>
-            <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">
-              Target job field &amp; country
-            </h1>
-            <p className="text-sm text-muted-foreground">
-              Hiring norms vary widely by region and industry. We automatically
-              adjust paper size (US Letter vs A4), photo defaults, and ATS
-              recommendations.
-            </p>
-          </div>
-
-          <div className="space-y-2.5">
-            <h2 className="text-sm font-semibold text-foreground">
-              Which job field are you targeting?
-            </h2>
-            <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
-              {FIELD_OPTIONS.map((opt) => {
-                const selected = answers.field === opt.id;
-                return (
-                  <button
-                    key={opt.id}
-                    type="button"
-                    data-onboarding-field={opt.id}
-                    onClick={() =>
-                      setAnswers((prev) => ({ ...prev, field: opt.id }))
-                    }
-                    className={cn(
-                      "rounded-xl border p-3.5 text-left transition-all",
-                      selected
-                        ? "border-primary bg-primary/[0.04] ring-2 ring-primary/15"
-                        : "border-border/80 bg-white hover:border-foreground/30",
-                    )}
-                  >
-                    <p className="text-sm font-semibold text-foreground">
-                      {opt.label}
-                    </p>
-                    <p className="mt-0.5 text-xs text-muted-foreground">
-                      {opt.hint}
-                    </p>
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-
-          <div className="space-y-2.5 border-t border-border/70 pt-5">
-            <div className="flex items-center gap-2">
-              <Globe2 className="size-4 text-muted-foreground" />
-              <h2 className="text-sm font-semibold text-foreground">
-                Where are you applying for jobs?
-              </h2>
-            </div>
-            <div className="grid gap-2.5 sm:grid-cols-2">
-              {COUNTRY_OPTIONS.map((opt) => {
-                const selected = answers.country === opt.id;
-                return (
-                  <button
-                    key={opt.id}
-                    type="button"
-                    data-onboarding-country={opt.id}
-                    onClick={() =>
-                      setAnswers((prev) => ({ ...prev, country: opt.id }))
-                    }
-                    className={cn(
-                      "rounded-xl border p-3.5 text-left transition-all",
-                      selected
-                        ? "border-primary bg-primary/[0.04] ring-2 ring-primary/15"
-                        : "border-border/80 bg-white hover:border-foreground/30",
-                    )}
-                  >
-                    <div className="flex items-center justify-between gap-2">
-                      <p className="text-sm font-semibold text-foreground">
-                        {opt.label}
-                      </p>
-                      <Badge
-                        variant="secondary"
-                        className="rounded-full text-[10px]"
-                      >
-                        {opt.formatBadge}
-                      </Badge>
-                    </div>
-                    <p className="mt-1 text-xs text-muted-foreground">
-                      {opt.hint}
-                    </p>
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-
-          <div className="flex items-center justify-between pt-2">
-            <Button
-              type="button"
-              variant="outline"
-              className="rounded-xl"
-              onClick={() => setStep(1)}
-            >
-              <ArrowLeft className="size-4" />
-              Back
-            </Button>
-            <Button
-              type="button"
-              className="rounded-xl px-6 font-semibold"
-              onClick={() => setStep(3)}
-            >
-              Continue
-              <ArrowRight className="size-4" />
-            </Button>
-          </div>
-        </Card>
-      ) : null}
-
-      {/* Step 3: Layout Preference & Content Highlights */}
-      {step === 3 ? (
-        <Card className="space-y-6 rounded-2xl border-border/80 bg-white p-6 shadow-xs sm:p-8">
-          <div className="space-y-1.5">
-            <p className="text-xs font-semibold uppercase tracking-wider text-[var(--studio-accent)]">
-              Step 3 of 4
-            </p>
-            <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">
-              Visual style &amp; key sections
-            </h1>
-            <p className="text-sm text-muted-foreground">
-              Tell us your preferred layout structure and which sections matter
-              most — you can always switch templates or add/remove sections
-              later in one click.
-            </p>
-          </div>
-
-          <div className="grid gap-3 sm:grid-cols-2">
-            {LAYOUT_OPTIONS.map((opt) => {
-              const selected = answers.layoutPreference === opt.id;
-              return (
-                <button
-                  key={opt.id}
-                  type="button"
-                  data-onboarding-layout={opt.id}
-                  onClick={() =>
-                    setAnswers((prev) => ({
-                      ...prev,
-                      layoutPreference: opt.id,
-                    }))
-                  }
-                  className={cn(
-                    "rounded-2xl border p-4 text-left transition-all",
-                    selected
-                      ? "border-primary bg-primary/[0.04] ring-2 ring-primary/15"
-                      : "border-border/80 bg-white hover:border-foreground/30",
-                  )}
-                >
-                  <div className="flex items-center justify-between gap-2">
-                    <p className="text-sm font-semibold text-foreground">
-                      {opt.label}
-                    </p>
-                    <Badge
-                      variant="secondary"
-                      className="rounded-full text-[10px]"
-                    >
-                      {opt.badge}
-                    </Badge>
-                  </div>
-                  <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
-                    {opt.description}
+      {/* Steps 1–3: Split Interactive Questionnaire + Live Real-Time Resume Blueprint */}
+      {step !== 4 ? (
+        <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1.25fr)_370px]">
+          {/* Left Interactive Step Card */}
+          <div className="min-w-0 animate-in fade-in-0 slide-in-from-bottom-1 duration-200">
+            {/* Step 1: Resume Track, Experience Level & Live Target Headline */}
+            {step === 1 ? (
+              <Card className="space-y-6 rounded-2xl border-border/80 bg-white p-6 shadow-xs sm:p-7">
+                <div className="space-y-1.5">
+                  <p className="text-xs font-semibold uppercase tracking-wider text-[var(--studio-accent)]">
+                    Step 1 of 4
                   </p>
-                </button>
-              );
-            })}
+                  <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">
+                    {userHints?.fullName
+                      ? `Welcome, ${userHints.fullName.split(" ")[0]} — what are you building?`
+                      : "What type of resume are you building?"}
+                  </h1>
+                  <p className="text-sm text-muted-foreground">
+                    Click any option and watch your live template blueprint
+                    adapt on the right in real time.
+                  </p>
+                </div>
+
+                <div className="grid gap-3 sm:grid-cols-2">
+                  {TRACK_OPTIONS.map((opt) => {
+                    const Icon = opt.icon;
+                    const selected = answers.resumeTrack === opt.id;
+                    return (
+                      <button
+                        key={opt.id}
+                        type="button"
+                        data-onboarding-track={opt.id}
+                        onClick={() => {
+                          setLivePreviewRank(0);
+                          setAnswers((prev) => ({
+                            ...prev,
+                            resumeTrack: opt.id,
+                            ...(opt.id === "academic"
+                              ? { field: "research-academia" }
+                              : opt.id === "student"
+                                ? { experienceLevel: "entry" }
+                                : opt.id === "executive"
+                                  ? { experienceLevel: "lead" }
+                                  : {}),
+                          }));
+                        }}
+                        className={cn(
+                          "group relative flex items-start gap-3.5 rounded-2xl border p-4 text-left transition-all duration-150 hover:-translate-y-0.5 hover:shadow-xs",
+                          selected
+                            ? "border-primary bg-primary/[0.04] ring-2 ring-primary/15 shadow-xs"
+                            : "border-border/80 bg-white hover:border-foreground/30 hover:bg-muted/15",
+                        )}
+                      >
+                        <span
+                          className={cn(
+                            "flex size-10 shrink-0 items-center justify-center rounded-xl transition-colors",
+                            selected
+                              ? "bg-primary text-primary-foreground"
+                              : "bg-muted/80 text-foreground/80 group-hover:bg-muted",
+                          )}
+                        >
+                          <Icon className="size-5" />
+                        </span>
+                        <div className="min-w-0 flex-1 space-y-1 pr-5">
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <p className="text-sm font-semibold text-foreground">
+                              {opt.label}
+                            </p>
+                          </div>
+                          <p className="text-xs leading-relaxed text-muted-foreground">
+                            {opt.description}
+                          </p>
+                          <span className="inline-block rounded-full bg-muted/70 px-2 py-0.5 text-[10px] font-medium text-foreground/75">
+                            {opt.badge}
+                          </span>
+                        </div>
+                        <span
+                          className={cn(
+                            "absolute top-3.5 right-3.5 flex size-5 items-center justify-center rounded-full border transition-all",
+                            selected
+                              ? "scale-100 border-primary bg-primary text-primary-foreground"
+                              : "scale-90 border-border/80 bg-white text-transparent",
+                          )}
+                        >
+                          <Check className="size-3" />
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+
+                <div className="space-y-2.5 border-t border-border/70 pt-5">
+                  <h2 className="text-sm font-semibold text-foreground">
+                    Experience stage
+                  </h2>
+                  <div className="grid gap-2 sm:grid-cols-4">
+                    {EXPERIENCE_OPTIONS.map((opt) => {
+                      const selected = answers.experienceLevel === opt.id;
+                      return (
+                        <button
+                          key={opt.id}
+                          type="button"
+                          data-onboarding-exp={opt.id}
+                          onClick={() =>
+                            setAnswers((prev) => ({
+                              ...prev,
+                              experienceLevel: opt.id,
+                            }))
+                          }
+                          className={cn(
+                            "rounded-xl border px-3 py-2.5 text-left transition-all hover:border-foreground/30",
+                            selected
+                              ? "border-primary bg-primary/[0.04] ring-2 ring-primary/15"
+                              : "border-border/80 bg-white",
+                          )}
+                        >
+                          <p className="text-xs font-semibold text-foreground">
+                            {opt.label}
+                          </p>
+                          <p className="text-[11px] text-muted-foreground">
+                            {opt.hint}
+                          </p>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                <div className="space-y-1.5 border-t border-border/70 pt-4">
+                  <Label
+                    htmlFor="onboarding-target-headline"
+                    className="text-xs font-semibold text-foreground"
+                  >
+                    Target role or headline{" "}
+                    <span className="font-normal text-muted-foreground">
+                      (optional — updates preview &amp; pre-fills your Master CV)
+                    </span>
+                  </Label>
+                  <Input
+                    id="onboarding-target-headline"
+                    value={customHeadline}
+                    onChange={(e) => setCustomHeadline(e.target.value)}
+                    placeholder={
+                      answers.resumeTrack === "academic"
+                        ? "e.g. Ph.D. Candidate in Machine Learning"
+                        : answers.resumeTrack === "student"
+                          ? "e.g. Computer Science Student · Full-Stack Intern"
+                          : "e.g. Senior Backend & AI Engineer"
+                    }
+                    className="rounded-xl"
+                  />
+                </div>
+
+                <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+                  <Button variant="outline" className="rounded-xl" asChild>
+                    <Link href="/templates">Browse all 18 templates directly</Link>
+                  </Button>
+                  <Button
+                    type="button"
+                    className="rounded-xl px-6 font-semibold"
+                    onClick={() => setStep(2)}
+                  >
+                    Continue
+                    <ArrowRight className="size-4" />
+                  </Button>
+                </div>
+              </Card>
+            ) : null}
+
+            {/* Step 2: Target Field, Country / Region & Optional Location */}
+            {step === 2 ? (
+              <Card className="space-y-6 rounded-2xl border-border/80 bg-white p-6 shadow-xs sm:p-7">
+                <div className="space-y-1.5">
+                  <p className="text-xs font-semibold uppercase tracking-wider text-[var(--studio-accent)]">
+                    Step 2 of 4
+                  </p>
+                  <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">
+                    Target job field &amp; country
+                  </h1>
+                  <p className="text-sm text-muted-foreground">
+                    Hiring norms vary by region and industry. Watch paper size
+                    (US Letter vs A4), photo defaults, and recommended templates
+                    update live as you choose.
+                  </p>
+                </div>
+
+                <div className="space-y-2.5">
+                  <h2 className="text-sm font-semibold text-foreground">
+                    Which job field are you targeting?
+                  </h2>
+                  <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
+                    {FIELD_OPTIONS.map((opt) => {
+                      const selected = answers.field === opt.id;
+                      return (
+                        <button
+                          key={opt.id}
+                          type="button"
+                          data-onboarding-field={opt.id}
+                          onClick={() => {
+                            setLivePreviewRank(0);
+                            setAnswers((prev) => ({ ...prev, field: opt.id }));
+                          }}
+                          className={cn(
+                            "relative rounded-xl border p-3.5 text-left transition-all duration-150 hover:-translate-y-0.5 hover:shadow-xs",
+                            selected
+                              ? "border-primary bg-primary/[0.04] ring-2 ring-primary/15"
+                              : "border-border/80 bg-white hover:border-foreground/30",
+                          )}
+                        >
+                          <p className="pr-5 text-sm font-semibold text-foreground">
+                            {opt.label}
+                          </p>
+                          <p className="mt-0.5 text-xs text-muted-foreground">
+                            {opt.hint}
+                          </p>
+                          {selected ? (
+                            <span className="absolute top-3 right-3 flex size-4 items-center justify-center rounded-full bg-primary text-primary-foreground">
+                              <Check className="size-2.5" />
+                            </span>
+                          ) : null}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                <div className="space-y-2.5 border-t border-border/70 pt-5">
+                  <div className="flex items-center gap-2">
+                    <Globe2 className="size-4 text-muted-foreground" />
+                    <h2 className="text-sm font-semibold text-foreground">
+                      Where are you applying for jobs?
+                    </h2>
+                  </div>
+                  <div className="grid gap-2.5 sm:grid-cols-2">
+                    {COUNTRY_OPTIONS.map((opt) => {
+                      const selected = answers.country === opt.id;
+                      return (
+                        <button
+                          key={opt.id}
+                          type="button"
+                          data-onboarding-country={opt.id}
+                          onClick={() => {
+                            setLivePreviewRank(0);
+                            setAnswers((prev) => ({
+                              ...prev,
+                              country: opt.id,
+                            }));
+                          }}
+                          className={cn(
+                            "rounded-xl border p-3.5 text-left transition-all duration-150 hover:-translate-y-0.5 hover:shadow-xs",
+                            selected
+                              ? "border-primary bg-primary/[0.04] ring-2 ring-primary/15"
+                              : "border-border/80 bg-white hover:border-foreground/30",
+                          )}
+                        >
+                          <div className="flex items-center justify-between gap-2">
+                            <p className="text-sm font-semibold text-foreground">
+                              {opt.label}
+                            </p>
+                            <Badge
+                              variant="secondary"
+                              className="rounded-full text-[10px]"
+                            >
+                              {opt.formatBadge}
+                            </Badge>
+                          </div>
+                          <p className="mt-1 text-xs text-muted-foreground">
+                            {opt.hint}
+                          </p>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                <div className="space-y-1.5 border-t border-border/70 pt-4">
+                  <Label
+                    htmlFor="onboarding-location"
+                    className="inline-flex items-center gap-1.5 text-xs font-semibold text-foreground"
+                  >
+                    <MapPin className="size-3.5 text-muted-foreground" />
+                    Your city / location{" "}
+                    <span className="font-normal text-muted-foreground">
+                      (optional — updates live header preview)
+                    </span>
+                  </Label>
+                  <Input
+                    id="onboarding-location"
+                    value={customLocation}
+                    onChange={(e) => setCustomLocation(e.target.value)}
+                    placeholder={
+                      answers.country === "us-ca"
+                        ? "e.g. San Francisco, CA"
+                        : answers.country === "uk-ie"
+                          ? "e.g. London, UK"
+                          : answers.country === "eu-dach"
+                            ? "e.g. Berlin, Germany"
+                            : "e.g. Singapore / Remote"
+                    }
+                    className="rounded-xl"
+                  />
+                </div>
+
+                <div className="flex items-center justify-between pt-1">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    className="rounded-xl"
+                    onClick={() => setStep(1)}
+                  >
+                    <ArrowLeft className="size-4" />
+                    Back
+                  </Button>
+                  <Button
+                    type="button"
+                    className="rounded-xl px-6 font-semibold"
+                    onClick={() => setStep(3)}
+                  >
+                    Continue
+                    <ArrowRight className="size-4" />
+                  </Button>
+                </div>
+              </Card>
+            ) : null}
+
+            {/* Step 3: Visual Style, Interactive Accent Color, Photo & Section Focus */}
+            {step === 3 ? (
+              <Card className="space-y-6 rounded-2xl border-border/80 bg-white p-6 shadow-xs sm:p-7">
+                <div className="space-y-1.5">
+                  <p className="text-xs font-semibold uppercase tracking-wider text-[var(--studio-accent)]">
+                    Step 3 of 4
+                  </p>
+                  <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">
+                    Visual style &amp; key sections
+                  </h1>
+                  <p className="text-sm text-muted-foreground">
+                    Experiment with layouts, accent colors, and starter sections
+                    — every toggle updates your live preview instantly.
+                  </p>
+                </div>
+
+                <div className="grid gap-3 sm:grid-cols-2">
+                  {LAYOUT_OPTIONS.map((opt) => {
+                    const selected = answers.layoutPreference === opt.id;
+                    return (
+                      <button
+                        key={opt.id}
+                        type="button"
+                        data-onboarding-layout={opt.id}
+                        onClick={() => {
+                          setLivePreviewRank(0);
+                          setAnswers((prev) => ({
+                            ...prev,
+                            layoutPreference: opt.id,
+                          }));
+                        }}
+                        className={cn(
+                          "flex items-start gap-3 rounded-2xl border p-3.5 text-left transition-all duration-150 hover:-translate-y-0.5 hover:shadow-xs",
+                          selected
+                            ? "border-primary bg-primary/[0.04] ring-2 ring-primary/15"
+                            : "border-border/80 bg-white hover:border-foreground/30",
+                        )}
+                      >
+                        <LayoutMiniSchematic
+                          kind={opt.miniKind}
+                          selected={selected}
+                        />
+                        <div className="min-w-0 flex-1 space-y-1">
+                          <div className="flex flex-wrap items-center justify-between gap-1.5">
+                            <p className="text-sm font-semibold text-foreground">
+                              {opt.label}
+                            </p>
+                            <Badge
+                              variant="secondary"
+                              className="rounded-full text-[10px]"
+                            >
+                              {opt.badge}
+                            </Badge>
+                          </div>
+                          <p className="text-xs leading-relaxed text-muted-foreground">
+                            {opt.description}
+                          </p>
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
+
+                {/* Live Accent Color & Photo Etiquette Controls */}
+                <div className="grid gap-4 rounded-xl border border-border/70 bg-muted/25 p-4 sm:grid-cols-[1fr_auto] sm:items-center">
+                  <div className="space-y-2">
+                    <div className="flex items-center gap-1.5 text-xs font-semibold text-foreground">
+                      <Palette className="size-3.5 text-muted-foreground" />
+                      <span>Accent color tone</span>
+                      <span className="font-normal text-muted-foreground">
+                        (
+                        {ACCENT_SWATCHES.find(
+                          (s) => s.value === customAccentColor,
+                        )?.label ?? "Template default"}
+                        )
+                      </span>
+                    </div>
+                    <div className="flex flex-wrap items-center gap-2">
+                      {ACCENT_SWATCHES.map((sw) => {
+                        const active = customAccentColor === sw.value;
+                        return (
+                          <button
+                            key={sw.label}
+                            type="button"
+                            aria-label={sw.label}
+                            title={sw.label}
+                            onClick={() => setCustomAccentColor(sw.value)}
+                            className={cn(
+                              "flex size-7 items-center justify-center rounded-full border-2 transition-transform hover:scale-110",
+                              active
+                                ? "scale-110 border-foreground ring-2 ring-ring/30"
+                                : "border-white shadow-xs",
+                            )}
+                            style={{ background: sw.swatch }}
+                          >
+                            {active ? (
+                              <Check className="size-3.5 text-white drop-shadow-xs" />
+                            ) : null}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+
+                  <div className="flex items-center justify-between gap-3 border-t border-border/60 pt-3 sm:border-t-0 sm:border-l sm:pt-0 sm:pl-4">
+                    <div>
+                      <p className="text-xs font-semibold text-foreground">
+                        Header photo
+                      </p>
+                      <p className="text-[11px] text-muted-foreground">
+                        {answers.country === "eu-dach"
+                          ? "Optional in EU"
+                          : "Off by default"}
+                      </p>
+                    </div>
+                    <Switch
+                      aria-label="Include profile photo slot"
+                      checked={effectiveShowPhoto}
+                      onCheckedChange={(checked) => setCustomShowPhoto(checked)}
+                    />
+                  </div>
+                </div>
+
+                <div className="space-y-2.5 border-t border-border/70 pt-5">
+                  <h2 className="text-sm font-semibold text-foreground">
+                    Toggle sections to include in your starter Master CV
+                  </h2>
+                  <div className="flex flex-wrap gap-2">
+                    {HIGHLIGHT_OPTIONS.map((opt) => {
+                      const active = (answers.highlights ?? []).includes(
+                        opt.id,
+                      );
+                      return (
+                        <button
+                          key={opt.id}
+                          type="button"
+                          onClick={() => toggleHighlight(opt.id)}
+                          className={cn(
+                            "inline-flex items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-xs font-medium transition-all hover:scale-[1.02]",
+                            active
+                              ? "border-primary bg-primary text-primary-foreground shadow-2xs"
+                              : "border-border/80 bg-white text-foreground/85 hover:border-foreground/30",
+                          )}
+                        >
+                          {active ? <Check className="size-3" /> : null}
+                          {opt.label}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                <div className="flex items-center justify-between pt-1">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    className="rounded-xl"
+                    onClick={() => setStep(2)}
+                  >
+                    <ArrowLeft className="size-4" />
+                    Back
+                  </Button>
+                  <Button
+                    type="button"
+                    className="rounded-xl px-6 font-semibold"
+                    onClick={() => setStep(4)}
+                  >
+                    See suggested templates
+                    <ArrowRight className="size-4" />
+                  </Button>
+                </div>
+              </Card>
+            ) : null}
           </div>
 
-          <div className="space-y-2.5 border-t border-border/70 pt-5">
-            <h2 className="text-sm font-semibold text-foreground">
-              Sections to highlight in your starter Master CV (optional)
-            </h2>
-            <div className="flex flex-wrap gap-2">
-              {HIGHLIGHT_OPTIONS.map((opt) => {
-                const active = (answers.highlights ?? []).includes(opt.id);
+          {/* Right Sticky Live Resume Blueprint & Top-Match Preview */}
+          <aside
+            data-testid="onboarding-live-blueprint"
+            className="space-y-3.5 rounded-2xl border border-border/80 bg-white p-4 shadow-xs lg:sticky lg:top-20"
+          >
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-1.5">
+                <span className="size-2 animate-pulse rounded-full bg-emerald-500" />
+                <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                  Live Blueprint Preview
+                </span>
+              </div>
+              <Badge variant="secondary" className="rounded-full text-[10px]">
+                {recommendation.regionalSummary.pageSize} ·{" "}
+                {activeLiveMatch.preset.atsCompatibility === "strict"
+                  ? "Strict ATS"
+                  : "Modern ATS"}
+              </Badge>
+            </div>
+
+            {/* Interactive Top-3 Match Switcher Tabs */}
+            <div
+              role="group"
+              aria-label="Preview top matches"
+              className="grid grid-cols-3 gap-1 rounded-xl bg-muted/60 p-1"
+            >
+              {recommendation.topMatches.map((match, idx) => {
+                const isSelected = livePreviewRank === idx;
                 return (
                   <button
-                    key={opt.id}
+                    key={match.preset.id}
                     type="button"
-                    onClick={() => toggleHighlight(opt.id)}
+                    onClick={() => setLivePreviewRank(idx as 0 | 1 | 2)}
                     className={cn(
-                      "inline-flex items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-xs font-medium transition-all",
-                      active
-                        ? "border-primary bg-primary text-primary-foreground"
-                        : "border-border/80 bg-white text-foreground/85 hover:border-foreground/30",
+                      "truncate rounded-lg px-2 py-1.5 text-[11px] font-medium transition-all",
+                      isSelected
+                        ? "bg-white font-semibold text-foreground shadow-2xs"
+                        : "text-muted-foreground hover:text-foreground",
                     )}
+                    title={match.preset.name}
                   >
-                    {active ? <Check className="size-3" /> : null}
-                    {opt.label}
+                    #{idx + 1} {match.preset.name.split(" ")[0]}
                   </button>
                 );
               })}
             </div>
-          </div>
 
-          <div className="flex items-center justify-between pt-2">
-            <Button
-              type="button"
-              variant="outline"
-              className="rounded-xl"
-              onClick={() => setStep(2)}
-            >
-              <ArrowLeft className="size-4" />
-              Back
-            </Button>
-            <Button
-              type="button"
-              className="rounded-xl px-6 font-semibold"
-              onClick={() => setStep(4)}
-            >
-              See suggested templates
-              <ArrowRight className="size-4" />
-            </Button>
-          </div>
-        </Card>
+            {/* Real-Time Rendered Live Mini CV */}
+            <div className="group relative rounded-xl bg-muted/45 p-3">
+              <ScaledCvThumbnail
+                document={interactivePreviewDoc}
+                templateId={activeLiveMatch.preset.id}
+                styleOverrides={effectiveOverrides}
+                showBottomFade={false}
+                initialScale={0.39}
+                className="shadow-sm ring-1 ring-black/[0.08] transition-all duration-200"
+              />
+              <button
+                type="button"
+                onClick={() => setPreviewPreset(activeLiveMatch.preset)}
+                className="absolute right-5 bottom-5 inline-flex items-center gap-1 rounded-full bg-white/95 px-2.5 py-1 text-[11px] font-semibold text-foreground shadow-sm ring-1 ring-black/10 transition-transform hover:scale-105"
+              >
+                <Eye className="size-3" />
+                Zoom
+              </button>
+            </div>
+
+            {/* Live Match Explanation & Auto-Ordered Sections */}
+            <div className="space-y-2.5">
+              <div className="flex items-center justify-between gap-2">
+                <p className="truncate text-sm font-bold text-foreground">
+                  {activeLiveMatch.preset.name}
+                </p>
+                <span className="shrink-0 text-[11px] font-medium text-emerald-700">
+                  {activeLiveMatch.matchLabel}
+                </span>
+              </div>
+              <p className="text-xs leading-relaxed text-muted-foreground">
+                {activeLiveMatch.reasons[0]}
+              </p>
+
+              <div className="space-y-1.5 border-t border-border/70 pt-2.5">
+                <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+                  Starter Sections ({recommendation.suggestedSections.length})
+                </p>
+                <div className="flex flex-wrap gap-1">
+                  {recommendation.suggestedSections.map((sec, idx) => (
+                    <Badge
+                      key={sec}
+                      variant="outline"
+                      className="rounded-full bg-muted/35 px-2 py-0 text-[10px] font-medium text-foreground/85"
+                    >
+                      {idx + 1}. {SECTION_LABELS[sec]}
+                    </Badge>
+                  ))}
+                </div>
+              </div>
+
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                disabled={submitting}
+                className="w-full rounded-xl text-xs font-semibold"
+                onClick={() => setStep(4)}
+              >
+                Compare all suggested templates
+                <ArrowRight className="size-3.5" />
+              </Button>
+            </div>
+          </aside>
+        </div>
       ) : null}
 
       {/* Step 4: Suggested Templates + Non-Binding All 18 Templates Live Grid */}
       {step === 4 ? (
-        <div className="space-y-7">
+        <div className="space-y-7 animate-in fade-in-0 slide-in-from-bottom-1 duration-200">
           {/* Regional & Track Auto-Settings Banner */}
           <Card
             data-testid="onboarding-regional-summary"
@@ -858,7 +1269,9 @@ export function ProfileWizard({
                   Photo Default
                 </span>
                 <p className="mt-0.5 text-muted-foreground">
-                  {recommendation.regionalSummary.photoPolicy}
+                  {effectiveShowPhoto
+                    ? "Photo enabled in header"
+                    : recommendation.regionalSummary.photoPolicy}
                 </p>
               </div>
               <div>
@@ -927,9 +1340,9 @@ export function ProfileWizard({
 
                 <div className="bg-muted/45 p-4 pb-3">
                   <ScaledCvThumbnail
-                    document={sampleProfile.document}
+                    document={interactivePreviewDoc}
                     templateId={item.preset.id}
-                    styleOverrides={recommendation.recommendedOverrides}
+                    styleOverrides={effectiveOverrides}
                     showBottomFade={false}
                     initialScale={0.38}
                     className="shadow-sm ring-1 ring-black/[0.08]"
@@ -1030,9 +1443,9 @@ export function ProfileWizard({
                   >
                     <div className="bg-muted/40 p-3.5">
                       <ScaledCvThumbnail
-                        document={sampleProfile.document}
+                        document={interactivePreviewDoc}
                         templateId={preset.id}
-                        styleOverrides={recommendation.recommendedOverrides}
+                        styleOverrides={effectiveOverrides}
                         showBottomFade={false}
                         initialScale={0.34}
                       />
@@ -1120,9 +1533,9 @@ export function ProfileWizard({
             <div className="bg-muted/45 p-4 sm:p-6">
               <div className="mx-auto max-w-[680px]">
                 <ScaledCvThumbnail
-                  document={sampleProfile.document}
+                  document={interactivePreviewDoc}
                   templateId={previewPreset.id}
-                  styleOverrides={recommendation.recommendedOverrides}
+                  styleOverrides={effectiveOverrides}
                   showBottomFade={false}
                   initialScale={0.82}
                   className="shadow-lg ring-1 ring-black/10"

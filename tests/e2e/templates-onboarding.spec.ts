@@ -63,8 +63,16 @@ test.describe("Public Pre-Sign-In Template Gallery & Post-Signup Guided Profile 
     // Automatically lands on Guided Setup right after account creation
     await expect(page).toHaveURL(/\/onboarding$/);
 
-    // Step 1: Academic / Research CV
+    // Step 1: Academic / Research CV + live blueprint updates instantly on click & typing
+    const blueprint = page.getByTestId("onboarding-live-blueprint");
+    await expect(blueprint).toBeVisible();
     await page.locator('[data-onboarding-track="academic"]').click();
+    await expect(blueprint).toContainText("Academic Classic");
+    await expect(blueprint).toContainText("Publications");
+    await page
+      .getByLabel(/Target role or headline/i)
+      .fill("Computational Biology Fellow");
+    await expect(blueprint).toContainText("Computational Biology Fellow");
     await page.getByRole("button", { name: "Continue" }).click();
 
     // Step 2: United States & Canada (US Letter + No Photo)
@@ -106,6 +114,9 @@ test.describe("Public Pre-Sign-In Template Gallery & Post-Signup Guided Profile 
 
     await expect(page).toHaveURL(/\/master-cv$/);
     await expect(page.getByLabel("Full name")).toHaveValue("Dr. Clara Sato");
+    await expect(page.getByLabel("Headline / Title")).toHaveValue(
+      "Computational Biology Fellow",
+    );
     await expect(page.getByText(/Letter · .*Academic Classic/i)).toBeVisible();
     await expect(page.getByTestId("section-nav-list")).toContainText(
       "Publications",

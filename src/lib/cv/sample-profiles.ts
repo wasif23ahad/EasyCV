@@ -969,7 +969,12 @@ function buildStarterSection(
  */
 export function createGuidedStarterDocument(
   answers: OnboardingProfileAnswers,
-  userHints?: { fullName?: string | null; email?: string | null },
+  userHints?: {
+    fullName?: string | null;
+    email?: string | null;
+    headline?: string | null;
+    location?: string | null;
+  },
 ): CvDocument {
   const sectionTypes = buildSuggestedSections(answers);
   const headlineByField: Record<OnboardingProfileAnswers["field"], string> = {
@@ -985,17 +990,19 @@ export function createGuidedStarterDocument(
     schemaVersion: CV_SCHEMA_VERSION,
     basics: {
       fullName: userHints?.fullName?.trim() || "Your Full Name",
-      headline: headlineByField[answers.field],
+      headline:
+        userHints?.headline?.trim() || headlineByField[answers.field],
       email: userHints?.email?.trim() || "you@example.com",
       phone: "",
       location:
-        answers.country === "us-ca"
+        userHints?.location?.trim() ||
+        (answers.country === "us-ca"
           ? "City, State"
           : answers.country === "uk-ie"
             ? "London, UK"
             : answers.country === "eu-dach"
               ? "City, Country"
-              : "City, Country",
+              : "City, Country"),
       links: [],
     },
     sections: sectionTypes.map((type) => buildStarterSection(type, answers)),
