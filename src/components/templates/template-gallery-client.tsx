@@ -6,12 +6,15 @@ import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import {
   ArrowRight,
+  Check,
   CheckCircle2,
+  Columns2,
   Eye,
   FilePlus2,
   PenLine,
   Search,
   Sparkles,
+  X,
 } from "lucide-react";
 import { ScaledCvThumbnail } from "@/components/cv/scaled-cv-thumbnail";
 import { Badge } from "@/components/ui/badge";
@@ -46,11 +49,11 @@ type GalleryFilter =
 
 const FILTER_OPTIONS: ReadonlyArray<{ id: GalleryFilter; label: string }> = [
   { id: "all", label: "All (18)" },
-  { id: "strict", label: "Strict ATS" },
-  { id: "academic", label: "Academic" },
+  { id: "strict", label: "Strict ATS (US / UK)" },
   { id: "classic", label: "Single-Column" },
   { id: "header-two-column", label: "Two-Column Mix" },
-  { id: "sidebar", label: "Modern Sidebar" },
+  { id: "sidebar", label: "European Sidebar" },
+  { id: "academic", label: "Academic CV" },
 ];
 
 function getLayoutLabel(layout: CvTemplatePreset["layout"]): string {
@@ -109,9 +112,34 @@ export function TemplateGalleryClient({
     null,
   );
   const [applyPreset, setApplyPreset] = useState<CvTemplatePreset | null>(null);
+  const [compareIds, setCompareIds] = useState<string[]>([]);
+  const [compareOpen, setCompareOpen] = useState(false);
   const [submitting, setSubmitting] = useState(false);
 
   const activeProfile = useMemo(() => getSampleProfile(personaId), [personaId]);
+
+  const comparePresets = useMemo(
+    () =>
+      compareIds
+        .map((id) => templates.find((t) => t.id === id))
+        .filter((t): t is CvTemplatePreset => Boolean(t)),
+    [compareIds, templates],
+  );
+
+  function toggleCompare(presetId: string) {
+    setCompareIds((prev) => {
+      if (prev.includes(presetId)) {
+        return prev.filter((id) => id !== presetId);
+      }
+      if (prev.length >= 2) {
+        toast.info(
+          "Comparing up to 2 templates at once — replaced the second selection.",
+        );
+        return [prev[0]!, presetId];
+      }
+      return [...prev, presetId];
+    });
+  }
 
   const filteredTemplates = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -121,6 +149,9 @@ export function TemplateGalleryClient({
       return (
         preset.name.toLowerCase().includes(q) ||
         preset.summary.toLowerCase().includes(q) ||
+        (preset.marketTag?.toLowerCase().includes(q) ?? false) ||
+        (preset.bestFor?.some((tag) => tag.toLowerCase().includes(q)) ??
+          false) ||
         preset.defaultStyle.bodyFont.toLowerCase().includes(q) ||
         getLayoutLabel(preset.layout).toLowerCase().includes(q)
       );
@@ -245,15 +276,15 @@ export function TemplateGalleryClient({
           variant="secondary"
           className="rounded-full bg-white px-3 py-1 text-xs font-medium shadow-2xs ring-1 ring-border/70"
         >
-          {templates.length} Clean-Room Templates · Live Preview = Chromium PDF
+          {templates.length} International ATS Templates · Exact PDF Export
         </Badge>
-        <h1 className="text-3xl font-bold tracking-tight text-foreground sm:text-4xl">
-          Explore every resume template with real populated CVs
+        <h1 className="font-display text-3xl font-bold tracking-tight text-foreground sm:text-4xl">
+          Recruiter-tested templates for every career &amp; region
         </h1>
         <p className="max-w-2xl text-sm leading-relaxed text-muted-foreground sm:text-base">
-          Preview how a complete multi-section resume renders across every
-          layout before signing up. Switch career personas below to inspect
-          engineering, academic, design, executive, or student resumes live.
+          Inspect full one-page resumes across North America, Europe, UK, APAC,
+          and academic hiring standards. Switch personas or select any two
+          layouts to compare side-by-side.
         </p>
       </section>
 
@@ -356,100 +387,138 @@ export function TemplateGalleryClient({
           data-testid="public-template-grid"
           className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3"
         >
-          {filteredTemplates.map((preset) => (
-            <article
-              key={preset.id}
-              data-testid="template-gallery-card"
-              data-template-id={preset.id}
-              className="group flex flex-col overflow-hidden rounded-2xl border border-border/80 bg-white shadow-xs transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md"
-            >
-              <div className="relative bg-muted/45 p-4 pb-3">
-                <ScaledCvThumbnail
-                  document={activeProfile.document}
-                  templateId={preset.id}
-                  showBottomFade={false}
-                  initialScale={0.38}
-                  className="shadow-sm ring-1 ring-black/[0.08]"
-                />
-                <button
-                  type="button"
-                  onClick={() => setPreviewPreset(preset)}
-                  aria-label={`Preview ${preset.name}`}
-                  className="absolute inset-4 bottom-3 flex items-end justify-center rounded-xl bg-black/0 p-3 opacity-0 transition-all group-hover:bg-black/15 group-hover:opacity-100 focus-visible:bg-black/15 focus-visible:opacity-100 focus-visible:outline-none"
-                >
-                  <span className="inline-flex items-center gap-1.5 rounded-full bg-white px-3.5 py-1.5 text-xs font-semibold text-foreground shadow-md">
-                    <Eye className="size-3.5" />
-                    Full Preview
-                  </span>
-                </button>
-              </div>
-
-              <div className="flex flex-1 flex-col justify-between gap-3.5 p-4">
-                <div className="space-y-1.5">
-                  <div className="flex items-start justify-between gap-2">
-                    <h2 className="text-base font-semibold tracking-tight text-foreground">
-                      {preset.name}
-                    </h2>
-                    <Badge
-                      variant={
-                        preset.atsCompatibility === "strict"
-                          ? "secondary"
-                          : "outline"
-                      }
-                      className={cn(
-                        "shrink-0 rounded-full px-2 py-0.5 text-[10px] font-semibold",
-                        preset.atsCompatibility === "strict"
-                          ? "bg-emerald-50 text-emerald-800"
-                          : "border-amber-300 bg-amber-50 text-amber-900",
-                      )}
-                    >
-                      {preset.atsCompatibility === "strict"
-                        ? "Strict ATS"
-                        : "Modern ATS"}
-                    </Badge>
-                  </div>
-
-                  <p className="line-clamp-2 text-xs leading-relaxed text-muted-foreground">
-                    {preset.summary}
-                  </p>
-
-                  <div className="flex flex-wrap items-center gap-1.5 pt-0.5 text-[11px] text-muted-foreground">
-                    <span className="rounded-md bg-muted/70 px-2 py-0.5 font-medium text-foreground/80">
-                      {getLayoutLabel(preset.layout)}
-                    </span>
-                    <span className="rounded-md bg-muted/70 px-2 py-0.5">
-                      {preset.defaultStyle.pageSize}
-                    </span>
-                    <span className="rounded-md bg-muted/70 px-2 py-0.5 capitalize">
-                      {preset.defaultStyle.bodyFont.replace(/-/g, " ")}
-                    </span>
-                  </div>
-                </div>
-
-                <div className="flex items-center gap-2 pt-1">
-                  <Button
+          {filteredTemplates.map((preset) => {
+            const isComparing = compareIds.includes(preset.id);
+            return (
+              <article
+                key={preset.id}
+                data-testid="template-gallery-card"
+                data-template-id={preset.id}
+                className={cn(
+                  "group flex flex-col overflow-hidden rounded-2xl border bg-white shadow-xs transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md",
+                  isComparing
+                    ? "border-primary ring-2 ring-primary/20"
+                    : "border-border/80",
+                )}
+              >
+                <div className="relative bg-muted/45 p-4 pb-3">
+                  <ScaledCvThumbnail
+                    document={activeProfile.document}
+                    templateId={preset.id}
+                    showBottomFade={false}
+                    initialScale={0.38}
+                    className="shadow-sm ring-1 ring-black/[0.08]"
+                  />
+                  <button
                     type="button"
-                    size="sm"
-                    variant="outline"
-                    className="h-9 rounded-xl px-3 text-xs"
                     onClick={() => setPreviewPreset(preset)}
+                    aria-label={`Preview ${preset.name}`}
+                    className="absolute inset-4 bottom-3 flex items-end justify-center rounded-xl bg-black/0 p-3 opacity-0 transition-all group-hover:bg-black/15 group-hover:opacity-100 focus-visible:bg-black/15 focus-visible:opacity-100 focus-visible:outline-none"
                   >
-                    <Eye className="size-3.5" />
-                    Preview
-                  </Button>
-                  <Button
-                    type="button"
-                    size="sm"
-                    disabled={submitting}
-                    className="h-9 flex-1 rounded-xl text-xs font-semibold"
-                    onClick={() => void handleUseTemplate(preset)}
-                  >
-                    Use this template
-                  </Button>
+                    <span className="inline-flex items-center gap-1.5 rounded-full bg-white px-3.5 py-1.5 text-xs font-semibold text-foreground shadow-md">
+                      <Eye className="size-3.5" />
+                      Full Preview
+                    </span>
+                  </button>
                 </div>
-              </div>
-            </article>
-          ))}
+
+                <div className="flex flex-1 flex-col justify-between gap-3.5 p-4">
+                  <div className="space-y-1.5">
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="min-w-0">
+                        <h2 className="truncate text-base font-semibold tracking-tight text-foreground">
+                          {preset.name}
+                        </h2>
+                        {preset.marketTag ? (
+                          <p className="truncate text-[11px] font-medium text-muted-foreground">
+                            {preset.marketTag}
+                          </p>
+                        ) : null}
+                      </div>
+                      <Badge
+                        variant={
+                          preset.atsCompatibility === "strict"
+                            ? "secondary"
+                            : "outline"
+                        }
+                        className={cn(
+                          "shrink-0 rounded-full px-2 py-0.5 text-[10px] font-semibold",
+                          preset.atsCompatibility === "strict"
+                            ? "bg-emerald-50 text-emerald-800"
+                            : "border-slate-300 bg-slate-50 text-slate-700",
+                        )}
+                      >
+                        {preset.atsCompatibility === "strict"
+                          ? "Strict ATS"
+                          : "Modern ATS"}
+                      </Badge>
+                    </div>
+
+                    <p className="line-clamp-2 text-xs leading-relaxed text-muted-foreground">
+                      {preset.summary}
+                    </p>
+
+                    <div className="flex flex-wrap items-center gap-1.5 pt-0.5 text-[11px] text-muted-foreground">
+                      <span className="rounded-md bg-muted/70 px-2 py-0.5 font-medium text-foreground/80">
+                        {getLayoutLabel(preset.layout)}
+                      </span>
+                      <span className="rounded-md bg-muted/70 px-2 py-0.5">
+                        {preset.defaultStyle.pageSize}
+                      </span>
+                      <span className="rounded-md bg-muted/70 px-2 py-0.5 capitalize">
+                        {preset.defaultStyle.bodyFont.replace(/-/g, " ")}
+                      </span>
+                    </div>
+                  </div>
+
+                  <div className="flex items-center gap-1.5 pt-1">
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant={isComparing ? "secondary" : "outline"}
+                      aria-pressed={isComparing}
+                      aria-label={`Compare ${preset.name}`}
+                      data-compare-toggle={preset.id}
+                      className={cn(
+                        "h-9 rounded-xl px-2.5 text-xs",
+                        isComparing &&
+                          "border-primary/40 bg-primary/10 font-semibold text-primary",
+                      )}
+                      onClick={() => toggleCompare(preset.id)}
+                    >
+                      {isComparing ? (
+                        <Check className="size-3.5" />
+                      ) : (
+                        <Columns2 className="size-3.5" />
+                      )}
+                      <span className="sr-only sm:not-sr-only">
+                        {isComparing ? "Added" : "Compare"}
+                      </span>
+                    </Button>
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      className="h-9 rounded-xl px-2.5 text-xs"
+                      onClick={() => setPreviewPreset(preset)}
+                    >
+                      <Eye className="size-3.5" />
+                      Preview
+                    </Button>
+                    <Button
+                      type="button"
+                      size="sm"
+                      disabled={submitting}
+                      className="h-9 flex-1 rounded-xl text-xs font-semibold"
+                      onClick={() => void handleUseTemplate(preset)}
+                    >
+                      Use template
+                    </Button>
+                  </div>
+                </div>
+              </article>
+            );
+          })}
         </div>
       )}
 
@@ -482,8 +551,13 @@ export function TemplateGalleryClient({
                   >
                     {previewPreset.atsCompatibility === "strict"
                       ? "Strict ATS Compatible"
-                      : "Modern ATS Only"}
+                      : "Modern ATS"}
                   </Badge>
+                  {previewPreset.marketTag ? (
+                    <Badge variant="outline" className="rounded-full text-[11px]">
+                      {previewPreset.marketTag}
+                    </Badge>
+                  ) : null}
                   <Badge variant="outline" className="rounded-full text-[11px]">
                     {getLayoutLabel(previewPreset.layout)} ·{" "}
                     {previewPreset.defaultStyle.pageSize}
@@ -576,9 +650,8 @@ export function TemplateGalleryClient({
                     Apply to my Master CV
                   </p>
                   <p className="text-xs text-muted-foreground">
-                    Switch your canonical Master CV template to{" "}
-                    {applyPreset.name} while keeping all sections and entries
-                    intact.
+                    Switch your Master CV template to {applyPreset.name} while
+                    keeping all sections and entries intact.
                   </p>
                 </div>
               </button>
@@ -617,6 +690,177 @@ export function TemplateGalleryClient({
           </DialogContent>
         ) : null}
       </Dialog>
+
+      {/* Side-by-Side Compare Modal */}
+      <Dialog open={compareOpen} onOpenChange={setCompareOpen}>
+        <DialogContent
+          data-testid="template-compare-modal"
+          className="max-h-[92vh] sm:max-w-5xl overflow-y-auto rounded-2xl bg-white p-0"
+        >
+          <div className="sticky top-0 z-10 border-b border-border/80 bg-white/95 px-6 py-4 backdrop-blur-xs">
+            <DialogHeader className="space-y-1 pr-8 text-left">
+              <DialogTitle className="font-display text-xl font-bold">
+                Side-by-Side Template Comparison
+              </DialogTitle>
+              <DialogDescription className="text-xs">
+                Inspecting both layouts with{" "}
+                <strong className="text-foreground">
+                  {activeProfile.document.basics.fullName}
+                </strong>
+                . Switch sample personas to compare hierarchy and density.
+              </DialogDescription>
+            </DialogHeader>
+            <div className="mt-3 flex flex-wrap items-center gap-1.5">
+              {SAMPLE_PROFILES.map((profile) => (
+                <button
+                  key={profile.id}
+                  type="button"
+                  onClick={() => setPersonaId(profile.id)}
+                  className={cn(
+                    "rounded-full px-2.5 py-1 text-[11px] font-medium transition-colors",
+                    personaId === profile.id
+                      ? "bg-primary text-primary-foreground"
+                      : "bg-muted/70 text-foreground/80 hover:bg-muted",
+                  )}
+                >
+                  {profile.shortLabel}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div className="grid gap-5 bg-muted/35 p-4 sm:p-6 md:grid-cols-2">
+            {comparePresets.map((preset) => (
+              <div
+                key={preset.id}
+                data-compare-column={preset.id}
+                className="flex flex-col gap-3 rounded-2xl border border-border/80 bg-white p-4 shadow-xs"
+              >
+                <div className="flex items-start justify-between gap-2">
+                  <div>
+                    <h3 className="text-base font-bold text-foreground">
+                      {preset.name}
+                    </h3>
+                    <p className="text-xs text-muted-foreground">
+                      {preset.marketTag ?? getLayoutLabel(preset.layout)}
+                    </p>
+                  </div>
+                  <Badge
+                    variant="secondary"
+                    className={cn(
+                      "rounded-full text-[10px] font-semibold",
+                      preset.atsCompatibility === "strict"
+                        ? "bg-emerald-50 text-emerald-800"
+                        : "bg-slate-100 text-slate-700",
+                    )}
+                  >
+                    {preset.atsCompatibility === "strict"
+                      ? "Strict ATS"
+                      : "Modern ATS"}
+                  </Badge>
+                </div>
+
+                <div className="flex flex-wrap gap-1.5 text-[11px] text-muted-foreground">
+                  <span className="rounded-md bg-muted/70 px-2 py-0.5 font-medium text-foreground/85">
+                    {getLayoutLabel(preset.layout)}
+                  </span>
+                  <span className="rounded-md bg-muted/70 px-2 py-0.5">
+                    {preset.defaultStyle.pageSize}
+                  </span>
+                  <span className="rounded-md bg-muted/70 px-2 py-0.5 capitalize">
+                    {preset.defaultStyle.bodyFont.replace(/-/g, " ")}
+                  </span>
+                </div>
+
+                <div className="rounded-xl bg-muted/40 p-3">
+                  <ScaledCvThumbnail
+                    document={activeProfile.document}
+                    templateId={preset.id}
+                    showBottomFade={false}
+                    initialScale={0.5}
+                    className="shadow-md ring-1 ring-black/10"
+                  />
+                </div>
+
+                <p className="text-xs leading-relaxed text-muted-foreground">
+                  {preset.atsNote}
+                </p>
+
+                <Button
+                  type="button"
+                  size="sm"
+                  disabled={submitting}
+                  className="mt-auto h-9 w-full rounded-xl text-xs font-semibold"
+                  onClick={() => {
+                    setCompareOpen(false);
+                    void handleUseTemplate(preset);
+                  }}
+                >
+                  Use {preset.name}
+                  <ArrowRight className="size-3.5" />
+                </Button>
+              </div>
+            ))}
+          </div>
+        </DialogContent>
+      </Dialog>
+
+      {/* Floating Sticky Compare Bar */}
+      {comparePresets.length > 0 ? (
+        <div
+          data-testid="template-compare-bar"
+          className="fixed right-4 bottom-4 left-4 z-40 mx-auto flex max-w-2xl flex-wrap items-center justify-between gap-3 rounded-2xl border border-border/90 bg-white/95 px-4 py-3 shadow-xl backdrop-blur-md"
+        >
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-foreground">
+              <Columns2 className="size-4 text-primary" />
+              Compare ({comparePresets.length}/2)
+            </span>
+            {comparePresets.map((preset) => (
+              <span
+                key={preset.id}
+                className="inline-flex items-center gap-1 rounded-full bg-muted px-2.5 py-1 text-xs font-medium text-foreground"
+              >
+                {preset.name}
+                <button
+                  type="button"
+                  aria-label={`Remove ${preset.name} from compare`}
+                  onClick={() => toggleCompare(preset.id)}
+                  className="rounded-full p-0.5 text-muted-foreground hover:bg-white hover:text-foreground"
+                >
+                  <X className="size-3" />
+                </button>
+              </span>
+            ))}
+            {comparePresets.length === 1 ? (
+              <span className="text-xs text-muted-foreground">
+                Pick 1 more template
+              </span>
+            ) : null}
+          </div>
+
+          <div className="flex items-center gap-2">
+            <Button
+              type="button"
+              size="sm"
+              variant="ghost"
+              className="h-8 rounded-xl text-xs"
+              onClick={() => setCompareIds([])}
+            >
+              Clear
+            </Button>
+            <Button
+              type="button"
+              size="sm"
+              disabled={comparePresets.length < 2}
+              className="h-8 rounded-xl px-3.5 text-xs font-semibold"
+              onClick={() => setCompareOpen(true)}
+            >
+              Compare side-by-side
+            </Button>
+          </div>
+        </div>
+      ) : null}
 
       {/* Bottom Trust Strip */}
       <section className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-border/80 bg-white px-5 py-4 text-xs text-muted-foreground shadow-xs">

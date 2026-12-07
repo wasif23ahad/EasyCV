@@ -277,8 +277,8 @@ export function ImportReviewClient({
             </h2>
             <p className="text-xs text-muted-foreground">
               {review.stats.lineCount} lines · {review.document.sections.length}{" "}
-              sections · {review.stats.entriesFound} entries extracted via
-              deterministic rules. Fix any field before saving to your Master CV.
+              sections · {review.stats.entriesFound} entries extracted cleanly.
+              Review or edit any field before saving to your Master CV.
             </p>
           </div>
 
@@ -564,8 +564,8 @@ export function ImportReviewClient({
           <CardTitle className="text-lg">Import Existing Resume</CardTitle>
           <CardDescription>
             Upload a PDF or DOCX resume (up to 5 MB), or paste plain text.
-            EasyCV extracts sections using deterministic rules (zero built-in
-            AI) and lets you review every field before saving to your Master CV.
+            EasyCV extracts your sections cleanly — with no AI rewriting — so
+            you can review every field before saving to your Master CV.
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-5">

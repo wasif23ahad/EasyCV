@@ -187,7 +187,7 @@ export default async function DashboardPage() {
           <h2 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
             Dashboard
           </h2>
-          <h1 className="text-3xl font-bold tracking-tight text-foreground">
+          <h1 className="font-display text-3xl font-bold tracking-tight text-foreground">
             My Resumes
           </h1>
           <p className="text-sm text-muted-foreground">
@@ -195,8 +195,8 @@ export default async function DashboardPage() {
             <span className="font-medium text-foreground">
               {currentSession?.user.name ?? "User"}
             </span>
-            . Unlimited free tailored versions backed by your canonical Master
-            CV and MCP.
+            . Create unlimited tailored resumes from your Master CV and export
+            clean PDFs anytime.
           </p>
         </div>
 
@@ -247,34 +247,41 @@ export default async function DashboardPage() {
               </CardTitle>
             </CardHeader>
             <CardContent className="text-xs text-muted-foreground">
-              Canonical career profile powering versions &amp; cover letters.
+              Your complete career profile powering tailored resumes &amp; cover
+              letters.
             </CardContent>
           </Card>
 
           <Card className="rounded-2xl border-border/80 bg-white/85 shadow-xs">
             <CardHeader className="pb-2">
               <CardDescription>Saved CV Versions</CardDescription>
-              <CardTitle className="text-xl">{summary.cvVersionCount}</CardTitle>
+              <CardTitle className="text-xl tabular-nums">
+                {summary.cvVersionCount}
+              </CardTitle>
             </CardHeader>
             <CardContent className="text-xs text-muted-foreground">
-              Manual and MCP-tailored resume snapshots.
+              Role-specific resumes tailored from your Master CV.
             </CardContent>
           </Card>
 
           <Card className="rounded-2xl border-border/80 bg-white/85 shadow-xs">
             <CardHeader className="pb-2">
               <CardDescription>Active MCP Tokens</CardDescription>
-              <CardTitle className="text-xl">{activeTokenCount}</CardTitle>
+              <CardTitle className="text-xl tabular-nums">
+                {activeTokenCount}
+              </CardTitle>
             </CardHeader>
             <CardContent className="text-xs text-muted-foreground">
-              Scoped bearer keys for external AI clients.
+              Connected keys for external AI assistants via MCP.
             </CardContent>
           </Card>
 
           <Card className="rounded-2xl border-border/80 bg-white/85 shadow-xs">
             <CardHeader className="pb-2">
               <CardDescription>Recent MCP Calls</CardDescription>
-              <CardTitle className="text-xl">{logs.length}</CardTitle>
+              <CardTitle className="text-xl tabular-nums">
+                {logs.length}
+              </CardTitle>
             </CardHeader>
             <CardContent className="text-xs text-muted-foreground">
               Full audit trail available in{" "}

@@ -6,6 +6,7 @@ import type {
   CvBasics,
   CvSection,
   CvSectionType,
+  CvTextAlign,
   EducationEntry,
   ExperienceEntry,
   LanguageEntry,
@@ -558,35 +559,84 @@ export function CvSectionHeading({
   }
 }
 
+function resolveTextAlign(
+  entryAlign?: CvTextAlign,
+  styleAlign?: CvTextAlign,
+): CvTextAlign {
+  return entryAlign ?? styleAlign ?? "left";
+}
+
+function resolveTextAlignClass(
+  entryAlign?: CvTextAlign,
+  styleAlign?: CvTextAlign,
+): string {
+  switch (resolveTextAlign(entryAlign, styleAlign)) {
+    case "center":
+      return "text-center";
+    case "right":
+      return "text-right";
+    case "justify":
+      return "text-justify";
+    default:
+      return "text-left";
+  }
+}
+
 function EntryBullets({
   bullets,
   style,
+  textAlign,
 }: {
   bullets: readonly string[];
   style?: TemplateDefaultStyle;
+  textAlign?: CvTextAlign;
 }) {
   const nonEmpty = bullets.filter((b) => b.trim().length > 0);
   if (nonEmpty.length === 0) return null;
 
+  const align = resolveTextAlign(textAlign, style?.bodyTextAlign);
+  const alignClass = resolveTextAlignClass(textAlign, style?.bodyTextAlign);
+  const inlineMarker = align === "center" || align === "right";
+
   if (style?.bulletStyle === "hyphen") {
     return (
-      <ul className="mt-1 space-y-0.5 pl-1 text-slate-800">
-        {nonEmpty.map((bullet, idx) => (
-          <li key={idx} className="flex gap-1.5 leading-[var(--cv-line-height)]">
-            <span aria-hidden="true" className="shrink-0 text-slate-500">
-              –
-            </span>
-            <span className="min-w-0 flex-1">
+      <ul
+        data-cv-text-align={align}
+        className={`mt-1 space-y-0.5 text-slate-800 ${inlineMarker ? "pl-0" : "pl-1"} ${alignClass}`}
+      >
+        {nonEmpty.map((bullet, idx) =>
+          inlineMarker ? (
+            <li key={idx} className="leading-[var(--cv-line-height)]">
+              <span aria-hidden="true" className="mr-1.5 text-slate-500">
+                –
+              </span>
               <CvInlineText text={bullet} accentLinks />
-            </span>
-          </li>
-        ))}
+            </li>
+          ) : (
+            <li
+              key={idx}
+              className="flex gap-1.5 leading-[var(--cv-line-height)]"
+            >
+              <span aria-hidden="true" className="shrink-0 text-slate-500">
+                –
+              </span>
+              <span className={`min-w-0 flex-1 ${alignClass}`}>
+                <CvInlineText text={bullet} accentLinks />
+              </span>
+            </li>
+          ),
+        )}
       </ul>
     );
   }
 
   return (
-    <ul className="mt-1 list-disc space-y-0.5 pl-4 text-slate-800">
+    <ul
+      data-cv-text-align={align}
+      className={`mt-1 list-disc space-y-0.5 text-slate-800 ${
+        inlineMarker ? "list-inside pl-0" : "list-outside pl-4"
+      } ${alignClass}`}
+    >
       {nonEmpty.map((bullet, idx) => (
         <li key={idx} className="leading-[var(--cv-line-height)]">
           <CvInlineText text={bullet} accentLinks />
@@ -596,12 +646,21 @@ function EntryBullets({
   );
 }
 
-function renderSummaryEntry(entry: SummaryEntry) {
+function renderSummaryEntry(
+  entry: SummaryEntry,
+  style?: TemplateDefaultStyle,
+) {
   if (!entry.content.trim()) return null;
+  const align = resolveTextAlign(entry.textAlign, style?.bodyTextAlign);
+  const alignClass = resolveTextAlignClass(
+    entry.textAlign,
+    style?.bodyTextAlign,
+  );
   return (
     <div
       data-cv-entry-id={entry.id}
-      className="cv-entry-block break-inside-avoid text-slate-800"
+      data-cv-text-align={align}
+      className={`cv-entry-block break-inside-avoid text-slate-800 ${alignClass}`}
     >
       <p className="leading-[var(--cv-line-height)]">
         <CvInlineText text={entry.content} accentLinks />
@@ -762,12 +821,25 @@ function renderExperienceEntry(
             ) : null}
 
             {entry.summary?.trim() ? (
-              <p className="mt-0.5 text-slate-800">
+              <p
+                data-cv-text-align={resolveTextAlign(
+                  entry.textAlign,
+                  style?.bodyTextAlign,
+                )}
+                className={`mt-0.5 text-slate-800 ${resolveTextAlignClass(
+                  entry.textAlign,
+                  style?.bodyTextAlign,
+                )}`}
+              >
                 <CvInlineText text={entry.summary} accentLinks />
               </p>
             ) : null}
 
-            <EntryBullets bullets={entry.bullets} style={style} />
+            <EntryBullets
+              bullets={entry.bullets}
+              style={style}
+              textAlign={entry.textAlign}
+            />
           </div>
 
           {rightMetaBlock}
@@ -845,12 +917,25 @@ function renderExperienceEntry(
       ) : null}
 
       {entry.summary?.trim() ? (
-        <p className="mt-0.5 text-slate-700">
+        <p
+          data-cv-text-align={resolveTextAlign(
+            entry.textAlign,
+            style?.bodyTextAlign,
+          )}
+          className={`mt-0.5 text-slate-700 ${resolveTextAlignClass(
+            entry.textAlign,
+            style?.bodyTextAlign,
+          )}`}
+        >
           <CvInlineText text={entry.summary} accentLinks />
         </p>
       ) : null}
 
-      <EntryBullets bullets={entry.bullets} style={style} />
+      <EntryBullets
+        bullets={entry.bullets}
+        style={style}
+        textAlign={entry.textAlign}
+      />
     </div>
   );
 }
@@ -968,7 +1053,11 @@ function renderEducationEntry(
               </p>
             ) : null}
 
-            <EntryBullets bullets={entry.bullets} style={style} />
+            <EntryBullets
+              bullets={entry.bullets}
+              style={style}
+              textAlign={entry.textAlign}
+            />
           </div>
 
           {datePos === "right" && metaPair.length > 0 ? (
@@ -1081,7 +1170,11 @@ function renderEducationEntry(
         </p>
       ) : null}
 
-      <EntryBullets bullets={entry.bullets} style={style} />
+      <EntryBullets
+        bullets={entry.bullets}
+        style={style}
+        textAlign={entry.textAlign}
+      />
     </div>
   );
 }
@@ -1293,12 +1386,25 @@ function renderProjectEntry(
         </div>
 
         {entry.summary?.trim() ? (
-          <p className="mt-0.5 text-slate-800">
+          <p
+            data-cv-text-align={resolveTextAlign(
+              entry.textAlign,
+              style?.bodyTextAlign,
+            )}
+            className={`mt-0.5 text-slate-800 ${resolveTextAlignClass(
+              entry.textAlign,
+              style?.bodyTextAlign,
+            )}`}
+          >
             <CvInlineText text={entry.summary} accentLinks />
           </p>
         ) : null}
 
-        <EntryBullets bullets={entry.bullets} style={style} />
+        <EntryBullets
+          bullets={entry.bullets}
+          style={style}
+          textAlign={entry.textAlign}
+        />
       </div>
     );
   }
@@ -1363,12 +1469,25 @@ function renderProjectEntry(
       ) : null}
 
       {entry.summary?.trim() ? (
-        <p className="mt-0.5 text-slate-700">
+        <p
+          data-cv-text-align={resolveTextAlign(
+            entry.textAlign,
+            style?.bodyTextAlign,
+          )}
+          className={`mt-0.5 text-slate-700 ${resolveTextAlignClass(
+            entry.textAlign,
+            style?.bodyTextAlign,
+          )}`}
+        >
           <CvInlineText text={entry.summary} accentLinks />
         </p>
       ) : null}
 
-      <EntryBullets bullets={entry.bullets} style={style} />
+      <EntryBullets
+        bullets={entry.bullets}
+        style={style}
+        textAlign={entry.textAlign}
+      />
     </div>
   );
 }
@@ -1446,7 +1565,16 @@ function renderPublicationEntry(
         </p>
       ) : null}
       {entry.summary?.trim() ? (
-        <p className="mt-0.5 text-slate-700">
+        <p
+          data-cv-text-align={resolveTextAlign(
+            entry.textAlign,
+            style?.bodyTextAlign,
+          )}
+          className={`mt-0.5 text-slate-700 ${resolveTextAlignClass(
+            entry.textAlign,
+            style?.bodyTextAlign,
+          )}`}
+        >
           <CvInlineText text={entry.summary} accentLinks />
         </p>
       ) : null}
@@ -1484,7 +1612,16 @@ function renderAwardEntry(entry: AwardEntry, style?: TemplateDefaultStyle) {
         {meta ? <span className="text-slate-600"> — {meta}</span> : null}
       </div>
       {entry.summary?.trim() ? (
-        <p className="mt-0.5 text-slate-700">
+        <p
+          data-cv-text-align={resolveTextAlign(
+            entry.textAlign,
+            style?.bodyTextAlign,
+          )}
+          className={`mt-0.5 text-slate-700 ${resolveTextAlignClass(
+            entry.textAlign,
+            style?.bodyTextAlign,
+          )}`}
+        >
           <CvInlineText text={entry.summary} accentLinks />
         </p>
       ) : null}
@@ -1567,7 +1704,11 @@ function renderVolunteeringEntry(
           {splitLeftText}
         </div>
       ) : null}
-      <EntryBullets bullets={entry.bullets} style={style} />
+      <EntryBullets
+        bullets={entry.bullets}
+        style={style}
+        textAlign={entry.textAlign}
+      />
     </div>
   );
 }
@@ -1653,7 +1794,11 @@ function renderCustomEntry(entry: CustomEntry, style?: TemplateDefaultStyle) {
           {splitLeftText}
         </div>
       ) : null}
-      <EntryBullets bullets={entry.bullets} style={style} />
+      <EntryBullets
+        bullets={entry.bullets}
+        style={style}
+        textAlign={entry.textAlign}
+      />
     </div>
   );
 }
@@ -1669,7 +1814,7 @@ export function renderVisibleSectionEntries(
     case "summary":
       for (const entry of section.entries) {
         if (entry.hidden) continue;
-        const node = renderSummaryEntry(entry);
+        const node = renderSummaryEntry(entry, style);
         if (node) items.push({ id: entry.id, node });
       }
       break;

@@ -1,14 +1,28 @@
 import { expect, test } from "@playwright/test";
 
 test.describe("Milestone 1 foundation", () => {
-  test("landing page renders and links to authentication", async ({ page }) => {
+  test("landing page renders editorial hero, SEO metadata, FAQ, and links to authentication", async ({
+    page,
+  }) => {
     await page.goto("/");
     await expect(
-      page.getByRole("heading", { name: /One Master CV/i }),
+      page.getByRole("heading", { name: /ATS-ready resume/i }),
     ).toBeVisible();
-    await expect(page.getByRole("link", { name: "Sign in" })).toBeVisible();
+    await expect(page.getByTestId("landing-hero-preview")).toBeVisible();
     await expect(
-      page.getByRole("link", { name: "Create account" }),
+      page.getByRole("heading", { name: /Common questions from job seekers/i }),
+    ).toBeVisible();
+    await expect(
+      page.locator('script[type="application/ld+json"]'),
+    ).toHaveCount(1);
+    await expect(
+      page.locator('meta[name="description"]'),
+    ).toHaveAttribute("content", /ATS-friendly resume/i);
+    await expect(
+      page.getByRole("link", { name: "Sign in" }).first(),
+    ).toBeVisible();
+    await expect(
+      page.getByRole("link", { name: "Create account" }).first(),
     ).toBeVisible();
   });
 

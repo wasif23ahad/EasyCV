@@ -190,8 +190,8 @@ export function AddContentDialog({
                 Have an existing resume PDF or DOCX?
               </p>
               <p className="text-xs text-muted-foreground">
-                Parse sections deterministically into your Master CV with full
-                review before saving.
+                Extract your existing sections into your Master CV and review
+                every field before saving.
               </p>
             </div>
             <Button size="sm" variant="outline" className="rounded-xl bg-white" asChild>

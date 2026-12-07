@@ -124,6 +124,7 @@ export function resolveTemplateStyle(
     subtitlePlacement: overrides.subtitlePlacement ?? base.subtitlePlacement,
     subtitleStyle: overrides.subtitleStyle ?? base.subtitleStyle,
     bulletStyle: overrides.bulletStyle ?? base.bulletStyle,
+    bodyTextAlign: overrides.bodyTextAlign ?? base.bodyTextAlign,
     dateLocationOrder: overrides.dateLocationOrder ?? base.dateLocationOrder,
     sectionSpacingMm: overrides.sectionSpacingMm ?? base.sectionSpacingMm,
     showPhoto: overrides.showPhoto ?? base.showPhoto,

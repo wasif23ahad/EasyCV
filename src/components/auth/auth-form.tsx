@@ -117,8 +117,8 @@ export function AuthForm({ mode }: AuthFormProps) {
           </CardTitle>
           <CardDescription>
             {isSignUp
-              ? "Start with one Master CV and connect your own AI via MCP."
-              : "Enter your email and password to open your dashboard."}
+              ? "Build your Master CV once and tailor recruiter-ready resumes for every role."
+              : "Enter your email and password to open your resume workspace."}
           </CardDescription>
         </CardHeader>
 

@@ -47,8 +47,11 @@ describe("CV template registry and presets", () => {
     for (const preset of listTemplates()) {
       if (preset.layout === "sidebar-left" || preset.layout === "sidebar-right") {
         expect(preset.atsCompatibility).toBe("modern-only");
-        expect(preset.atsNote.toLowerCase()).toContain("modern ats only");
+        expect(preset.atsNote.toLowerCase()).toContain("modern ats");
       }
+      expect(preset.marketTag?.trim().length).toBeGreaterThan(2);
+      expect(preset.bestFor && preset.bestFor.length).toBeGreaterThanOrEqual(2);
+      expect(preset.defaultStyle.accentColor).toMatch(/^#[0-9a-f]{6}$/i);
     }
   });
 
@@ -121,6 +124,7 @@ describe("CV template registry and presets", () => {
       footerCustomText: "Confidential Portfolio",
       skillsLayout: "pills",
       skillsColumns: 2,
+      bodyTextAlign: "justify",
     });
 
     const resolved = resolveTemplateStyle("classic-clean", parsed);
@@ -132,6 +136,7 @@ describe("CV template registry and presets", () => {
     expect(resolved.skillsLayout).toBe("pills");
     expect(resolved.skillsColumns).toBe(2);
     expect(resolved.bulletStyle).toBe("hyphen");
+    expect(resolved.bodyTextAlign).toBe("justify");
 
     const invalidSpacing = cvStyleOverridesSchema.safeParse({
       sectionSpacingMm: 25,

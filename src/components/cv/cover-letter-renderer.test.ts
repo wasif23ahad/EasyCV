@@ -40,4 +40,27 @@ describe("CoverLetterRenderer", () => {
       expect(html).toContain("Northstar Cloud");
     }
   });
+
+  it("applies bodyAlign and falls back to styleOverrides.bodyTextAlign", () => {
+    const justifiedHtml = renderToStaticMarkup(
+      createElement(CoverLetterRenderer, {
+        content: { ...sampleLetter, bodyAlign: "justify" },
+        templateId: "classic-clean",
+        mode: "print",
+      }),
+    );
+    expect(justifiedHtml).toContain('data-cv-text-align="justify"');
+    expect(justifiedHtml).toContain("text-justify");
+
+    const fallbackRightHtml = renderToStaticMarkup(
+      createElement(CoverLetterRenderer, {
+        content: sampleLetter,
+        templateId: "classic-clean",
+        styleOverrides: { bodyTextAlign: "right" },
+        mode: "print",
+      }),
+    );
+    expect(fallbackRightHtml).toContain('data-cv-text-align="right"');
+    expect(fallbackRightHtml).toContain("text-right");
+  });
 });

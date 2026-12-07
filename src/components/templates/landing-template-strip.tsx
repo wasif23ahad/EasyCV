@@ -27,18 +27,19 @@ export function LandingTemplateStrip() {
   return (
     <section
       aria-label="Live template showcase"
-      className="space-y-5 rounded-3xl border border-border/80 bg-white/90 p-5 shadow-xs sm:p-7"
+      className="space-y-6 rounded-3xl border border-border/80 bg-white/95 p-5 shadow-xs sm:p-8"
     >
       <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-        <div className="space-y-1">
-          <p className="text-xs font-semibold uppercase tracking-wider text-[var(--studio-accent)]">
-            Live Pre-Sign-In Preview
+        <div className="space-y-1.5">
+          <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+            Recruiter-Tested Templates
           </p>
-          <h2 className="text-2xl font-bold tracking-tight text-foreground">
-            See how real resumes look across 18 clean-room templates
+          <h2 className="font-display text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
+            Choose a layout built for your target market
           </h2>
-          <p className="text-sm text-muted-foreground">
-            Switch personas below or open the full gallery — zero account
+          <p className="max-w-2xl text-sm text-muted-foreground">
+            Preview full one-page resumes with real career examples across
+            software, research, product, finance, and design — no account
             required.
           </p>
         </div>
@@ -61,7 +62,7 @@ export function LandingTemplateStrip() {
             size="sm"
             variant={personaId === profile.id ? "default" : "outline"}
             className={cn(
-              "h-8 rounded-full px-3 text-xs",
+              "h-8 rounded-full px-3.5 text-xs",
               personaId !== profile.id && "bg-white text-foreground/80",
             )}
             onClick={() => setPersonaId(profile.id)}
@@ -75,7 +76,7 @@ export function LandingTemplateStrip() {
         {presets.map((preset) => (
           <div
             key={preset.id}
-            className="group relative flex flex-col gap-2.5 rounded-2xl border border-border/80 bg-muted/30 p-3 transition-all hover:-translate-y-0.5 hover:border-foreground/25 hover:bg-white hover:shadow-md"
+            className="group relative flex flex-col gap-2.5 rounded-2xl border border-border/80 bg-muted/25 p-3 transition-all hover:-translate-y-0.5 hover:border-foreground/25 hover:bg-white hover:shadow-md"
           >
             <ScaledCvThumbnail
               document={activeProfile.document}
@@ -83,21 +84,30 @@ export function LandingTemplateStrip() {
               showBottomFade={false}
               initialScale={0.28}
             />
-            <div className="flex items-center justify-between gap-1.5 px-0.5">
-              <span className="truncate text-xs font-semibold text-foreground group-hover:underline">
-                {preset.name}
-              </span>
-              <Badge
-                variant="secondary"
-                className={cn(
-                  "shrink-0 rounded-full px-1.5 py-0 text-[10px]",
-                  preset.atsCompatibility === "strict"
-                    ? "bg-emerald-50 text-emerald-800"
-                    : "bg-amber-50 text-amber-900",
-                )}
-              >
-                {preset.atsCompatibility === "strict" ? "Strict ATS" : "Modern"}
-              </Badge>
+            <div className="space-y-0.5 px-0.5">
+              <div className="flex items-center justify-between gap-1.5">
+                <span className="truncate text-xs font-semibold text-foreground group-hover:underline">
+                  {preset.name}
+                </span>
+                <Badge
+                  variant="secondary"
+                  className={cn(
+                    "shrink-0 rounded-full px-1.5 py-0 text-[10px]",
+                    preset.atsCompatibility === "strict"
+                      ? "bg-emerald-50 text-emerald-800"
+                      : "bg-slate-100 text-slate-700",
+                  )}
+                >
+                  {preset.atsCompatibility === "strict"
+                    ? "Strict ATS"
+                    : "Modern"}
+                </Badge>
+              </div>
+              {preset.marketTag ? (
+                <p className="truncate text-[11px] text-muted-foreground">
+                  {preset.marketTag}
+                </p>
+              ) : null}
             </div>
             <Link
               href={`/try?template=${encodeURIComponent(preset.id)}`}

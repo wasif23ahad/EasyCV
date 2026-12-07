@@ -59,6 +59,15 @@ export function CoverLetterRenderer({
     (content.role ? `Re: Application for ${content.role}` : "");
 
   const paragraphs = splitCoverLetterParagraphs(content.body);
+  const bodyAlign = content.bodyAlign ?? style.bodyTextAlign ?? "left";
+  const bodyAlignClass =
+    bodyAlign === "center"
+      ? "text-center"
+      : bodyAlign === "right"
+        ? "text-right"
+        : bodyAlign === "justify"
+          ? "text-justify"
+          : "text-left";
 
   return (
     <article
@@ -163,7 +172,10 @@ export function CoverLetterRenderer({
         ) : null}
 
         {/* Letter Body */}
-        <div className="space-y-3.5 text-slate-800">
+        <div
+          data-cv-text-align={bodyAlign}
+          className={`space-y-3.5 text-slate-800 ${bodyAlignClass}`}
+        >
           {paragraphs.length === 0 ? (
             <p className="italic text-slate-400">
               Write your cover letter body paragraphs here...

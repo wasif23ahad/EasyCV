@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
@@ -14,6 +14,7 @@ import {
   BookOpen,
   Briefcase,
   Check,
+  CheckCircle2,
   ChevronDown,
   Copy,
   Eye,
@@ -39,6 +40,7 @@ import {
   RefreshCw,
   Save,
   Scissors,
+  ShieldCheck,
   Sparkles,
   Trash2,
   Undo2,
@@ -66,6 +68,11 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from "@/components/ui/popover";
 import {
   Select,
   SelectContent,
@@ -106,6 +113,7 @@ import {
   undoHistory,
 } from "@/lib/cv/editor-helpers";
 import type { CvOmittedMasterEntry } from "@/lib/cv/diff";
+import { scoreCv } from "@/lib/cv/score";
 import { DEFAULT_TEMPLATE_ID } from "@/lib/cv/templates";
 import { loadGuestDraft, saveGuestDraft } from "@/lib/editor/guest-draft";
 import { cn } from "@/lib/utils";
@@ -275,6 +283,11 @@ export function CvThreePaneEditor({
   latestSnapshotRef.current = current;
   const canUndo = history.past.length > 0;
   const canRedo = history.future.length > 0;
+
+  const atsScore = useMemo(
+    () => scoreCv(current.document, { templateId: current.templateId }),
+    [current.document, current.templateId],
+  );
 
   // Hydrate guest draft from localStorage once on mount
   useEffect(() => {
@@ -1062,7 +1075,7 @@ export function CvThreePaneEditor({
                           }
                         >
                           <FileText className="mr-2 size-3.5" />
-                          Master CV (Canonical)
+                          Master CV
                         </Link>
                       </DropdownMenuItem>
                       <DropdownMenuSeparator />
@@ -2072,10 +2085,118 @@ export function CvThreePaneEditor({
               activeTab !== "preview" && "hidden lg:flex",
             )}
           >
-            <div className="flex items-center justify-between border-b border-border/70 bg-white/85 px-4 py-2 text-xs backdrop-blur-xs">
-              <span className="font-semibold text-foreground/80">
-                Live Preview
-              </span>
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border/70 bg-white/85 px-4 py-2 text-xs backdrop-blur-xs">
+              <div className="flex items-center gap-2">
+                <span className="font-semibold text-foreground/80">
+                  Live Preview
+                </span>
+                <Popover>
+                  <PopoverTrigger asChild>
+                    <button
+                      type="button"
+                      data-testid="live-ats-readiness-trigger"
+                      className={cn(
+                        "inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-semibold tabular-nums transition-colors ring-1",
+                        atsScore.overall >= 80
+                          ? "bg-emerald-50 text-emerald-800 ring-emerald-200/80 hover:bg-emerald-100/80"
+                          : atsScore.overall >= 60
+                            ? "bg-amber-50 text-amber-900 ring-amber-200/80 hover:bg-amber-100/80"
+                            : "bg-rose-50 text-rose-800 ring-rose-200/80 hover:bg-rose-100/80",
+                      )}
+                    >
+                      <ShieldCheck className="size-3" />
+                      <span>ATS · {atsScore.overall}/100</span>
+                    </button>
+                  </PopoverTrigger>
+                  <PopoverContent
+                    align="start"
+                    data-testid="live-ats-readiness-popover"
+                    className="w-80 space-y-3 rounded-2xl border-border/80 bg-white p-4 shadow-lg"
+                  >
+                    <div className="flex items-center justify-between gap-2 border-b border-border/70 pb-2.5">
+                      <div>
+                        <p className="text-xs font-bold text-foreground">
+                          Live ATS Readiness
+                        </p>
+                        <p className="text-[11px] text-muted-foreground">
+                          {atsScore.breakdown.ats.atsCompatibility === "strict"
+                            ? "Strict ATS template structure"
+                            : "Modern ATS two-column layout"}
+                        </p>
+                      </div>
+                      <span
+                        className={cn(
+                          "rounded-xl px-2.5 py-1 text-sm font-bold tabular-nums",
+                          atsScore.overall >= 80
+                            ? "bg-emerald-50 text-emerald-800"
+                            : atsScore.overall >= 60
+                              ? "bg-amber-50 text-amber-900"
+                              : "bg-rose-50 text-rose-800",
+                        )}
+                      >
+                        {atsScore.overall}/100
+                      </span>
+                    </div>
+
+                    <div className="grid grid-cols-3 gap-2 text-center">
+                      <div className="rounded-xl bg-muted/50 px-2 py-1.5">
+                        <p className="text-[10px] text-muted-foreground">
+                          ATS Parse
+                        </p>
+                        <p className="text-xs font-bold tabular-nums text-foreground">
+                          {atsScore.breakdown.ats.score}/100
+                        </p>
+                      </div>
+                      <div className="rounded-xl bg-muted/50 px-2 py-1.5">
+                        <p className="text-[10px] text-muted-foreground">
+                          Sections
+                        </p>
+                        <p className="text-xs font-bold tabular-nums text-foreground">
+                          {atsScore.breakdown.completeness.score}/100
+                        </p>
+                      </div>
+                      <div className="rounded-xl bg-muted/50 px-2 py-1.5">
+                        <p className="text-[10px] text-muted-foreground">
+                          Words
+                        </p>
+                        <p className="text-xs font-bold tabular-nums text-foreground">
+                          {atsScore.breakdown.length.wordCount}
+                        </p>
+                      </div>
+                    </div>
+
+                    <ul className="max-h-52 space-y-1.5 overflow-y-auto pr-1 text-[11px]">
+                      {[
+                        ...atsScore.breakdown.ats.checks,
+                        ...atsScore.breakdown.completeness.checks,
+                      ].map((check) => (
+                        <li
+                          key={check.id}
+                          className="flex items-start gap-2 rounded-lg bg-muted/30 px-2 py-1.5"
+                        >
+                          {check.passed ? (
+                            <CheckCircle2 className="mt-0.5 size-3.5 shrink-0 text-emerald-600" />
+                          ) : (
+                            <AlertTriangle className="mt-0.5 size-3.5 shrink-0 text-amber-600" />
+                          )}
+                          <div className="min-w-0">
+                            <p className="font-medium text-foreground">
+                              {check.label}
+                            </p>
+                            <p className="text-[10px] leading-snug text-muted-foreground">
+                              {check.detail}
+                            </p>
+                          </div>
+                        </li>
+                      ))}
+                    </ul>
+
+                    <p className="border-t border-border/70 pt-2 text-[10px] text-muted-foreground">
+                      Calculated locally as you edit — zero AI rewrites.
+                    </p>
+                  </PopoverContent>
+                </Popover>
+              </div>
               <div className="flex items-center gap-1">
                 <button
                   type="button"

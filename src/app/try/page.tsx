@@ -1,9 +1,22 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { CvThreePaneEditor } from "@/components/editor/cv-three-pane-editor";
 import { EasyCvBrandMark } from "@/components/shell/brand-mark";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { getTemplateById } from "@/lib/cv/templates";
+
+export const metadata: Metadata = {
+  title: "Try Free ATS Resume Editor — No Signup Required",
+  description:
+    "Edit a complete ATS-friendly resume live, switch across 18 international templates, control text alignment, and check your real-time ATS readiness score without creating an account.",
+  openGraph: {
+    title: "Try Free ATS Resume Editor | EasyCV",
+    description:
+      "Build and customize an ATS-ready resume in your browser with live PDF-matched preview and instant ATS readiness checks.",
+    url: "/try",
+  },
+};
 
 export default async function TryEditorPage({
   searchParams,

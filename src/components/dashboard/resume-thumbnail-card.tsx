@@ -185,6 +185,24 @@ export function ResumeThumbnailCard({
           aria-label={`Open ${title}`}
           className="absolute inset-0 z-10 rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         />
+        <div className="pointer-events-none absolute inset-x-3 bottom-3 z-20 flex items-center justify-center gap-1.5 opacity-0 transition-opacity duration-150 group-hover:opacity-100 group-focus-within:opacity-100">
+          <Link
+            href={href}
+            aria-label={`Edit ${title}`}
+            className="pointer-events-auto inline-flex items-center gap-1 rounded-full bg-white/95 px-3 py-1 text-[11px] font-semibold text-foreground shadow-md ring-1 ring-black/10 backdrop-blur-xs transition-colors hover:bg-white"
+          >
+            <PenLine className="size-3" />
+            Edit
+          </Link>
+          <a
+            href={pdfHref}
+            aria-label={`Download ${title} PDF`}
+            className="pointer-events-auto inline-flex items-center gap-1 rounded-full bg-primary/95 px-3 py-1 text-[11px] font-semibold text-primary-foreground shadow-md backdrop-blur-xs transition-colors hover:bg-primary"
+          >
+            <Download className="size-3" />
+            PDF
+          </a>
+        </div>
       </div>
 
       <div className="flex items-start justify-between gap-2 px-0.5">
@@ -221,14 +239,14 @@ export function ResumeThumbnailCard({
             {overallScore !== null ? (
               <Badge
                 variant="secondary"
-                className="bg-emerald-50 px-2 py-0 text-[11px] text-emerald-900 ring-1 ring-emerald-200/80"
+                className="bg-emerald-50 px-2 py-0 text-[11px] tabular-nums text-emerald-900 ring-1 ring-emerald-200/80"
               >
                 {overallScore}/100
               </Badge>
             ) : null}
 
             {warningCount > 0 ? (
-              <Badge className="bg-amber-100 px-2 py-0 text-[11px] text-amber-950 ring-1 ring-amber-300/80 hover:bg-amber-100">
+              <Badge className="bg-amber-100 px-2 py-0 text-[11px] tabular-nums text-amber-950 ring-1 ring-amber-300/80 hover:bg-amber-100">
                 <AlertTriangle className="size-3" />
                 {warningCount}
               </Badge>
@@ -238,7 +256,9 @@ export function ResumeThumbnailCard({
           {subtitle ? (
             <p className="truncate text-xs text-muted-foreground">{subtitle}</p>
           ) : null}
-          <p className="truncate text-xs text-muted-foreground/90">{metaLine}</p>
+          <p className="truncate text-xs tabular-nums text-muted-foreground/90">
+            {metaLine}
+          </p>
 
           {sectionPills && sectionPills.length > 0 ? (
             <div className="flex flex-wrap gap-1 pt-0.5">

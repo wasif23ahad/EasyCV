@@ -331,4 +331,63 @@ describe("CV rendering components, theme geometry, and pagination", () => {
     expect(html).toContain('href="https://helios.example.com"');
     expect(html).toContain("Berkeley, CA");
   });
+
+  it("renders per-entry and document-default text alignment across summaries and bullets with inline markers for center/right", () => {
+    const justifiedHtml = renderToStaticMarkup(
+      createElement(CvDocumentRenderer, {
+        document: {
+          ...richSampleDoc,
+          sections: [
+            {
+              id: "sec-summary",
+              type: "summary",
+              title: "Summary",
+              entries: [
+                {
+                  id: "sum-j",
+                  content: "Justified career summary text.",
+                  textAlign: "justify",
+                },
+              ],
+            },
+            {
+              id: "sec-exp",
+              type: "experience",
+              title: "Experience",
+              entries: [
+                {
+                  id: "exp-c",
+                  company: "Helios Data",
+                  role: "Principal Engineer",
+                  startDate: "2022-04",
+                  isCurrent: true,
+                  textAlign: "center",
+                  summary: "Owned distributed consensus systems.",
+                  bullets: ["Reduced p99 latency by 40%."],
+                },
+              ],
+            },
+          ],
+        },
+        templateId: "classic-clean",
+        mode: "print",
+      }),
+    );
+
+    expect(justifiedHtml).toContain('data-cv-text-align="justify"');
+    expect(justifiedHtml).toContain("text-justify");
+    expect(justifiedHtml).toContain('data-cv-text-align="center"');
+    expect(justifiedHtml).toContain("list-inside pl-0 text-center");
+
+    const defaultRightHtml = renderToStaticMarkup(
+      createElement(CvDocumentRenderer, {
+        document: richSampleDoc,
+        templateId: "classic-clean",
+        styleOverrides: { bodyTextAlign: "right" },
+        mode: "print",
+      }),
+    );
+    expect(defaultRightHtml).toContain('data-cv-text-align="right"');
+    expect(defaultRightHtml).toContain("list-inside pl-0 text-right");
+  });
 });

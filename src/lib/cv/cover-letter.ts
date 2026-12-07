@@ -1,6 +1,11 @@
 import { z } from "zod";
 import { escapeHtml, stripInlineFormatting } from "./render-text";
-import type { CvBasics, CvDocument } from "./schema";
+import {
+  TEXT_ALIGNMENTS,
+  type CvBasics,
+  type CvDocument,
+  type CvTextAlign,
+} from "./schema";
 
 export const coverLetterContentSchema = z.object({
   senderName: z.string().trim().max(140).default(""),
@@ -17,6 +22,7 @@ export const coverLetterContentSchema = z.object({
   subject: z.string().trim().max(240).optional(),
   salutation: z.string().trim().max(160).default("Dear Hiring Manager,"),
   body: z.string().max(20_000).default(""),
+  bodyAlign: z.enum(TEXT_ALIGNMENTS).optional(),
   closing: z.string().trim().max(120).default("Sincerely,"),
 });
 
@@ -91,6 +97,11 @@ export function normalizeCoverLetterContent(
     subject: asOptionalString(obj.subject),
     salutation: asOptionalString(obj.salutation) ?? defaultSalutation,
     body: typeof obj.body === "string" ? obj.body : "",
+    bodyAlign:
+      typeof obj.bodyAlign === "string" &&
+      (TEXT_ALIGNMENTS as readonly string[]).includes(obj.bodyAlign)
+        ? (obj.bodyAlign as CvTextAlign)
+        : undefined,
     closing: asOptionalString(obj.closing) ?? "Sincerely,",
   };
 

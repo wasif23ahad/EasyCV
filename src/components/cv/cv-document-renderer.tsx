@@ -41,7 +41,7 @@ export function CvDocumentRenderer({
       data-cv-layout={preset.layout}
       data-cv-page-size={style.pageSize}
       className={`cv-document-root bg-white text-slate-900 ${
-        isSheet ? "mx-auto shadow-sm" : "w-full"
+        isSheet ? "mx-auto flex flex-col shadow-sm" : "w-full"
       }`}
       style={containerStyle}
     >
@@ -68,12 +68,12 @@ export function CvDocumentRenderer({
 
       {preset.layout === "header-two-column" ? (
         <div
-          className="flex flex-col"
+          className="flex flex-1 flex-col"
           style={{ gap: "var(--cv-section-gap, 4.2mm)" }}
         >
           <CvHeader basics={document.basics} style={style} />
           <div
-            className="grid gap-6"
+            className="grid flex-1 gap-6"
             style={{
               gridTemplateColumns: getTwoColumnGridTemplate(preset.layout, style),
             }}
@@ -108,7 +108,7 @@ export function CvDocumentRenderer({
 
       {preset.layout === "sidebar-left" ? (
         <div
-          className="grid gap-6"
+          className="grid flex-1 gap-6"
           style={{
             gridTemplateColumns: getTwoColumnGridTemplate(preset.layout, style),
           }}
@@ -147,7 +147,7 @@ export function CvDocumentRenderer({
 
       {preset.layout === "sidebar-right" ? (
         <div
-          className="grid gap-6"
+          className="grid flex-1 gap-6"
           style={{
             gridTemplateColumns: getTwoColumnGridTemplate(preset.layout, style),
           }}

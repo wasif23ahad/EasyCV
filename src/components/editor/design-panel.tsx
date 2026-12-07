@@ -2,6 +2,10 @@
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import {
+  AlignCenter,
+  AlignJustify,
+  AlignLeft,
+  AlignRight,
   ArrowDown,
   ArrowUp,
   ChevronDown,
@@ -66,6 +70,7 @@ import {
   type CvPageSize,
   type CvSection,
   type CvStyleOverrides,
+  type CvTextAlign,
   type SkillsDisplayStyle,
 } from "@/lib/cv/schema";
 import {
@@ -83,36 +88,32 @@ import {
 import { cn } from "@/lib/utils";
 
 const ACCENT_SWATCHES = [
-  { hex: "#0f172a", label: "Obsidian" },
-  { hex: "#111827", label: "Academic Ink" },
-  { hex: "#1e3a8a", label: "Navy" },
-  { hex: "#1d4ed8", label: "Royal Blue" },
-  { hex: "#0f766e", label: "Teal" },
-  { hex: "#047857", label: "Emerald" },
-  { hex: "#334155", label: "Slate" },
-  { hex: "#4338ca", label: "Indigo" },
-  { hex: "#6b21a8", label: "Plum" },
-  { hex: "#be123c", label: "Rose" },
-  { hex: "#b45309", label: "Amber" },
-  { hex: "#7c2d12", label: "Terracotta" },
+  { hex: "#111827", label: "Ink Black" },
+  { hex: "#1b365d", label: "Classic Navy" },
+  { hex: "#1e293b", label: "Deep Slate" },
+  { hex: "#27272a", label: "Graphite" },
+  { hex: "#3f3b37", label: "Warm Charcoal" },
+  { hex: "#1f3a34", label: "Deep Pine" },
+  { hex: "#334155", label: "Muted Steel" },
+  { hex: "#4c1d24", label: "Deep Burgundy" },
 ] as const;
 
 const EXTRA_PALETTE_SWATCHES = [
-  "#0284c7",
-  "#2563eb",
-  "#4f46e5",
-  "#7c3aed",
-  "#9333ea",
-  "#c026d3",
-  "#e11d48",
-  "#dc2626",
-  "#ea580c",
-  "#d97706",
-  "#059669",
-  "#0d9488",
+  "#0f172a",
+  "#1e3a8a",
+  "#1d4ed8",
+  "#0f4c5c",
+  "#14532d",
+  "#0f766e",
+  "#374151",
   "#475569",
-  "#1e293b",
   "#57534e",
+  "#5b21b6",
+  "#7c2d12",
+  "#881337",
+  "#92400e",
+  "#0369a1",
+  "#312e81",
   "#000000",
 ] as const;
 
@@ -653,8 +654,8 @@ export function DesignPanel({
               <div>
                 <CardTitle className="text-lg">Design Templates</CardTitle>
                 <CardDescription className="text-xs">
-                  {templates.length} clean-room templates — identical in Preview
-                  and Chromium PDF.
+                  {templates.length} recruiter-tested templates — pixel-exact
+                  from editor to PDF.
                 </CardDescription>
               </div>
               <div className="flex flex-wrap items-center gap-1.5">
@@ -1236,6 +1237,64 @@ export function DesignPanel({
                     className="h-9 rounded-xl text-xs font-medium data-[state=on]:border-indigo-600 data-[state=on]:bg-indigo-50/60 data-[state=on]:text-indigo-700"
                   >
                     Below Title
+                  </ToggleGroupItem>
+                </ToggleGroup>
+              </div>
+
+              <div className="space-y-2">
+                <Label className="text-xs font-semibold">
+                  Default Body Alignment
+                </Label>
+                <ToggleGroup
+                  type="single"
+                  value={resolved.bodyTextAlign ?? "left"}
+                  onValueChange={(val) => {
+                    if (
+                      val === "left" ||
+                      val === "center" ||
+                      val === "right" ||
+                      val === "justify"
+                    ) {
+                      updateOverride("bodyTextAlign", val as CvTextAlign);
+                    }
+                  }}
+                  className="grid w-full grid-cols-4 gap-2"
+                >
+                  <ToggleGroupItem
+                    value="left"
+                    variant="outline"
+                    aria-label="Default align left"
+                    className="h-9 gap-1 rounded-xl text-xs font-medium data-[state=on]:border-indigo-600 data-[state=on]:bg-indigo-50/60 data-[state=on]:text-indigo-700"
+                  >
+                    <AlignLeft className="size-3.5" />
+                    Left
+                  </ToggleGroupItem>
+                  <ToggleGroupItem
+                    value="center"
+                    variant="outline"
+                    aria-label="Default align center"
+                    className="h-9 gap-1 rounded-xl text-xs font-medium data-[state=on]:border-indigo-600 data-[state=on]:bg-indigo-50/60 data-[state=on]:text-indigo-700"
+                  >
+                    <AlignCenter className="size-3.5" />
+                    Center
+                  </ToggleGroupItem>
+                  <ToggleGroupItem
+                    value="right"
+                    variant="outline"
+                    aria-label="Default align right"
+                    className="h-9 gap-1 rounded-xl text-xs font-medium data-[state=on]:border-indigo-600 data-[state=on]:bg-indigo-50/60 data-[state=on]:text-indigo-700"
+                  >
+                    <AlignRight className="size-3.5" />
+                    Right
+                  </ToggleGroupItem>
+                  <ToggleGroupItem
+                    value="justify"
+                    variant="outline"
+                    aria-label="Default justify text"
+                    className="h-9 gap-1 rounded-xl text-xs font-medium data-[state=on]:border-indigo-600 data-[state=on]:bg-indigo-50/60 data-[state=on]:text-indigo-700"
+                  >
+                    <AlignJustify className="size-3.5" />
+                    Justify
                   </ToggleGroupItem>
                 </ToggleGroup>
               </div>
@@ -2305,8 +2364,8 @@ export function DesignPanel({
               Browse Design Templates ({templates.length})
             </DialogTitle>
             <DialogDescription className="text-sm">
-              Every template uses self-hosted SIL OFL typography and renders
-              identically in Live Preview and headless Chromium PDF export.
+              Every template uses crisp editorial typography and exports to PDF
+              exactly as shown in Live Preview.
             </DialogDescription>
           </DialogHeader>
 

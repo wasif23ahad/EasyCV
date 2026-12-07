@@ -3,6 +3,7 @@ import type {
   CvDateFormat,
   CvPageSize,
   CvSectionType,
+  CvTextAlign,
   SkillsDisplayStyle,
 } from "../schema";
 
@@ -141,6 +142,7 @@ export interface TemplateDefaultStyle {
   subtitlePlacement?: "same-line" | "below";
   subtitleStyle?: "normal" | "italic" | "bold";
   bulletStyle?: "disc" | "hyphen";
+  bodyTextAlign?: CvTextAlign;
   dateLocationOrder?: "date-first" | "location-first";
   sectionSpacingMm?: number;
   showPhoto?: boolean;
@@ -164,6 +166,8 @@ export interface CvTemplatePreset {
   id: string;
   name: string;
   summary: string;
+  marketTag?: string;
+  bestFor?: readonly string[];
   layout: LayoutPrimitive;
   atsCompatibility: AtsCompatibilityTier;
   atsNote: string;

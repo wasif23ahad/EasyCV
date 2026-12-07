@@ -6,6 +6,10 @@ import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import {
   AlertTriangle,
+  AlignCenter,
+  AlignJustify,
+  AlignLeft,
+  AlignRight,
   Check,
   Eye,
   FileDown,
@@ -47,7 +51,7 @@ import {
   redoHistory,
   undoHistory,
 } from "@/lib/cv/editor-helpers";
-import type { CvBasics, CvStyleOverrides } from "@/lib/cv/schema";
+import type { CvBasics, CvStyleOverrides, CvTextAlign } from "@/lib/cv/schema";
 
 interface LetterSnapshot {
   title: string;
@@ -848,19 +852,81 @@ export function CoverLetterBuilder({
                   />
                 </div>
 
-                <div className="space-y-1">
-                  <div className="flex items-center justify-between">
+                <div className="space-y-1.5">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
                     <Label htmlFor="cl-body" className="text-xs">
                       Body paragraphs (separate paragraphs with a blank line;
                       supports **bold** and *italic*)
                     </Label>
-                    <span className="text-xs text-muted-foreground">
-                      {wordCount} words
-                    </span>
+                    <div className="flex items-center gap-2">
+                      <div
+                        role="group"
+                        aria-label="Cover letter text alignment"
+                        className="inline-flex items-center gap-0.5 rounded-md border border-border/70 bg-muted/40 p-0.5"
+                      >
+                        {(
+                          [
+                            { value: "left", label: "Align left", Icon: AlignLeft },
+                            {
+                              value: "center",
+                              label: "Align center",
+                              Icon: AlignCenter,
+                            },
+                            {
+                              value: "right",
+                              label: "Align right",
+                              Icon: AlignRight,
+                            },
+                            {
+                              value: "justify",
+                              label: "Justify text",
+                              Icon: AlignJustify,
+                            },
+                          ] as ReadonlyArray<{
+                            value: CvTextAlign;
+                            label: string;
+                            Icon: typeof AlignLeft;
+                          }>
+                        ).map(({ value: opt, label, Icon }) => {
+                          const isActive =
+                            (current.content.bodyAlign ?? "left") === opt;
+                          return (
+                            <button
+                              key={opt}
+                              type="button"
+                              title={label}
+                              aria-label={label}
+                              aria-pressed={isActive}
+                              onClick={() => updateContent("bodyAlign", opt)}
+                              className={cn(
+                                "flex size-6 items-center justify-center rounded-sm transition-colors",
+                                isActive
+                                  ? "bg-white text-foreground shadow-2xs ring-1 ring-border/70"
+                                  : "text-muted-foreground hover:bg-white/70 hover:text-foreground",
+                              )}
+                            >
+                              <Icon className="size-3.5" />
+                            </button>
+                          );
+                        })}
+                      </div>
+                      <span className="text-xs tabular-nums text-muted-foreground">
+                        {wordCount} words
+                      </span>
+                    </div>
                   </div>
                   <Textarea
                     id="cl-body"
                     rows={12}
+                    className={cn(
+                      current.content.bodyAlign === "center"
+                        ? "text-center"
+                        : current.content.bodyAlign === "right"
+                          ? "text-right"
+                          : current.content.bodyAlign === "justify"
+                            ? "text-justify"
+                            : "text-left",
+                    )}
                     value={current.content.body}
                     onChange={(e) => updateContent("body", e.target.value)}
                     placeholder="Write 3–4 focused paragraphs connecting your Master CV achievements to this role..."

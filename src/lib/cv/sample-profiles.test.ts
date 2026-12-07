@@ -15,7 +15,21 @@ describe("sample CV profiles and guided starter builder", () => {
         true,
       );
       expect(profile.document.basics.fullName.length).toBeGreaterThan(3);
-      expect(profile.document.sections.length).toBeGreaterThanOrEqual(5);
+      expect(profile.document.sections.length).toBeGreaterThanOrEqual(7);
+
+      // Ensure every sample persona has balanced main & secondary column content for full 1-page previews
+      const sectionTypes = new Set(profile.document.sections.map((s) => s.type));
+      expect(sectionTypes.has("experience")).toBe(true);
+      expect(sectionTypes.has("skills")).toBe(true);
+      expect(sectionTypes.has("education")).toBe(true);
+      const secondaryTypes = [
+        "skills",
+        "education",
+        "certifications",
+        "awards",
+        "languages",
+      ].filter((t) => sectionTypes.has(t as never));
+      expect(secondaryTypes.length).toBeGreaterThanOrEqual(4);
     }
   });
 

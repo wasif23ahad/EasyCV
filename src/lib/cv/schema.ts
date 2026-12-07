@@ -31,6 +31,9 @@ export type LanguageProficiency = (typeof LANGUAGE_PROFICIENCY_LEVELS)[number];
 export const PAGE_SIZES = ["A4", "Letter"] as const;
 export type CvPageSize = (typeof PAGE_SIZES)[number];
 
+export const TEXT_ALIGNMENTS = ["left", "center", "right", "justify"] as const;
+export type CvTextAlign = (typeof TEXT_ALIGNMENTS)[number];
+
 const SAFE_URL_PATTERN = /^(https?:\/\/|mailto:|tel:)[^\s]+$/i;
 const HEX_COLOR_PATTERN = /^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/;
 
@@ -102,6 +105,7 @@ const baseEntryFields = {
   id: entityIdSchema,
   sourceEntryId: entityIdSchema.optional(),
   hidden: z.boolean().optional(),
+  textAlign: z.enum(TEXT_ALIGNMENTS).optional(),
 };
 
 export const summaryEntrySchema = z.object({
@@ -381,6 +385,7 @@ export const cvStyleOverridesSchema = z.object({
   subtitlePlacement: z.enum(["same-line", "below"]).optional(),
   subtitleStyle: z.enum(["normal", "italic", "bold"]).optional(),
   bulletStyle: z.enum(["disc", "hyphen"]).optional(),
+  bodyTextAlign: z.enum(TEXT_ALIGNMENTS).optional(),
   dateLocationOrder: z.enum(["date-first", "location-first"]).optional(),
   sectionSpacingMm: z.number().min(2).max(10).optional(),
   showPhoto: z.boolean().optional(),

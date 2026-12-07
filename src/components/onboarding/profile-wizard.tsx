@@ -241,13 +241,17 @@ const ACCENT_SWATCHES: ReadonlyArray<{
   value: string | null;
   swatch: string;
 }> = [
-  { label: "Template default", value: null, swatch: "conic-gradient(#1e3a8a, #0f766e, #be123c, #1e3a8a)" },
-  { label: "Executive Navy", value: "#1e3a8a", swatch: "#1e3a8a" },
-  { label: "Graphite Ink", value: "#18181b", swatch: "#18181b" },
-  { label: "Teal Studio", value: "#0f766e", swatch: "#0f766e" },
-  { label: "Indigo Craft", value: "#4338ca", swatch: "#4338ca" },
-  { label: "Forest Slate", value: "#14532d", swatch: "#14532d" },
-  { label: "Editorial Crimson", value: "#9f1239", swatch: "#9f1239" },
+  {
+    label: "Template default",
+    value: null,
+    swatch: "conic-gradient(#111827, #1b365d, #334155, #111827)",
+  },
+  { label: "Ink Black", value: "#111827", swatch: "#111827" },
+  { label: "Classic Navy", value: "#1b365d", swatch: "#1b365d" },
+  { label: "Deep Slate", value: "#1e293b", swatch: "#1e293b" },
+  { label: "Graphite", value: "#27272a", swatch: "#27272a" },
+  { label: "Deep Pine", value: "#1f3a34", swatch: "#1f3a34" },
+  { label: "Deep Burgundy", value: "#4c1d24", swatch: "#4c1d24" },
 ];
 
 const STEP_LABELS = [
@@ -358,7 +362,7 @@ export function ProfileWizard({
     [recommendation.recommendedOverrides, customAccentColor, customShowPhoto],
   );
 
-  // Live preview document reflects user's typed headline & city instantly while keeping realistic sample bullets
+  // Step 4 template gallery document reflects typed headline & city while keeping domain persona names for clear comparison
   const interactivePreviewDoc: CvDocument = useMemo(() => {
     const trimmedHeadline = customHeadline.trim();
     const trimmedLocation = customLocation.trim();
@@ -374,6 +378,23 @@ export function ProfileWizard({
       },
     };
   }, [sampleProfile.document, customHeadline, customLocation]);
+
+  // Steps 1–3 right-side Live Blueprint preview personalizes the header with the signed-in user's real name
+  const liveBlueprintDoc: CvDocument = useMemo(() => {
+    const userFullName = userHints?.fullName?.trim();
+    const userEmail = userHints?.email?.trim();
+    if (!userFullName && !userEmail) {
+      return interactivePreviewDoc;
+    }
+    return {
+      ...interactivePreviewDoc,
+      basics: {
+        ...interactivePreviewDoc.basics,
+        ...(userFullName ? { fullName: userFullName } : {}),
+        ...(userEmail ? { email: userEmail } : {}),
+      },
+    };
+  }, [interactivePreviewDoc, userHints?.fullName, userHints?.email]);
 
   const activeLiveMatch =
     recommendation.topMatches[livePreviewRank] ?? recommendation.topMatches[0]!;
@@ -1151,7 +1172,7 @@ export function ProfileWizard({
             {/* Real-Time Rendered Live Mini CV */}
             <div className="group relative rounded-xl bg-muted/45 p-3">
               <ScaledCvThumbnail
-                document={interactivePreviewDoc}
+                document={liveBlueprintDoc}
                 templateId={activeLiveMatch.preset.id}
                 styleOverrides={effectiveOverrides}
                 showBottomFade={false}

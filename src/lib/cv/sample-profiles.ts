@@ -41,7 +41,7 @@ const ENGINEERING_AI_DOC: CvDocument = {
         {
           id: "eng-sum-1",
           content:
-            "Machine learning and distributed systems engineer with 7+ years designing low-latency retrieval pipelines, model serving platforms, and reliable TypeScript/Python backends serving 14M+ monthly requests.",
+            "Machine learning and distributed systems engineer with 7+ years building low-latency retrieval pipelines, model serving platforms, and resilient TypeScript/Python services supporting 14M+ monthly requests.",
         },
       ],
     },
@@ -58,21 +58,32 @@ const ENGINEERING_AI_DOC: CvDocument = {
           startDate: "2023-03",
           isCurrent: true,
           bullets: [
-            "Architected a hybrid vector + BM25 search service in Python and Rust, reducing p99 retrieval latency from 290ms to 64ms across 80M indexed documents.",
-            "Built automated evaluation harnesses and canary rollout gates for 12 production ranking models, cutting regression incidents by 72%.",
-            "Mentored 4 platform engineers and led quarterly inference cost optimization saving $410K annually in GPU compute.",
+            "Architected a hybrid vector + BM25 search engine in Python and Rust, cutting p99 retrieval latency from 290ms to 64ms across 80M indexed documents.",
+            "Built automated evaluation harnesses and canary rollout gates for 12 production ranking models, reducing regression incidents by 72%.",
+            "Led quarterly GPU inference optimization across 4 platform squads, saving $410K annually while sustaining 99.98% uptime.",
           ],
         },
         {
           id: "eng-exp-2",
           company: "Brightline Analytics",
-          role: "Software Engineer, Backend & Data",
+          role: "Software Engineer II, Backend & Data",
           location: "Chicago, IL",
-          startDate: "2019-07",
+          startDate: "2020-06",
           endDate: "2023-02",
           bullets: [
-            "Designed event-driven PostgreSQL and Kafka ingestion pipelines processing 1.4B telemetry events per day with 99.97% delivery SLA.",
-            "Shipped a multi-tenant TypeScript API gateway with fine-grained RBAC and audit trails adopted by 180+ enterprise customers.",
+            "Designed PostgreSQL and Kafka ingestion pipelines processing 1.4B daily telemetry events with end-to-end schema validation.",
+            "Shipped a multi-tenant TypeScript API gateway with fine-grained RBAC and audit logging adopted by 180+ enterprise accounts.",
+          ],
+        },
+        {
+          id: "eng-exp-3",
+          company: "Verve Cloud Technologies",
+          role: "Backend Software Engineer",
+          location: "Chicago, IL",
+          startDate: "2019-06",
+          endDate: "2020-05",
+          bullets: [
+            "Migrated legacy reporting jobs onto containerized worker queues, slashing nightly batch runtime from 4.5 hours to 38 minutes.",
           ],
         },
       ],
@@ -84,14 +95,14 @@ const ENGINEERING_AI_DOC: CvDocument = {
       entries: [
         {
           id: "eng-proj-1",
-          name: "TraceBench — Deterministic Retrieval Evaluator",
+          name: "TraceBench — Retrieval Evaluation Suite",
           role: "Creator & Maintainer",
           startDate: "2025-01",
           endDate: "2026-02",
           url: "https://github.com/nadiarahman-dev/tracebench",
-          technologies: ["Python", "PostgreSQL", "pgvector", "FastAPI", "Docker"],
+          technologies: ["Python", "PostgreSQL", "pgvector", "FastAPI"],
           bullets: [
-            "Open-source benchmark suite comparing dense, sparse, and hybrid retrieval pipelines with reproducible recall@k and latency histograms.",
+            "Open-source benchmark comparing dense, sparse, and hybrid retrieval pipelines with reproducible recall@k and p99 histograms (1.8k stars).",
           ],
         },
         {
@@ -102,7 +113,7 @@ const ENGINEERING_AI_DOC: CvDocument = {
           endDate: "2024-11",
           technologies: ["TypeScript", "Next.js", "Redis", "OpenTelemetry"],
           bullets: [
-            "Lightweight routing proxy supporting request batching, circuit breaking, and structured latency telemetry with sub-4ms overhead.",
+            "Lightweight model routing proxy providing request batching, circuit breaking, and structured latency traces with sub-4ms overhead.",
           ],
         },
       ],
@@ -119,13 +130,18 @@ const ENGINEERING_AI_DOC: CvDocument = {
         },
         {
           id: "eng-sk-2",
-          category: "ML & Data Systems",
-          skills: ["PyTorch", "pgvector", "Kafka", "Ray", "ONNX Runtime"],
+          category: "ML & Retrieval",
+          skills: ["PyTorch", "pgvector", "ONNX Runtime", "Ray", "vLLM"],
         },
         {
           id: "eng-sk-3",
-          category: "Infrastructure",
-          skills: ["PostgreSQL", "Docker", "Kubernetes", "AWS", "Terraform"],
+          category: "Data & Backend",
+          skills: ["PostgreSQL", "Kafka", "Redis", "FastAPI", "Next.js"],
+        },
+        {
+          id: "eng-sk-4",
+          category: "Cloud & Infra",
+          skills: ["AWS", "Docker", "Kubernetes", "Terraform", "OpenTelemetry"],
         },
       ],
     },
@@ -142,6 +158,18 @@ const ENGINEERING_AI_DOC: CvDocument = {
           startDate: "2017-08",
           endDate: "2019-05",
           gpa: "3.91 / 4.0",
+          bullets: [
+            "Focus: Distributed Systems, Information Retrieval & Statistical ML.",
+          ],
+        },
+        {
+          id: "eng-edu-2",
+          institution: "University of Texas at Dallas",
+          degree: "B.S. in Computer Engineering",
+          location: "Richardson, TX",
+          startDate: "2013-08",
+          endDate: "2017-05",
+          honors: "Magna Cum Laude",
           bullets: [],
         },
       ],
@@ -157,6 +185,34 @@ const ENGINEERING_AI_DOC: CvDocument = {
           issuer: "Amazon Web Services",
           issueDate: "2024-06",
         },
+        {
+          id: "eng-cert-2",
+          name: "Certified Kubernetes Administrator (CKA)",
+          issuer: "Cloud Native Computing Foundation",
+          issueDate: "2023-09",
+        },
+      ],
+    },
+    {
+      id: "sample-eng-awards",
+      type: "awards",
+      title: "Honors",
+      entries: [
+        {
+          id: "eng-aw-1",
+          title: "Engineering Excellence Award — Search Infra",
+          issuer: "Helios Data Systems",
+          date: "2025-11",
+        },
+      ],
+    },
+    {
+      id: "sample-eng-lang",
+      type: "languages",
+      title: "Languages",
+      entries: [
+        { id: "eng-l-1", language: "English", proficiency: "native" },
+        { id: "eng-l-2", language: "Bengali", proficiency: "native" },
       ],
     },
   ],
@@ -213,6 +269,16 @@ const ACADEMIC_RESEARCH_DOC: CvDocument = {
           location: "Stockholm, Sweden",
           startDate: "2017-08",
           endDate: "2019-06",
+          gpa: "4.9 / 5.0",
+          bullets: [],
+        },
+        {
+          id: "acad-edu-3",
+          institution: "Uppsala University",
+          degree: "B.Sc. in Engineering Physics",
+          location: "Uppsala, Sweden",
+          startDate: "2014-08",
+          endDate: "2017-06",
           bullets: [],
         },
       ],
@@ -230,7 +296,7 @@ const ACADEMIC_RESEARCH_DOC: CvDocument = {
           date: "2025-09",
           authors: ["H. Lindholm", "M. Keller", "S. Alverez"],
           summary:
-            "Demonstrates a 24% improvement in out-of-distribution perturbation recall across four human atlas benchmarks.",
+            "Demonstrates a 24% gain in out-of-distribution perturbation recall across four human atlas benchmarks.",
         },
         {
           id: "acad-pub-2",
@@ -239,6 +305,14 @@ const ACADEMIC_RESEARCH_DOC: CvDocument = {
           publisher: "ICML Workshop on Computational Biology (Spotlight)",
           date: "2024-07",
           authors: ["H. Lindholm", "A. Novak"],
+        },
+        {
+          id: "acad-pub-3",
+          title:
+            "Scalable Optimal Transport for Longitudinal Spatial Transcriptomics",
+          publisher: "Bioinformatics (Oxford Academic)",
+          date: "2023-04",
+          authors: ["H. Lindholm", "E. Lindqvist", "M. Keller"],
         },
       ],
     },
@@ -267,7 +341,18 @@ const ACADEMIC_RESEARCH_DOC: CvDocument = {
           startDate: "2022-03",
           endDate: "2022-09",
           bullets: [
-            "Built reproducible Snakemake and JAX pipelines benchmarking 9 latent-space alignment algorithms on 2.2M cells.",
+            "Built reproducible Snakemake and JAX pipelines benchmarking 9 latent-space alignment methods on 2.2M cells.",
+          ],
+        },
+        {
+          id: "acad-exp-3",
+          company: "Department of Biosystems, ETH Zurich",
+          role: "Graduate Research & Teaching Assistant",
+          location: "Zurich, Switzerland",
+          startDate: "2019-09",
+          endDate: "2023-10",
+          bullets: [
+            "Developed open-source PyTorch Geometric benchmarks adopted by 30+ academic genomics laboratories.",
           ],
         },
       ],
@@ -283,6 +368,12 @@ const ACADEMIC_RESEARCH_DOC: CvDocument = {
           issuer: "Swiss National Science Foundation",
           date: "2024-01",
         },
+        {
+          id: "acad-aw-2",
+          title: "Best Student Paper Finalist",
+          issuer: "RECOMB Conference",
+          date: "2023-04",
+        },
       ],
     },
     {
@@ -292,11 +383,16 @@ const ACADEMIC_RESEARCH_DOC: CvDocument = {
       entries: [
         {
           id: "acad-sk-1",
-          category: "Statistical & ML Methods",
-          skills: ["PyTorch Geometric", "JAX", "Bayesian Inference", "Scanpy"],
+          category: "Statistical & ML",
+          skills: ["PyTorch Geometric", "JAX", "Bayesian Inference", "Optimal Transport"],
         },
         {
           id: "acad-sk-2",
+          category: "Bioinformatics",
+          skills: ["Scanpy", "AnnData", "Bioconductor", "Single-Cell RNA-seq"],
+        },
+        {
+          id: "acad-sk-3",
           category: "Scientific Computing",
           skills: ["Python", "R", "C++", "Snakemake", "Slurm HPC"],
         },
@@ -337,7 +433,7 @@ const PRODUCT_DESIGN_DOC: CvDocument = {
         {
           id: "pd-sum-1",
           content:
-            "Product designer and systems thinker with 8 years turning complex B2B workflows into calm, accessible web applications. Led design systems adopted by 45+ engineers and increased self-serve activation by 31%.",
+            "Product designer and systems lead with 8+ years turning complex B2B financial and analytics workflows into calm, accessible web products. Built design systems adopted by 45+ engineers and lifted self-serve activation by 31%.",
         },
       ],
     },
@@ -354,21 +450,32 @@ const PRODUCT_DESIGN_DOC: CvDocument = {
           startDate: "2022-05",
           isCurrent: true,
           bullets: [
-            "Redesigned treasury onboarding and multi-currency reconciliation workflows, boosting 14-day team activation from 48% to 63%.",
-            "Founded the accessible Atlas Design System (WCAG 2.2 AA) with tokenized Figma libraries synced to React/Tailwind primitives.",
-            "Partnered with PM and Engineering directors on quarterly roadmap discovery and 60+ moderated customer usability sessions.",
+            "Redesigned treasury onboarding and multi-currency reconciliation flows, raising 14-day team activation from 48% to 63%.",
+            "Founded the Atlas Design System (WCAG 2.2 AA) with tokenized Figma libraries synced directly to React/Tailwind primitives.",
+            "Partnered with PM and Engineering directors on quarterly discovery and 60+ moderated enterprise usability studies.",
           ],
         },
         {
           id: "pd-exp-2",
-          company: "Cinder Studio",
+          company: "Cinder Analytics Studio",
           role: "Senior Product Designer",
           location: "Paris, France",
-          startDate: "2019-01",
+          startDate: "2019-02",
           endDate: "2022-04",
           bullets: [
-            "Owned end-to-end UX for collaborative analytics notebooks used by 90,000+ weekly active analysts across Europe.",
-            "Cut chart configuration time in half through progressive disclosure and keyboard-first command workflows.",
+            "Owned end-to-end UX for collaborative SQL notebooks used by 90,000+ weekly active analysts across Europe.",
+            "Halved chart configuration time through progressive disclosure and keyboard-first command palettes.",
+          ],
+        },
+        {
+          id: "pd-exp-3",
+          company: "Atelier Nord Digital",
+          role: "Product Designer",
+          location: "Paris, France",
+          startDate: "2017-09",
+          endDate: "2019-01",
+          bullets: [
+            "Delivered responsive customer portals and interactive prototypes for 8 European fintech and mobility clients.",
           ],
         },
       ],
@@ -386,7 +493,18 @@ const PRODUCT_DESIGN_DOC: CvDocument = {
           endDate: "2025-11",
           technologies: ["Figma Variables", "React", "Radix UI", "Storybook"],
           bullets: [
-            "Unified 3 legacy product suites onto 42 accessible components, cutting UI QA regressions by 58%.",
+            "Unified 3 legacy product suites onto 42 accessible primitives, reducing UI QA regressions by 58% across 6 teams.",
+          ],
+        },
+        {
+          id: "pd-proj-2",
+          name: "Multi-Currency Treasury Ledger UX",
+          role: "Lead Designer",
+          startDate: "2022-09",
+          endDate: "2023-04",
+          technologies: ["Interaction Design", "Usability Testing", "Prototyping"],
+          bullets: [
+            "Streamlined 7-step batch reconciliation into a single inline audit workspace, saving finance controllers 4 hours weekly.",
           ],
         },
       ],
@@ -403,7 +521,7 @@ const PRODUCT_DESIGN_DOC: CvDocument = {
             "Interaction Design",
             "Design Systems",
             "Information Architecture",
-            "WCAG Accessibility",
+            "WCAG 2.2 AA",
           ],
         },
         {
@@ -435,7 +553,34 @@ const PRODUCT_DESIGN_DOC: CvDocument = {
           location: "London, UK",
           startDate: "2014-09",
           endDate: "2017-06",
+          honors: "First-Class Honours",
           bullets: [],
+        },
+      ],
+    },
+    {
+      id: "sample-pd-certs",
+      type: "certifications",
+      title: "Credentials",
+      entries: [
+        {
+          id: "pd-cert-1",
+          name: "IAAP Certified Professional in Accessibility (CPACC)",
+          issuer: "IAAP",
+          issueDate: "2024-03",
+        },
+      ],
+    },
+    {
+      id: "sample-pd-awards",
+      type: "awards",
+      title: "Recognition",
+      entries: [
+        {
+          id: "pd-aw-1",
+          title: "UK FinTech UX Excellence Shortlist",
+          issuer: "Design Week Awards",
+          date: "2024-10",
         },
       ],
     },
@@ -446,6 +591,7 @@ const PRODUCT_DESIGN_DOC: CvDocument = {
       entries: [
         { id: "pd-l-1", language: "French", proficiency: "native" },
         { id: "pd-l-2", language: "English", proficiency: "fluent" },
+        { id: "pd-l-3", language: "Spanish", proficiency: "conversational" },
       ],
     },
   ],
@@ -472,7 +618,7 @@ const BUSINESS_FINANCE_DOC: CvDocument = {
         {
           id: "biz-sum-1",
           content:
-            "Finance and strategy executive with 11+ years scaling SaaS and industrial platforms from $65M to $340M ARR. Proven record in board reporting, M&A execution, capital allocation, and cross-functional margin expansion.",
+            "Finance and strategy executive with 11+ years scaling B2B SaaS and industrial platforms from $65M to $340M ARR. Track record in board reporting, M&A execution, capital allocation, and durable margin expansion.",
         },
       ],
     },
@@ -489,7 +635,7 @@ const BUSINESS_FINANCE_DOC: CvDocument = {
           startDate: "2022-01",
           isCurrent: true,
           bullets: [
-            "Directed annual operating plan, 3-year rolling forecasts, and quarterly board packages across 4 North American business units ($340M ARR).",
+            "Directed annual operating plan, 3-year rolling forecasts, and quarterly board packages across 4 North American units ($340M ARR).",
             "Led financial diligence and post-merger integration for 2 strategic acquisitions totaling $95M EV, achieving 118% of Year-1 synergy targets.",
             "Rebuilt SaaS unit-economics model with Sales and Product leadership, improving net dollar retention from 108% to 119%.",
           ],
@@ -506,6 +652,35 @@ const BUSINESS_FINANCE_DOC: CvDocument = {
             "Managed teams of 5–8 consultants delivering commercial due diligence across 14 private equity transactions.",
           ],
         },
+        {
+          id: "biz-exp-3",
+          company: "Northbridge Capital Markets",
+          role: "Senior Financial Analyst, Technology M&A",
+          location: "Toronto, ON",
+          startDate: "2015-06",
+          endDate: "2016-08",
+          bullets: [
+            "Built DCF, LBO, and merger-consequence models supporting $1.1B in completed North American software advisory mandates.",
+          ],
+        },
+      ],
+    },
+    {
+      id: "sample-biz-vol",
+      type: "volunteering",
+      title: "Board & Advisory",
+      entries: [
+        {
+          id: "biz-vol-1",
+          organization: "Toronto FinTech Founders Collective",
+          role: "Finance & Fundraising Advisor",
+          location: "Toronto, ON",
+          startDate: "2023-01",
+          isCurrent: true,
+          bullets: [
+            "Mentor Series A founders on board governance, cohort retention modeling, and institutional fundraising readiness.",
+          ],
+        },
       ],
     },
     {
@@ -515,7 +690,7 @@ const BUSINESS_FINANCE_DOC: CvDocument = {
       entries: [
         {
           id: "biz-edu-1",
-          institution: "Rotman School of Management, University of Toronto",
+          institution: "Rotman School of Management, Univ. of Toronto",
           degree: "Master of Business Administration (MBA)",
           location: "Toronto, ON",
           startDate: "2016-09",
@@ -545,6 +720,12 @@ const BUSINESS_FINANCE_DOC: CvDocument = {
           issuer: "CFA Institute",
           issueDate: "2019-08",
         },
+        {
+          id: "biz-cert-2",
+          name: "Financial Modeling & Valuation Analyst",
+          issuer: "Corporate Finance Institute",
+          issueDate: "2018-11",
+        },
       ],
     },
     {
@@ -565,8 +746,26 @@ const BUSINESS_FINANCE_DOC: CvDocument = {
         },
         {
           id: "biz-sk-2",
-          category: "Analytics & Platforms",
-          skills: ["SQL", "Anaplan", "NetSuite", "Power BI", "Financial Modeling"],
+          category: "Analytics & Systems",
+          skills: ["SQL", "Anaplan", "NetSuite", "Power BI", "Excel Modeling"],
+        },
+        {
+          id: "biz-sk-3",
+          category: "Leadership",
+          skills: ["Cross-Functional Planning", "Investor Relations", "Post-Merger Integration"],
+        },
+      ],
+    },
+    {
+      id: "sample-biz-awards",
+      type: "awards",
+      title: "Honors",
+      entries: [
+        {
+          id: "biz-aw-1",
+          title: "Top 40 Finance Leaders Under 40",
+          issuer: "Canadian SaaS CFO Forum",
+          date: "2025-05",
         },
       ],
     },
@@ -595,7 +794,7 @@ const STUDENT_GRAD_DOC: CvDocument = {
         {
           id: "stu-sum-1",
           content:
-            "Computer Science graduate focused on full-stack web engineering, distributed systems, and developer tooling. Shipped production TypeScript services during summer internship and built open-source study tools used by 1,200+ students.",
+            "Computer Science graduate focused on full-stack web engineering, distributed systems, and developer tooling. Shipped production TypeScript/Go services during internship and built open-source study tools used by 1,200+ students.",
         },
       ],
     },
@@ -614,7 +813,7 @@ const STUDENT_GRAD_DOC: CvDocument = {
           gpa: "3.92 / 4.0",
           honors: "Dean's List (All Quarters)",
           bullets: [
-            "Relevant Coursework: Distributed Systems, Database Internals, Operating Systems, Machine Learning, Web Security.",
+            "Coursework: Distributed Systems, Database Internals, Operating Systems, Machine Learning, Web Security.",
           ],
         },
       ],
@@ -633,7 +832,7 @@ const STUDENT_GRAD_DOC: CvDocument = {
           url: "https://github.com/priyanair-cs/coursegraph",
           technologies: ["TypeScript", "Next.js", "PostgreSQL", "Tailwind CSS"],
           bullets: [
-            "Built an interactive DAG schedule planner validating degree constraints across 2,400 university courses with 1,200+ active student users.",
+            "Built an interactive DAG schedule planner validating degree prerequisites across 2,400 courses with 1,200+ active student users.",
           ],
         },
         {
@@ -644,7 +843,18 @@ const STUDENT_GRAD_DOC: CvDocument = {
           endDate: "2025-05",
           technologies: ["Go", "gRPC", "Docker"],
           bullets: [
-            "Implemented Raft leader election, log compaction, and linearizable reads surviving minority node partitions in chaos tests.",
+            "Implemented Raft leader election, log compaction, and linearizable reads surviving minority node partitions in automated chaos tests.",
+          ],
+        },
+        {
+          id: "stu-proj-3",
+          name: "QueryLens — PostgreSQL Plan Visualizer",
+          role: "Author",
+          startDate: "2024-06",
+          endDate: "2024-08",
+          technologies: ["React", "TypeScript", "SQL"],
+          bullets: [
+            "Visualizes EXPLAIN ANALYZE JSON plans to flag sequential scans and index opportunities in under 50ms.",
           ],
         },
       ],
@@ -663,7 +873,7 @@ const STUDENT_GRAD_DOC: CvDocument = {
           endDate: "2025-09",
           bullets: [
             "Built a real-time webhook replay dashboard in React and Go, reducing customer support escalations by 34%.",
-            "Wrote 48 Playwright and unit tests expanding critical checkout API coverage from 61% to 92%.",
+            "Wrote 48 Playwright and integration tests expanding critical checkout API coverage from 61% to 92%.",
           ],
         },
         {
@@ -691,8 +901,26 @@ const STUDENT_GRAD_DOC: CvDocument = {
         },
         {
           id: "stu-sk-2",
-          category: "Frameworks & Data",
-          skills: ["React", "Next.js", "Node.js", "PostgreSQL", "Docker", "Git"],
+          category: "Web & Systems",
+          skills: ["React", "Next.js", "Node.js", "PostgreSQL", "gRPC"],
+        },
+        {
+          id: "stu-sk-3",
+          category: "DevOps & Testing",
+          skills: ["Docker", "Git", "Playwright", "Linux", "GitHub Actions"],
+        },
+      ],
+    },
+    {
+      id: "sample-stu-certs",
+      type: "certifications",
+      title: "Certifications",
+      entries: [
+        {
+          id: "stu-cert-1",
+          name: "AWS Certified Cloud Practitioner",
+          issuer: "Amazon Web Services",
+          issueDate: "2025-08",
         },
       ],
     },
@@ -707,6 +935,21 @@ const STUDENT_GRAD_DOC: CvDocument = {
           issuer: "University of Washington",
           date: "2025-10",
         },
+        {
+          id: "stu-aw-2",
+          title: "Mary Gates Undergraduate Research Scholarship",
+          issuer: "University of Washington",
+          date: "2025-02",
+        },
+      ],
+    },
+    {
+      id: "sample-stu-lang",
+      type: "languages",
+      title: "Languages",
+      entries: [
+        { id: "stu-l-1", language: "English", proficiency: "native" },
+        { id: "stu-l-2", language: "Hindi", proficiency: "fluent" },
       ],
     },
   ],
@@ -717,7 +960,7 @@ export const SAMPLE_PROFILES: readonly SampleCvProfile[] = [
     id: "engineering-ai",
     label: "Software & AI Engineer",
     shortLabel: "Engineering / AI",
-    tagline: "Experience, technical projects, multi-group skills & cloud certs",
+    tagline: "3 engineering roles, ML projects, 4 skill groups, degrees & cloud certs",
     document: ENGINEERING_AI_DOC,
   },
   {
@@ -731,21 +974,21 @@ export const SAMPLE_PROFILES: readonly SampleCvProfile[] = [
     id: "product-design",
     label: "Product & Design Lead",
     shortLabel: "Product & Design",
-    tagline: "Design systems impact, case studies & core competencies",
+    tagline: "Design systems leadership, case studies, accessibility & competencies",
     document: PRODUCT_DESIGN_DOC,
   },
   {
     id: "business-finance",
     label: "Business & Executive",
     shortLabel: "Business / Exec",
-    tagline: "Executive summary, P&L impact metrics, MBA & CFA credentials",
+    tagline: "Executive summary, P&L impact metrics, MBA, CFA & board advisory",
     document: BUSINESS_FINANCE_DOC,
   },
   {
     id: "student-grad",
     label: "Student & Graduate",
     shortLabel: "Student / Grad",
-    tagline: "Education-first, capstone projects, internship & honors",
+    tagline: "Education-first, 3 technical projects, internship, honors & cloud cert",
     document: STUDENT_GRAD_DOC,
   },
 ] as const;

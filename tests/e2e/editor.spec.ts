@@ -108,14 +108,37 @@ test.describe("Milestone 5 Master CV, three-pane editor, and guest draft", () =>
       page.locator("[data-cv-preview-page]").first(),
     ).toContainText("Northwind Systems");
 
-    // Click entry row -> opens focused in-place Edit Entry view -> Done returns cleanly
+    // Click entry row -> opens focused in-place Edit Entry view -> test 4-way text alignment -> Done returns cleanly
     await page
       .locator('[data-editor-entry-id="exp-1"] button')
       .first()
       .click();
     await expect(page.getByTestId("focused-entry-editor")).toBeVisible();
+    await page
+      .getByTestId("focused-entry-editor")
+      .getByRole("button", { name: "Justify text" })
+      .first()
+      .click();
+    await expect(
+      page.locator('[data-cv-entry-id="exp-1"] [data-cv-text-align="justify"]').first(),
+    ).toBeVisible();
+    await page
+      .getByTestId("focused-entry-editor")
+      .getByRole("button", { name: "Align center" })
+      .first()
+      .click();
+    await expect(
+      page.locator('[data-cv-entry-id="exp-1"] [data-cv-text-align="center"]').first(),
+    ).toBeVisible();
     await page.getByRole("button", { name: "Done" }).click();
     await expect(page.getByTestId("focused-entry-editor")).toHaveCount(0);
+
+    // Click Live ATS Readiness pill in Live Preview bar -> displays pure-TS score breakdown
+    await page.getByTestId("live-ats-readiness-trigger").click();
+    const atsPopover = page.getByTestId("live-ats-readiness-popover");
+    await expect(atsPopover).toBeVisible();
+    await expect(atsPopover).toContainText("Live ATS Readiness");
+    await page.keyboard.press("Escape");
 
     // Open + Add Content modal and add a second Skills section
     await page.getByRole("button", { name: "Add Content" }).click();

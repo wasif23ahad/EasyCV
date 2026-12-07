@@ -70,7 +70,7 @@ export function ScaledCvThumbnail({
       )}
     >
       <div
-        className="pointer-events-none origin-top-left select-none"
+        className="pointer-events-none absolute top-0 left-0 origin-top-left select-none"
         style={{
           width: `${sheetWidthPx}px`,
           transform: `scale(${scale})`,

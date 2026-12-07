@@ -24,6 +24,25 @@ test.describe("Public Pre-Sign-In Template Gallery & Post-Signup Guided Profile 
     await page.locator('[data-sample-persona="research-academia"]').click();
     await expect(cards.first()).toContainText("Dr. Henrik Lindholm");
 
+    // Side-by-Side Template Compare: pick 2 templates and inspect both live
+    await page.locator('[data-compare-toggle="classic-clean"]').click();
+    await page.locator('[data-compare-toggle="keystone-grid"]').click();
+    const compareBar = page.getByTestId("template-compare-bar");
+    await expect(compareBar).toBeVisible();
+    await compareBar
+      .getByRole("button", { name: "Compare side-by-side" })
+      .click();
+    const compareModal = page.getByTestId("template-compare-modal");
+    await expect(compareModal).toBeVisible();
+    await expect(
+      compareModal.locator('[data-compare-column="classic-clean"]'),
+    ).toContainText("Dr. Henrik Lindholm");
+    await expect(
+      compareModal.locator('[data-compare-column="keystone-grid"]'),
+    ).toContainText("Dr. Henrik Lindholm");
+    await page.keyboard.press("Escape");
+    await expect(compareModal).toBeHidden();
+
     // Open Full Preview modal on Oxford Banner and launch editor directly
     const oxfordCard = page.locator('[data-template-id="oxford-banner"]');
     await oxfordCard.getByRole("button", { name: "Preview", exact: true }).click();
@@ -63,9 +82,10 @@ test.describe("Public Pre-Sign-In Template Gallery & Post-Signup Guided Profile 
     // Automatically lands on Guided Setup right after account creation
     await expect(page).toHaveURL(/\/onboarding$/);
 
-    // Step 1: Academic / Research CV + live blueprint updates instantly on click & typing
+    // Step 1: Academic / Research CV + live blueprint personalizes with user's name & updates instantly
     const blueprint = page.getByTestId("onboarding-live-blueprint");
     await expect(blueprint).toBeVisible();
+    await expect(blueprint).toContainText("Dr. Clara Sato");
     await page.locator('[data-onboarding-track="academic"]').click();
     await expect(blueprint).toContainText("Academic Classic");
     await expect(blueprint).toContainText("Publications");

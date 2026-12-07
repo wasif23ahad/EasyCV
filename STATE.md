@@ -23,13 +23,13 @@ This file is the live handoff log shared across all coding agents (**ZAI / ZCode
 
 | Field | Value |
 |---|---|
-| **Last Updated** | `2026-12-07 14:58 +06:00` |
+| **Last Updated** | `2026-12-07 20:03 +06:00` |
 | **Last Active Agent** | Gemini Antigravity (`Gemini 4 Neon`) |
 | **Branch** | `development` |
-| **HEAD Commit** | UI/UX audit fixes (14 defects), public 18-template live gallery (/templates), and guided profile onboarding (/onboarding) (see `git log -n 1`) |
+| **HEAD Commit** | Premium craft, international ATS curation, balanced 1-page templates, universal 4-way text alignment, Live ATS popover & SEO foundation (see `git log -n 1`) |
 | **Uncommitted Changes** | None (working tree clean after commit/push) |
-| **Active Milestone** | **All v1 Milestones (0–9), Dynamic CV Studio, UI/UX Audit Remediation, Public Template Showcase, and Guided Profile Onboarding are `done` and verified live against Docker PostgreSQL** |
-| **Verification Status** | `npm run check` (`tsc` + `eslint` + 40 test files / 156 Vitest tests): PASS; `npm run build`: PASS; `npm run test:e2e`: **30/30 PASS (0 skipped)**; Live 19-route Playwright visual & hydration probe (`1440px`, `1280px`, `390px`): **0 React `#418` hydration errors, 0 console/page errors, 0px horizontal overflow** |
+| **Active Milestone** | **All v1 Milestones (0–9), Premium Craft, International ATS Curation, Universal Text Alignment, Side-by-Side Compare, Live ATS Popover & Complete SEO Foundation are `done` and verified live against Docker PostgreSQL** |
+| **Verification Status** | `npm run check` (`tsc` + `eslint` + 40 test files / 158 Vitest tests, incl. `no-ai.test.ts` & `boundaries.test.ts`): PASS; `npm run build`: PASS; `npm run test:e2e`: **30/30 PASS (0 skipped)**; Live Playwright visual, SEO & column-fill audit (`1440px`, `1280px`, `390px`): **0 React `#418` hydration errors, 0 console/page errors, 0px horizontal overflow, 83%–92% balanced column fill across all 11 double-column/sidebar templates** |
 
 ---
 
@@ -70,6 +70,20 @@ This file is the live handoff log shared across all coding agents (**ZAI / ZCode
 ---
 
 ## Session Log (Newest First)
+
+### 2026-12-07 20:03 +06:00 — Antigravity (`Gemini 4 Neon`)
+
+- **Branch / HEAD:** `development` @ Premium editorial redesign, international ATS template curation, balanced 1-page sample CVs, universal 4-way text alignment & SEO commit (pushed to `origin/development`)
+- **Completed:**
+  - **International ATS Template Curation & Full-Height Sidebars:** Curated all 18 presets (`src/lib/cv/templates/{presets,types,index}.ts`) in recruiter-trusted ATS order (7 strict single-column, 4 strict two-column mix, 7 modern EU/DACH sidebars) with restrained ink/navy/graphite/slate + whisper-neutral palettes, `marketTag`, and `bestFor`; updated `CvDocumentRenderer` (`src/components/cv/cv-document-renderer.tsx`) to stretch two-column & sidebar grids to full page height (`flex flex-col` + `flex-1`), and fixed `ScaledCvThumbnail` (`src/components/cv/scaled-cv-thumbnail.tsx`) to use absolute positioning on its scaled inner sheet (eliminating 390px mobile horizontal overflow).
+  - **Balanced 1-Page Double-Column Sample CVs:** Enriched all 5 sample CV personas (`src/lib/cv/sample-profiles.ts` — Nadia Rahman, Dr. Henrik Lindholm, Camille Laurent, David Okafor, Priya Nair) across both primary and secondary columns so all 18 single-column, two-column mix, and sidebar templates render as balanced 1-page CVs (`83%–92%` secondary column fill across all 11 multi-column layouts).
+  - **Universal 4-Way Text Alignment (`Left`, `Center`, `Right`, `Justify`):** Extended optional JSONB schemas (`textAlign` on CV entries, `bodyTextAlign` on style overrides, `bodyAlign` on Cover Letters — zero DB migration); added `<TextAlignToolbar />` across every CV text/bullet editor (`src/components/editor/section-forms.tsx`), Cover Letter body (`src/components/cover-letters/cover-letter-builder.tsx`), and Design Panel default (`src/components/editor/design-panel.tsx`) + curated 8 restrained accent swatches; wired Live Preview & PDF renderers (`src/components/cv/{section-blocks,cover-letter-renderer}.tsx`) with `list-inside` on centered/right bullet lists.
+  - **Editorial Career Copy (Zero AI Slop) & Complete SEO Foundation:** Added full `metadataBase`, title template, Open Graph, Twitter cards (`src/app/layout.tsx`), `src/app/robots.ts`, `src/app/sitemap.ts`, `.font-display` (`Plus Jakarta Sans`), per-route metadata (`/templates`, `/try`, `/sign-in`, `/sign-up`), and JSON-LD (`SoftwareApplication`, `FAQPage`, `CollectionPage`). Rebuilt Landing `/` (`src/app/page.tsx`, `src/components/templates/landing-hero-preview.tsx`, `landing-template-strip.tsx`) into a 2-column FlowCV-grade editorial hero with live template switcher, career pillars, Career FAQ accordion, and clean footer; removed engineering/AI jargon across auth, dashboard, import, design panel, and add-content dialog.
+  - **Templates Compare, Live ATS Readiness Popover, Personalized Onboarding & Dashboard Polish:** Added market tags, regional ATS filters, a floating **Side-by-Side Template Comparison** bar & modal, and `src/app/templates/loading.tsx`; added a clickable pure-TS **Live ATS Readiness (`ATS · XX/100`)** popover (`scoreCv()`) inside `CvThreePaneEditor`; personalized Onboarding Steps 1–3 Live Blueprint Preview with the signed-in user's real name (`profile-wizard.tsx`); added frosted hover quick-action pills (`Edit`, `PDF`), `tabular-nums`, and `src/app/(app)/dashboard/loading.tsx`.
+  - **Tests, Docker & Cleanup:** Updated & expanded unit tests (`templates.test.ts`, `sample-profiles.test.ts`, `cv-render.test.ts`, `cover-letter-renderer.test.ts`) and Playwright E2E specs (`foundation.spec.ts`, `templates-onboarding.spec.ts`, `editor.spec.ts`); rebuilt Docker `easycv-app-1`; verified live on `http://localhost:3000`; purged all `@easycv.local` E2E test rows while keeping real user data intact.
+- **Uncommitted:** None after commit/push.
+- **Checks run:** `npm run check`: pass (`40/40` files, `158/158` tests); `npm run build`: pass; `npm run test:e2e`: **30/30 passed (0 skipped)**; live Playwright visual, SEO & column-fill audit (`1440px`, `1280px`, `390px`): **0 errors, 0px overflow**.
+- **Stopped at:** Live on `http://localhost:3000` and pushed to `origin/development`; ready for review or merge to `main`.
 
 ### 2026-12-07 14:58 +06:00 — Antigravity (`Gemini 4 Neon`)
 

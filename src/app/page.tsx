@@ -1,5 +1,13 @@
 import Link from "next/link";
+import {
+  CheckCircle2,
+  ChevronDown,
+  FileCheck2,
+  Layers,
+  ShieldCheck,
+} from "lucide-react";
 import { EasyCvBrandMark } from "@/components/shell/brand-mark";
+import { LandingHeroPreview } from "@/components/templates/landing-hero-preview";
 import { LandingTemplateStrip } from "@/components/templates/landing-template-strip";
 import { Button } from "@/components/ui/button";
 import {
@@ -10,10 +18,68 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 
+const FAQ_ITEMS = [
+  {
+    question: "Are EasyCV resume templates ATS-friendly?",
+    answer:
+      "Yes. All 18 templates are built with clean reading order, standard section headings, selectable real text, and zero hidden tables or graphics. Strict ATS templates use single-column or full-width header structures trusted by Workday, Greenhouse, Lever, and Taleo across North America, Europe, and Asia-Pacific.",
+  },
+  {
+    question: "Can I build and test a resume without creating an account?",
+    answer:
+      "Yes. Open the editor immediately via Try Editor to write your resume, switch between all 18 templates, adjust alignment and typography, and inspect your live ATS readiness score. If you later create an account, your draft migrates automatically.",
+  },
+  {
+    question: "How does one Master CV help when applying to different jobs?",
+    answer:
+      "Instead of maintaining dozens of disconnected Word or Google Docs files, you keep your full work history, projects, skills, and publications in one Master CV. From there, you can spin up focused, role-specific versions and matching cover letters in seconds while keeping every detail accurate.",
+  },
+  {
+    question: "Does EasyCV rewrite my resume with built-in AI?",
+    answer:
+      "No. EasyCV never invents skills, metrics, or job titles behind your back. Every word stays 100% yours. If you do want to tailor drafts with your own AI assistant (such as Claude or ChatGPT), you can optionally connect it using EasyCV's built-in MCP server.",
+  },
+] as const;
+
+const STRUCTURED_DATA = {
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "SoftwareApplication",
+      name: "EasyCV",
+      applicationCategory: "BusinessApplication",
+      operatingSystem: "Web",
+      offers: {
+        "@type": "Offer",
+        price: "0",
+        priceCurrency: "USD",
+      },
+      description:
+        "Free ATS-friendly resume and academic CV builder with 18 international templates, live ATS readiness checks, and pixel-exact PDF export.",
+    },
+    {
+      "@type": "FAQPage",
+      mainEntity: FAQ_ITEMS.map((item) => ({
+        "@type": "Question",
+        name: item.question,
+        acceptedAnswer: {
+          "@type": "Answer",
+          text: item.answer,
+        },
+      })),
+    },
+  ],
+};
+
 export default function HomePage() {
   return (
     <div className="flex min-h-screen flex-col bg-background">
-      <header className="border-b border-border/80 bg-white/85 backdrop-blur-xs">
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(STRUCTURED_DATA) }}
+      />
+
+      <header className="sticky top-0 z-30 border-b border-border/80 bg-white/90 backdrop-blur-xs">
         <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-4 px-4 sm:px-6">
           <div className="flex items-center gap-6">
             <Link
@@ -21,100 +87,234 @@ export default function HomePage() {
               className="inline-flex items-center gap-2.5 text-lg font-bold tracking-tight"
             >
               <EasyCvBrandMark className="size-8 rounded-lg" />
-              <span>EasyCV</span>
+              <span className="font-display">EasyCV</span>
             </Link>
-            <nav className="hidden items-center gap-1 sm:flex">
-              <Button variant="ghost" size="sm" className="rounded-xl text-xs" asChild>
+            <nav
+              aria-label="Primary"
+              className="hidden items-center gap-1 sm:flex"
+            >
+              <Button
+                variant="ghost"
+                size="sm"
+                className="rounded-xl text-xs font-medium"
+                asChild
+              >
                 <Link href="/templates">Templates</Link>
               </Button>
-              <Button variant="ghost" size="sm" className="rounded-xl text-xs" asChild>
+              <Button
+                variant="ghost"
+                size="sm"
+                className="rounded-xl text-xs font-medium"
+                asChild
+              >
                 <Link href="/try">Try Editor</Link>
               </Button>
             </nav>
           </div>
-          <nav className="flex items-center gap-2">
-            <Button variant="ghost" className="rounded-xl" asChild>
+          <nav aria-label="Account" className="flex items-center gap-2">
+            <Button
+              variant="ghost"
+              size="sm"
+              className="rounded-xl font-medium"
+              asChild
+            >
               <Link href="/sign-in">Sign in</Link>
             </Button>
-            <Button className="rounded-xl" asChild>
+            <Button size="sm" className="rounded-xl px-4 font-semibold" asChild>
               <Link href="/sign-up">Create account</Link>
             </Button>
           </nav>
         </div>
       </header>
 
-      <main className="mx-auto flex w-full max-w-6xl flex-1 flex-col justify-center gap-12 px-4 py-12 sm:px-6 sm:py-16">
-        <section className="max-w-3xl space-y-5">
-          <h1 className="text-4xl font-bold tracking-tight text-foreground sm:text-5xl">
-            One Master CV. Tailored versions without fabrication.
-          </h1>
-          <p className="text-lg leading-relaxed text-muted-foreground">
-            Build your Master CV once, keep every tailored version traceable to
-            source entries, export pixel-matched PDFs across 18 clean-room
-            templates, and connect your own AI through EasyCV&apos;s MCP server.
-          </p>
-          <div className="flex flex-wrap gap-3 pt-2">
-            <Button size="lg" className="rounded-xl shadow-xs" asChild>
-              <Link href="/try">Try editor without signing up</Link>
-            </Button>
-            <Button
-              size="lg"
-              variant="outline"
-              className="rounded-xl bg-white"
-              asChild
+      <main className="mx-auto flex w-full max-w-6xl flex-1 flex-col gap-16 px-4 py-12 sm:px-6 sm:py-16">
+        {/* Editorial 2-Column Hero */}
+        <section className="grid grid-cols-1 items-center gap-10 lg:grid-cols-[minmax(0,1.08fr)_minmax(340px,0.92fr)] lg:gap-12">
+          <div className="min-w-0 space-y-6">
+            <div className="inline-flex items-center gap-2 rounded-full border border-border/80 bg-white px-3 py-1 text-xs font-medium text-foreground/85 shadow-2xs">
+              <CheckCircle2 className="size-3.5 text-emerald-700" />
+              <span>18 recruiter-tested ATS templates · Free PDF export</span>
+            </div>
+
+            <h1 className="font-display text-4xl leading-[1.08] font-bold tracking-tight text-foreground sm:text-5xl lg:text-[3.25rem]">
+              Build an ATS-ready resume that lands interviews.
+            </h1>
+
+            <p className="max-w-xl text-base leading-relaxed text-muted-foreground sm:text-lg">
+              Write your career history once, tailor focused versions for every
+              role in minutes, and export clean PDFs formatted for international
+              hiring teams.
+            </p>
+
+            <div className="flex flex-wrap items-center gap-3 pt-1">
+              <Button
+                size="lg"
+                className="h-11 rounded-xl px-6 font-semibold shadow-xs"
+                asChild
+              >
+                <Link href="/try">Try editor without signing up</Link>
+              </Button>
+              <Button
+                size="lg"
+                variant="outline"
+                className="h-11 rounded-xl bg-white px-5 font-semibold"
+                asChild
+              >
+                <Link href="/templates">Browse 18 templates</Link>
+              </Button>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-x-5 gap-y-2 pt-1 text-xs text-muted-foreground">
+              <span>No account required to start</span>
+              <span aria-hidden="true">·</span>
+              <span>US Letter &amp; A4 layouts</span>
+              <span aria-hidden="true">·</span>
+              <span>Zero watermarks</span>
+            </div>
+          </div>
+
+          <LandingHeroPreview />
+        </section>
+
+        {/* Live 1-Page Template Showcase */}
+        <LandingTemplateStrip />
+
+        {/* 3 Career-Oriented Value Pillars */}
+        <section
+          aria-labelledby="why-easycv-heading"
+          className="space-y-6"
+        >
+          <div className="max-w-2xl space-y-1.5">
+            <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+              Built for Serious Applications
+            </p>
+            <h2
+              id="why-easycv-heading"
+              className="font-display text-2xl font-bold tracking-tight text-foreground sm:text-3xl"
             >
-              <Link href="/templates">Browse 18 templates</Link>
-            </Button>
-            <Button size="lg" variant="ghost" className="rounded-xl" asChild>
-              <Link href="/sign-up">Get started</Link>
-            </Button>
-            <Button size="lg" variant="ghost" className="rounded-xl" asChild>
-              <Link href="/dashboard">Open dashboard</Link>
-            </Button>
+              Everything recruiters look for — without formatting headaches
+            </h2>
+          </div>
+
+          <div className="grid gap-4 md:grid-cols-3">
+            <Card className="rounded-2xl border-border/80 bg-white shadow-xs">
+              <CardHeader className="space-y-2.5">
+                <span className="inline-flex size-9 items-center justify-center rounded-xl bg-muted/70 text-foreground">
+                  <Layers className="size-4" />
+                </span>
+                <CardTitle className="font-display text-base">
+                  Tailor for every role in seconds
+                </CardTitle>
+                <CardDescription className="text-sm leading-relaxed">
+                  Keep one complete Master CV and create targeted resume
+                  versions for specific job openings without losing your full
+                  history.
+                </CardDescription>
+              </CardHeader>
+              <CardContent className="text-xs text-muted-foreground">
+                Every tailored resume stays linked back to your verified career
+                entries.
+              </CardContent>
+            </Card>
+
+            <Card className="rounded-2xl border-border/80 bg-white shadow-xs">
+              <CardHeader className="space-y-2.5">
+                <span className="inline-flex size-9 items-center justify-center rounded-xl bg-muted/70 text-foreground">
+                  <ShieldCheck className="size-4" />
+                </span>
+                <CardTitle className="font-display text-base">
+                  Built to pass international ATS screening
+                </CardTitle>
+                <CardDescription className="text-sm leading-relaxed">
+                  Restrained typography, clear section hierarchy, and real
+                  selectable text designed for Workday, Greenhouse, Lever, and
+                  global hiring boards.
+                </CardDescription>
+              </CardHeader>
+              <CardContent className="text-xs text-muted-foreground">
+                Includes single-column US/UK formats, Academic CVs, and balanced
+                European layouts.
+              </CardContent>
+            </Card>
+
+            <Card className="rounded-2xl border-border/80 bg-white shadow-xs">
+              <CardHeader className="space-y-2.5">
+                <span className="inline-flex size-9 items-center justify-center rounded-xl bg-muted/70 text-foreground">
+                  <FileCheck2 className="size-4" />
+                </span>
+                <CardTitle className="font-display text-base">
+                  Exact PDF export — plus optional AI via MCP
+                </CardTitle>
+                <CardDescription className="text-sm leading-relaxed">
+                  Your downloaded PDF matches your live editor preview down to
+                  the millimeter, with full alignment, spacing, and margin
+                  control.
+                </CardDescription>
+              </CardHeader>
+              <CardContent className="text-xs text-muted-foreground">
+                Prefer tailoring with your own AI assistant? Connect securely
+                via EasyCV&apos;s MCP server anytime.
+              </CardContent>
+            </Card>
           </div>
         </section>
 
-        <LandingTemplateStrip />
+        {/* Career FAQ Accordion */}
+        <section
+          aria-labelledby="faq-heading"
+          className="space-y-5 rounded-3xl border border-border/80 bg-white/95 p-6 shadow-xs sm:p-8"
+        >
+          <div className="space-y-1">
+            <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+              Frequently Asked Questions
+            </p>
+            <h2
+              id="faq-heading"
+              className="font-display text-2xl font-bold tracking-tight text-foreground"
+            >
+              Common questions from job seekers
+            </h2>
+          </div>
 
-        <section className="grid gap-4 sm:grid-cols-3">
-          <Card className="rounded-2xl border-border/80 bg-white shadow-xs">
-            <CardHeader>
-              <CardTitle className="text-base">Master CV Truth</CardTitle>
-              <CardDescription>
-                Every tailored entry keeps its sourceEntryId link for diffs and
-                deterministic verification.
-              </CardDescription>
-            </CardHeader>
-            <CardContent className="text-sm text-muted-foreground">
-              Zero built-in LLM keys or opaque rewrites.
-            </CardContent>
-          </Card>
-          <Card className="rounded-2xl border-border/80 bg-white shadow-xs">
-            <CardHeader>
-              <CardTitle className="text-base">Preview = PDF</CardTitle>
-              <CardDescription>
-                Shared HTML/CSS components power both the live preview and
-                headless Chromium PDF export.
-              </CardDescription>
-            </CardHeader>
-            <CardContent className="text-sm text-muted-foreground">
-              Self-hosted open-license fonts with clean ATS reading order.
-            </CardContent>
-          </Card>
-          <Card className="rounded-2xl border-border/80 bg-white shadow-xs">
-            <CardHeader>
-              <CardTitle className="text-base">Bring Your Own AI</CardTitle>
-              <CardDescription>
-                Scoped bearer tokens connect any MCP client to score, validate,
-                and save tailored CV versions.
-              </CardDescription>
-            </CardHeader>
-            <CardContent className="text-sm text-muted-foreground">
-              Every tool call is auditable and policy-checked.
-            </CardContent>
-          </Card>
+          <div className="divide-y divide-border/70">
+            {FAQ_ITEMS.map((item) => (
+              <details key={item.question} className="group py-4 first:pt-2 last:pb-1">
+                <summary className="flex cursor-pointer list-none items-center justify-between gap-4 text-left text-sm font-semibold text-foreground sm:text-base [&::-webkit-details-marker]:hidden">
+                  <span>{item.question}</span>
+                  <ChevronDown className="size-4 shrink-0 text-muted-foreground transition-transform group-open:rotate-180" />
+                </summary>
+                <p className="mt-2.5 max-w-3xl text-sm leading-relaxed text-muted-foreground">
+                  {item.answer}
+                </p>
+              </details>
+            ))}
+          </div>
         </section>
       </main>
+
+      <footer className="border-t border-border/80 bg-white/80">
+        <div className="mx-auto flex max-w-6xl flex-col items-start justify-between gap-4 px-4 py-8 text-xs text-muted-foreground sm:flex-row sm:items-center sm:px-6">
+          <div className="flex items-center gap-2.5">
+            <EasyCvBrandMark className="size-6 rounded-md" />
+            <span className="font-semibold text-foreground">EasyCV</span>
+            <span>· ATS-ready resumes &amp; academic CVs</span>
+          </div>
+          <nav aria-label="Footer" className="flex flex-wrap items-center gap-4">
+            <Link href="/templates" className="hover:text-foreground">
+              Templates
+            </Link>
+            <Link href="/try" className="hover:text-foreground">
+              Try Editor
+            </Link>
+            <Link href="/sign-up" className="hover:text-foreground">
+              Create account
+            </Link>
+            <Link href="/sign-in" className="hover:text-foreground">
+              Sign in
+            </Link>
+          </nav>
+        </div>
+      </footer>
     </div>
   );
 }

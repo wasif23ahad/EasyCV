@@ -2,6 +2,10 @@
 
 import { useRef, useState } from "react";
 import {
+  AlignCenter,
+  AlignJustify,
+  AlignLeft,
+  AlignRight,
   ArrowDown,
   ArrowUp,
   Bold,
@@ -42,6 +46,7 @@ import {
   type CvEntry,
   type CvSection,
   type CvSectionType,
+  type CvTextAlign,
   type LanguageProficiency,
 } from "@/lib/cv/schema";
 import { createDefaultEntry, reorderItems } from "@/lib/cv/editor-helpers";
@@ -622,24 +627,85 @@ export function BasicsForm({
   );
 }
 
+const TEXT_ALIGN_CLASS: Record<CvTextAlign, string> = {
+  left: "text-left",
+  center: "text-center",
+  right: "text-right",
+  justify: "text-justify",
+};
+
+const TEXT_ALIGN_OPTIONS: ReadonlyArray<{
+  value: CvTextAlign;
+  label: string;
+  Icon: typeof AlignLeft;
+}> = [
+  { value: "left", label: "Align left", Icon: AlignLeft },
+  { value: "center", label: "Align center", Icon: AlignCenter },
+  { value: "right", label: "Align right", Icon: AlignRight },
+  { value: "justify", label: "Justify text", Icon: AlignJustify },
+];
+
+function TextAlignToolbar({
+  value,
+  onChange,
+}: {
+  value?: CvTextAlign;
+  onChange: (align: CvTextAlign) => void;
+}) {
+  const active: CvTextAlign = value ?? "left";
+  return (
+    <div
+      role="group"
+      aria-label="Text alignment"
+      className="inline-flex items-center gap-0.5 rounded-md border border-border/70 bg-muted/40 p-0.5"
+    >
+      {TEXT_ALIGN_OPTIONS.map(({ value: option, label, Icon }) => {
+        const isActive = active === option;
+        return (
+          <button
+            key={option}
+            type="button"
+            title={label}
+            aria-label={label}
+            aria-pressed={isActive}
+            onClick={() => onChange(option)}
+            className={`flex size-5 items-center justify-center rounded-sm transition-colors ${
+              isActive
+                ? "bg-white text-foreground shadow-2xs ring-1 ring-border/70"
+                : "text-muted-foreground hover:bg-white/70 hover:text-foreground"
+            }`}
+          >
+            <Icon className="size-3" />
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
 function FormattedTextarea({
   value,
   onChange,
   rows = 3,
   placeholder,
   className,
+  textAlign,
+  onChangeTextAlign,
 }: {
   value: string;
   onChange: (next: string) => void;
   rows?: number;
   placeholder?: string;
   className?: string;
+  textAlign?: CvTextAlign;
+  onChangeTextAlign?: (align: CvTextAlign) => void;
 }) {
   const ref = useRef<HTMLTextAreaElement | null>(null);
+  const alignClass = textAlign ? TEXT_ALIGN_CLASS[textAlign] : "";
 
   return (
     <div className="flex-1 space-y-1">
-      <div className="flex items-center gap-1">
+      <div className="flex flex-wrap items-center gap-1">
         <Button
           type="button"
           size="icon"
@@ -691,6 +757,15 @@ function FormattedTextarea({
         >
           <Link2 className="size-3" />
         </Button>
+        {onChangeTextAlign ? (
+          <>
+            <span
+              aria-hidden="true"
+              className="mx-0.5 h-3.5 w-px bg-border/80"
+            />
+            <TextAlignToolbar value={textAlign} onChange={onChangeTextAlign} />
+          </>
+        ) : null}
         <Badge
           variant="secondary"
           className="ml-auto rounded-full bg-muted/60 px-1.5 py-0 text-[10px] font-normal text-muted-foreground"
@@ -701,7 +776,7 @@ function FormattedTextarea({
       <Textarea
         ref={ref}
         rows={rows}
-        className={className}
+        className={`${className ?? ""} ${alignClass}`.trim()}
         value={value}
         placeholder={placeholder}
         onChange={(e) => onChange(e.target.value)}
@@ -713,26 +788,35 @@ function FormattedTextarea({
 function BulletsField({
   bullets,
   onChange,
+  textAlign,
+  onChangeTextAlign,
 }: {
   bullets: readonly string[];
   onChange: (next: string[]) => void;
+  textAlign?: CvTextAlign;
+  onChangeTextAlign?: (align: CvTextAlign) => void;
 }) {
   return (
     <div className="space-y-1.5">
-      <div className="flex items-center justify-between">
+      <div className="flex flex-wrap items-center justify-between gap-2">
         <Label className="text-xs">
           Bullets (supports **bold**, *italic*, [label](https://...))
         </Label>
-        <Button
-          type="button"
-          size="sm"
-          variant="ghost"
-          className="h-6 px-2 text-xs"
-          onClick={() => onChange([...bullets, ""])}
-        >
-          <Plus className="mr-1 h-3 w-3" />
-          Add bullet
-        </Button>
+        <div className="flex items-center gap-2">
+          {onChangeTextAlign ? (
+            <TextAlignToolbar value={textAlign} onChange={onChangeTextAlign} />
+          ) : null}
+          <Button
+            type="button"
+            size="sm"
+            variant="ghost"
+            className="h-6 px-2 text-xs"
+            onClick={() => onChange([...bullets, ""])}
+          >
+            <Plus className="mr-1 h-3 w-3" />
+            Add bullet
+          </Button>
+        </div>
       </div>
       <div className="space-y-2">
         {bullets.map((bullet, idx) => (
@@ -741,6 +825,7 @@ function BulletsField({
               rows={2}
               className="min-h-[52px] text-xs"
               value={bullet}
+              textAlign={textAlign}
               placeholder="Quantified achievement or responsibility..."
               onChange={(nextVal) =>
                 onChange(
@@ -792,6 +877,8 @@ export function SingleEntryFields({
             <FormattedTextarea
               rows={4}
               value={e.content}
+              textAlign={e.textAlign}
+              onChangeTextAlign={(textAlign) => updateEntry(index, { textAlign })}
               onChange={(content) => updateEntry(index, { content })}
               placeholder="Concise career summary..."
             />
@@ -887,8 +974,28 @@ export function SingleEntryFields({
                 />
               </div>
             </div>
+            <div className="space-y-1">
+              <Label className="text-xs">Role overview (optional)</Label>
+              <FormattedTextarea
+                rows={2}
+                className="min-h-[56px] text-xs"
+                value={e.summary ?? ""}
+                textAlign={e.textAlign}
+                onChangeTextAlign={(textAlign) =>
+                  updateEntry(index, { textAlign })
+                }
+                onChange={(val) =>
+                  updateEntry(index, { summary: val || undefined })
+                }
+                placeholder="Optional 1–2 sentence scope summary above bullets..."
+              />
+            </div>
             <BulletsField
               bullets={e.bullets}
+              textAlign={e.textAlign}
+              onChangeTextAlign={(textAlign) =>
+                updateEntry(index, { textAlign })
+              }
               onChange={(bullets) => updateEntry(index, { bullets })}
             />
           </div>
@@ -966,6 +1073,10 @@ export function SingleEntryFields({
             </div>
             <BulletsField
               bullets={e.bullets}
+              textAlign={e.textAlign}
+              onChangeTextAlign={(textAlign) =>
+                updateEntry(index, { textAlign })
+              }
               onChange={(bullets) => updateEntry(index, { bullets })}
             />
           </div>
@@ -1102,12 +1213,16 @@ export function SingleEntryFields({
               </div>
               <div className="space-y-1 sm:col-span-2">
                 <Label className="text-xs">Summary</Label>
-                <Input
+                <FormattedTextarea
+                  rows={2}
+                  className="min-h-[56px] text-xs"
                   value={e.summary ?? ""}
-                  onChange={(ev) =>
-                    updateEntry(index, {
-                      summary: ev.target.value || undefined,
-                    })
+                  textAlign={e.textAlign}
+                  onChangeTextAlign={(textAlign) =>
+                    updateEntry(index, { textAlign })
+                  }
+                  onChange={(val) =>
+                    updateEntry(index, { summary: val || undefined })
                   }
                   placeholder="Short description of the project..."
                 />
@@ -1115,6 +1230,10 @@ export function SingleEntryFields({
             </div>
             <BulletsField
               bullets={e.bullets}
+              textAlign={e.textAlign}
+              onChangeTextAlign={(textAlign) =>
+                updateEntry(index, { textAlign })
+              }
               onChange={(bullets) => updateEntry(index, { bullets })}
             />
           </div>
@@ -1205,6 +1324,22 @@ export function SingleEntryFields({
                   updateEntry(index, { date: val || undefined })
                 }
                 placeholder="2024-02"
+              />
+            </div>
+            <div className="space-y-1 sm:col-span-2">
+              <Label className="text-xs">Summary / Abstract (optional)</Label>
+              <FormattedTextarea
+                rows={2}
+                className="min-h-[56px] text-xs"
+                value={e.summary ?? ""}
+                textAlign={e.textAlign}
+                onChangeTextAlign={(textAlign) =>
+                  updateEntry(index, { textAlign })
+                }
+                onChange={(val) =>
+                  updateEntry(index, { summary: val || undefined })
+                }
+                placeholder="Key findings, impact, or venue note..."
               />
             </div>
           </div>
@@ -1304,13 +1439,20 @@ export function SingleEntryFields({
                 placeholder="2024-05"
               />
             </div>
-            <div className="space-y-1">
-              <Label className="text-xs">Summary</Label>
-              <Input
+            <div className="space-y-1 sm:col-span-2">
+              <Label className="text-xs">Summary (optional)</Label>
+              <FormattedTextarea
+                rows={2}
+                className="min-h-[56px] text-xs"
                 value={e.summary ?? ""}
-                onChange={(ev) =>
-                  updateEntry(index, { summary: ev.target.value || undefined })
+                textAlign={e.textAlign}
+                onChangeTextAlign={(textAlign) =>
+                  updateEntry(index, { textAlign })
                 }
+                onChange={(val) =>
+                  updateEntry(index, { summary: val || undefined })
+                }
+                placeholder="Context or selection note..."
               />
             </div>
           </div>
@@ -1393,6 +1535,10 @@ export function SingleEntryFields({
             </div>
             <BulletsField
               bullets={e.bullets}
+              textAlign={e.textAlign}
+              onChangeTextAlign={(textAlign) =>
+                updateEntry(index, { textAlign })
+              }
               onChange={(bullets) => updateEntry(index, { bullets })}
             />
           </div>
@@ -1463,6 +1609,10 @@ export function SingleEntryFields({
             </div>
             <BulletsField
               bullets={e.bullets}
+              textAlign={e.textAlign}
+              onChangeTextAlign={(textAlign) =>
+                updateEntry(index, { textAlign })
+              }
               onChange={(bullets) => updateEntry(index, { bullets })}
             />
           </div>

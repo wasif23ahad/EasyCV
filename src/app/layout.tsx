@@ -4,10 +4,48 @@ import "@/components/cv/cv-fonts";
 import { Toaster } from "@/components/ui/sonner";
 import "./globals.css";
 
+const siteUrl =
+  process.env.NEXT_PUBLIC_APP_URL ??
+  process.env.BETTER_AUTH_URL ??
+  "https://easycv.app";
+
 export const metadata: Metadata = {
-  title: "EasyCV — Master CV Builder with MCP",
+  metadataBase: new URL(siteUrl),
+  title: {
+    default: "EasyCV — Free ATS Resume Builder & Recruiter-Tested Templates",
+    template: "%s | EasyCV",
+  },
   description:
-    "One Master CV as your single source of truth, clean templates, deterministic ATS checks, and an MCP server for your own AI.",
+    "Build an ATS-friendly resume or academic CV in minutes. Keep one Master CV, tailor clean versions for every role, and export exact PDFs across 18 international templates.",
+  keywords: [
+    "ATS resume builder",
+    "free resume templates",
+    "international CV templates",
+    "academic CV builder",
+    "software engineer resume template",
+    "two column ATS resume",
+    "one page resume builder",
+    "PDF resume maker",
+    "Master CV",
+  ],
+  openGraph: {
+    type: "website",
+    siteName: "EasyCV",
+    title: "EasyCV — Free ATS Resume Builder & Recruiter-Tested Templates",
+    description:
+      "Write your career history once, tailor clean versions for every role, and export exact PDFs across 18 international ATS templates.",
+    url: "/",
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: "EasyCV — Free ATS Resume Builder & Recruiter-Tested Templates",
+    description:
+      "18 international ATS-ready templates, universal text alignment, and exact PDF export — no signup required to try.",
+  },
+  robots: {
+    index: true,
+    follow: true,
+  },
 };
 
 export default function RootLayout({

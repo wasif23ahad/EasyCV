@@ -94,6 +94,11 @@
   }
 }
 
+.font-display {
+  font-family: "Plus Jakarta Sans", "Inter", system-ui, sans-serif;
+  letter-spacing: -0.025em;
+}
+
 .cv-document-root {
   -webkit-print-color-adjust: exact;
   print-color-adjust: exact;
