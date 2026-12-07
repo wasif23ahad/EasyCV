@@ -263,10 +263,12 @@ export function BasicsForm({
   basics,
   onChange,
   onEnablePhoto,
+  hideHeader = false,
 }: {
   basics: CvBasics;
   onChange: (next: CvBasics) => void;
   onEnablePhoto?: () => void;
+  hideHeader?: boolean;
 }) {
   const [linkDragIdx, setLinkDragIdx] = useState<number | null>(null);
   const [photoError, setPhotoError] = useState<string | null>(null);
@@ -338,13 +340,25 @@ export function BasicsForm({
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h2 className="text-base font-semibold">Contact &amp; Basics</h2>
-          <p className="text-xs text-muted-foreground">
-            Header identity, contact links, optional details, and photo.
+      <div
+        className={
+          hideHeader
+            ? "flex flex-wrap items-center justify-between gap-2"
+            : "flex flex-wrap items-center justify-between gap-3"
+        }
+      >
+        {hideHeader ? (
+          <p className="text-xs font-medium text-muted-foreground">
+            Contact links, optional details &amp; profile photo
           </p>
-        </div>
+        ) : (
+          <div>
+            <h2 className="text-base font-semibold">Contact &amp; Basics</h2>
+            <p className="text-xs text-muted-foreground">
+              Header identity, contact links, optional details, and photo.
+            </p>
+          </div>
+        )}
 
         {/* Optional Profile Photo Upload */}
         <div className="flex items-center gap-2">

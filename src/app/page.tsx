@@ -1,4 +1,6 @@
 import Link from "next/link";
+import { EasyCvBrandMark } from "@/components/shell/brand-mark";
+import { LandingTemplateStrip } from "@/components/templates/landing-template-strip";
 import { Button } from "@/components/ui/button";
 import {
   Card,
@@ -11,17 +13,28 @@ import {
 export default function HomePage() {
   return (
     <div className="flex min-h-screen flex-col bg-background">
-      <header className="border-b border-border/80 bg-white/80 backdrop-blur-xs">
-        <div className="mx-auto flex h-16 max-w-5xl items-center justify-between px-6">
-          <Link
-            href="/"
-            className="inline-flex items-center gap-2.5 text-lg font-bold tracking-tight"
-          >
-            <span className="flex size-8 items-center justify-center rounded-xl bg-primary text-xs font-bold text-primary-foreground shadow-xs">
-              CV
-            </span>
-            <span>EasyCV</span>
-          </Link>
+      <header className="border-b border-border/80 bg-white/85 backdrop-blur-xs">
+        <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-4 px-4 sm:px-6">
+          <div className="flex items-center gap-6">
+            <Link
+              href="/"
+              className="inline-flex items-center gap-2.5 text-lg font-bold tracking-tight"
+            >
+              <EasyCvBrandMark className="size-8 rounded-lg" />
+              <span>EasyCV</span>
+            </Link>
+            <nav className="hidden items-center gap-1 sm:flex">
+              <Button variant="ghost" size="sm" className="rounded-xl text-xs" asChild>
+                <Link href="/templates">Templates</Link>
+              </Button>
+              <Button variant="ghost" size="sm" className="rounded-xl text-xs" asChild>
+                <Link href="/onboarding">Guided Setup</Link>
+              </Button>
+              <Button variant="ghost" size="sm" className="rounded-xl text-xs" asChild>
+                <Link href="/try">Try Editor</Link>
+              </Button>
+            </nav>
+          </div>
           <nav className="flex items-center gap-2">
             <Button variant="ghost" className="rounded-xl" asChild>
               <Link href="/sign-in">Sign in</Link>
@@ -33,8 +46,8 @@ export default function HomePage() {
         </div>
       </header>
 
-      <main className="mx-auto flex w-full max-w-5xl flex-1 flex-col justify-center gap-12 px-6 py-16">
-        <section className="max-w-2xl space-y-5">
+      <main className="mx-auto flex w-full max-w-6xl flex-1 flex-col justify-center gap-12 px-4 py-12 sm:px-6 sm:py-16">
+        <section className="max-w-3xl space-y-5">
           <h1 className="text-4xl font-bold tracking-tight text-foreground sm:text-5xl">
             One Master CV. Tailored versions without fabrication.
           </h1>
@@ -53,6 +66,17 @@ export default function HomePage() {
               className="rounded-xl bg-white"
               asChild
             >
+              <Link href="/templates">Browse 18 templates</Link>
+            </Button>
+            <Button
+              size="lg"
+              variant="outline"
+              className="rounded-xl bg-white"
+              asChild
+            >
+              <Link href="/onboarding">Guided profile setup</Link>
+            </Button>
+            <Button size="lg" variant="ghost" className="rounded-xl" asChild>
               <Link href="/sign-up">Get started</Link>
             </Button>
             <Button size="lg" variant="ghost" className="rounded-xl" asChild>
@@ -60,6 +84,8 @@ export default function HomePage() {
             </Button>
           </div>
         </section>
+
+        <LandingTemplateStrip />
 
         <section className="grid gap-4 sm:grid-cols-3">
           <Card className="rounded-2xl border-border/80 bg-white shadow-xs">

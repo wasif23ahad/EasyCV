@@ -23,13 +23,13 @@ This file is the live handoff log shared across all coding agents (**ZAI / ZCode
 
 | Field | Value |
 |---|---|
-| **Last Updated** | `2026-12-07 06:21 +06:00` |
+| **Last Updated** | `2026-12-07 14:58 +06:00` |
 | **Last Active Agent** | Gemini Antigravity (`Gemini 4 Neon`) |
 | **Branch** | `development` |
-| **HEAD Commit** | Bug audit fixes, Master CV template/style persistence & modern shadcn/ui upgrade (see `git log -n 1`) |
+| **HEAD Commit** | UI/UX audit fixes (14 defects), public 18-template live gallery (/templates), and guided profile onboarding (/onboarding) (see `git log -n 1`) |
 | **Uncommitted Changes** | None (working tree clean after commit/push) |
-| **Active Milestone** | **All v1 Milestones (0–9), Dynamic CV Studio, and Project-Wide Bug Audit & UI Modernization are `done` and verified live against Docker PostgreSQL** |
-| **Verification Status** | `npm run check` (`tsc` + `eslint` + 37 test files / 145 Vitest tests): PASS; `npm run build`: PASS; `npm run test:e2e`: **28/28 PASS (0 skipped)**; Drizzle `0001_keen_thor.sql` applied & live Docker (`http://localhost:3000`) visually verified |
+| **Active Milestone** | **All v1 Milestones (0–9), Dynamic CV Studio, UI/UX Audit Remediation, Public Template Showcase, and Guided Profile Onboarding are `done` and verified live against Docker PostgreSQL** |
+| **Verification Status** | `npm run check` (`tsc` + `eslint` + 40 test files / 156 Vitest tests): PASS; `npm run build`: PASS; `npm run test:e2e`: **30/30 PASS (0 skipped)**; Live 19-route Playwright visual & hydration probe (`1440px`, `1280px`, `390px`): **0 React `#418` hydration errors, 0 console/page errors, 0px horizontal overflow** |
 
 ---
 
@@ -70,6 +70,26 @@ This file is the live handoff log shared across all coding agents (**ZAI / ZCode
 ---
 
 ## Session Log (Newest First)
+
+### 2026-12-07 14:58 +06:00 — Antigravity (`Gemini 4 Neon`)
+
+- **Branch / HEAD:** `development` @ UI/UX audit fixes, public `/templates` live gallery & `/onboarding` guided setup commit (pushed to `origin/development`)
+- **Completed:**
+  - **14 Live-Verified UI/UX & Hydration Bug Fixes:**
+    - Eliminated all React `#418` hydration errors: created pure UTC formatters (`src/lib/format-date.ts` + `format-date.test.ts`) replacing `.toLocaleDateString()` / `.toLocaleString()` across `/dashboard`, `/cover-letters`, `/import`, `/jobs`, and `/settings/mcp`; extracted `ScaledCvThumbnail` (`src/components/cv/scaled-cv-thumbnail.tsx`) and replaced nested `<a>`-in-`<a>` links in `ResumeThumbnailCard` and `LandingTemplateStrip` with stretched overlay `<Link>` elements.
+    - Fixed right-edge modal clipping in `DialogContent` (`min-w-0 overflow-x-hidden [&>*]:min-w-0`) and `PickFromMasterDialog`.
+    - Fixed unscrollable left-edge preview clipping and dead vertical voids in `CvPaginatedPreview` and `CoverLetterBuilder` via layout-exact scaled page frames (`transformOrigin: "top left"` + `mx-auto`), and moved Cover Letter `View final PDF` into the Live Preview header bar.
+    - Fixed crushed `1280px` Kanban columns on `/jobs` by moving `job-detail-panel` into a non-modal right-hand shadcn `<Sheet>` (`showOverlay={false}` on `sheet.tsx`), grouping `Board | Table` alongside Search/Status, and switching mobile KPI stats to a compact 2×2 grid.
+    - Polished design tokens (`--radius: 0.625rem`, crisp `bg-card` white `Input`/`Textarea`/outline `Button` with `h-9` alignment) and extracted `<EasyCvBrandMark />` (`src/components/shell/brand-mark.tsx`) across public, auth, and app pages.
+    - Upgraded Studio & Design UX: relocated overlapping bottom Undo/Redo pills into the top toolbar on Resume Studio and Cover Letter Builder, added mobile `Preview` tab + auto-`Fit` (`0.42`) zoom + 2-row compact mobile bar, hid duplicate `Contact & Basics` heading inside expanded Personal Details card, added Sonner Undo toasts on section/entry delete, fixed misleading default `Date format` & `"mix"` column mode (`keystone-grid`) in `DesignPanel`, and curated inline templates to 6 featured picks + `"Show all 18 templates"` toggle.
+  - **Pre-Sign-In Live Template Gallery & Guided Profile Onboarding (Zero AI, Clean-Room):**
+    - Created 5 clean-room realistic multi-section sample CV personas + `createGuidedStarterDocument()` (`src/lib/cv/sample-profiles.ts` + `sample-profiles.test.ts`) and deterministic template/regional format recommendation engine (`src/lib/cv/recommend.ts` + `recommend.test.ts`).
+    - Built public pre-sign-in `/templates` gallery (`src/app/templates/page.tsx`, `src/components/templates/template-gallery-client.tsx`) rendering all 18 live populated CVs with a 5-persona switcher, ATS/layout filters, search, full-size live Preview modal, and smart handoff (`/try?template=<id>` for guests; safe Master CV apply vs new version chooser for signed-in users), plus added a featured live template strip on Landing `/` (`src/components/templates/landing-template-strip.tsx`).
+    - Built 4-step Guided Profile Onboarding wizard (`/onboarding`, `src/components/onboarding/profile-wizard.tsx`) asking Resume Track, Experience Stage, Target Field, Target Country/Region, Layout/ATS Preference, and Content Highlights → displaying Top 3 suggested templates with plain-English reasons, auto-configured regional defaults (`US Letter` vs `A4`, photo etiquette, starter section order), and an expandable live 18-template non-binding grid; wired into Landing `/`, `/templates`, `/try?template=...`, and `/dashboard` empty Master CV card.
+  - **Tests & Live Verification:** Added unit tests (`format-date.test.ts`, `recommend.test.ts`, `sample-profiles.test.ts`) and Playwright E2E spec (`tests/e2e/templates-onboarding.spec.ts`), rebuilt Docker `easycv-app-1`, and verified all 19 routes/viewports live on `http://localhost:3000`.
+- **Uncommitted:** None after commit/push.
+- **Checks run:** `npm run check`: pass (`40/40` files, `156/156` tests); `npm run build`: pass; `npm run test:e2e`: **30/30 passed (0 skipped)**; live Playwright hydration & visual audit across `1440px`, `1280px`, `390px`: **0 errors, 0px overflow, visually verified**.
+- **Stopped at:** Live on `http://localhost:3000` and pushed to `origin/development`; ready for review or merge to `main`.
 
 ### 2026-12-07 06:21 +06:00 — Antigravity (`Gemini 4 Neon`)
 

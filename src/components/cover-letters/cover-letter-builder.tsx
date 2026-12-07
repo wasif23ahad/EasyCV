@@ -7,6 +7,7 @@ import { toast } from "sonner";
 import {
   AlertTriangle,
   Check,
+  Eye,
   FileDown,
   FileText,
   LayoutGrid,
@@ -18,6 +19,7 @@ import {
   UserCheck,
 } from "lucide-react";
 import { CoverLetterRenderer } from "@/components/cv/cover-letter-renderer";
+import { getPageDimensions } from "@/components/cv/cv-theme";
 import { DesignPanel } from "@/components/editor/design-panel";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -33,7 +35,10 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
-import { getTemplateOrDefault } from "@/lib/cv/templates";
+import {
+  getTemplateOrDefault,
+  resolveTemplateStyle,
+} from "@/lib/cv/templates";
 import { cn } from "@/lib/utils";
 import type { CoverLetterContent } from "@/lib/cv/cover-letter";
 import {
@@ -95,8 +100,16 @@ export function CoverLetterBuilder({
     }),
   );
 
-  const [activeTab, setActiveTab] = useState<"content" | "design">("content");
+  const [activeTab, setActiveTab] = useState<"content" | "design" | "preview">(
+    "content",
+  );
   const [previewScale, setPreviewScale] = useState<number>(0.68);
+
+  useEffect(() => {
+    if (typeof window !== "undefined" && window.innerWidth < 640) {
+      setPreviewScale(0.42);
+    }
+  }, []);
   const [revision, setRevision] = useState<number>(initialRevision);
   const [saveStatus, setSaveStatus] = useState<SaveStatus>("idle");
   const [saveError, setSaveError] = useState<string | null>(null);
@@ -401,17 +414,77 @@ export function CoverLetterBuilder({
               <Palette className="size-3.5" />
               Design
             </Button>
+            <Button
+              type="button"
+              size="sm"
+              variant="ghost"
+              className={cn(
+                "h-9 rounded-xl px-3.5 text-xs font-medium transition-all lg:hidden",
+                activeTab === "preview"
+                  ? "bg-[var(--studio-accent-soft)] font-semibold text-[var(--studio-accent)] ring-1 ring-[var(--studio-accent)]/25 hover:bg-[var(--studio-accent-soft)] hover:text-[var(--studio-accent)]"
+                  : "text-foreground/80 hover:bg-muted/70",
+              )}
+              onClick={() => setActiveTab("preview")}
+            >
+              <Eye className="size-3.5" />
+              Preview
+            </Button>
           </div>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
+          <div className="inline-flex items-center rounded-xl border border-border/80 bg-white p-0.5 shadow-2xs">
+            <Button
+              type="button"
+              size="icon"
+              variant="ghost"
+              className="size-8 rounded-lg"
+              disabled={!canUndo}
+              aria-label="Undo"
+              title="Undo (Ctrl+Z)"
+              onClick={() => {
+                setHistory((prev) => {
+                  if (prev.past.length === 0) return prev;
+                  const undone = undoHistory(prev);
+                  latestSnapshotRef.current = undone.present;
+                  changeSeqRef.current += 1;
+                  setSaveStatus("dirty");
+                  return undone;
+                });
+              }}
+            >
+              <Undo2 className="size-3.5" />
+            </Button>
+            <Button
+              type="button"
+              size="icon"
+              variant="ghost"
+              className="size-8 rounded-lg"
+              disabled={!canRedo}
+              aria-label="Redo"
+              title="Redo (Ctrl+Shift+Z)"
+              onClick={() => {
+                setHistory((prev) => {
+                  if (prev.future.length === 0) return prev;
+                  const redone = redoHistory(prev);
+                  latestSnapshotRef.current = redone.present;
+                  changeSeqRef.current += 1;
+                  setSaveStatus("dirty");
+                  return redone;
+                });
+              }}
+            >
+              <Redo2 className="size-3.5" />
+            </Button>
+          </div>
+
           <Input
             aria-label="Cover letter title"
             value={current.title}
             onChange={(e) =>
               commitChange((prev) => ({ ...prev, title: e.target.value }))
             }
-            className="h-9 w-52 rounded-xl border-border/80 bg-muted/40 text-xs font-semibold sm:w-60"
+            className="h-9 w-44 rounded-xl border-border/80 bg-white text-xs font-semibold sm:w-56"
           />
           {origin === "ai" ? (
             <Badge className="rounded-full bg-indigo-100 text-indigo-800 hover:bg-indigo-100">
@@ -451,16 +524,6 @@ export function CoverLetterBuilder({
           >
             <Save className="size-3.5" />
             Save
-          </Button>
-          <Button size="sm" variant="outline" className="h-9 rounded-xl" asChild>
-            <a
-              href={pdfInlineHref}
-              target="_blank"
-              rel="noopener noreferrer"
-              onClick={(e) => void flushBeforePdfAction(e, pdfInlineHref, true)}
-            >
-              View final PDF
-            </a>
           </Button>
           <Button size="sm" className="h-9 rounded-xl px-4 font-semibold" asChild>
             <a
@@ -523,7 +586,12 @@ export function CoverLetterBuilder({
       {/* Two-Pane Builder + Live Preview */}
       <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,0.95fr)_minmax(420px,1.05fr)]">
         {/* Left: Content or Design Panel */}
-        <div className="relative flex min-w-0 flex-col gap-4 pb-14">
+        <div
+          className={cn(
+            "relative flex min-w-0 flex-col gap-4 pb-6",
+            activeTab === "preview" && "hidden lg:flex",
+          )}
+        >
           {activeTab === "design" ? (
             <DesignPanel
               templateId={current.templateId}
@@ -812,97 +880,97 @@ export function CoverLetterBuilder({
               </div>
             </Card>
           )}
-
-          {/* Floating Bottom Undo / Redo Pill */}
-          <div className="sticky bottom-4 z-20 mx-auto mt-1 flex w-fit items-center gap-1 rounded-full border border-border/80 bg-white/95 p-1 shadow-md backdrop-blur-xs">
-            <Button
-              type="button"
-              size="icon"
-              variant="ghost"
-              className="size-8 rounded-full"
-              disabled={!canUndo}
-              aria-label="Undo"
-              onClick={() => {
-                setHistory((prev) => {
-                  if (prev.past.length === 0) return prev;
-                  const undone = undoHistory(prev);
-                  latestSnapshotRef.current = undone.present;
-                  changeSeqRef.current += 1;
-                  setSaveStatus("dirty");
-                  return undone;
-                });
-              }}
-            >
-              <Undo2 className="size-4" />
-            </Button>
-            <div className="h-4 w-px bg-border" aria-hidden="true" />
-            <Button
-              type="button"
-              size="icon"
-              variant="ghost"
-              className="size-8 rounded-full"
-              disabled={!canRedo}
-              aria-label="Redo"
-              onClick={() => {
-                setHistory((prev) => {
-                  if (prev.future.length === 0) return prev;
-                  const redone = redoHistory(prev);
-                  latestSnapshotRef.current = redone.present;
-                  changeSeqRef.current += 1;
-                  setSaveStatus("dirty");
-                  return redone;
-                });
-              }}
-            >
-              <Redo2 className="size-4" />
-            </Button>
-          </div>
         </div>
 
         {/* Right: Live Sheet Preview */}
-        <section className="flex flex-col overflow-hidden rounded-2xl border border-border/70 bg-muted/45 lg:sticky lg:top-4 lg:max-h-[calc(100vh-5.5rem)]">
-          <div className="flex items-center justify-between border-b border-border/70 bg-white/85 px-4 py-2 text-xs backdrop-blur-xs">
+        <section
+          className={cn(
+            "flex flex-col overflow-hidden rounded-2xl border border-border/70 bg-muted/45 lg:sticky lg:top-4 lg:max-h-[calc(100vh-5.5rem)]",
+            activeTab !== "preview" && "hidden lg:flex",
+          )}
+        >
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border/70 bg-white/85 px-4 py-2 text-xs backdrop-blur-xs">
             <span className="font-semibold text-foreground/80">
               Live Preview
             </span>
-            <div className="flex items-center gap-1">
-              {[0.55, 0.68, 0.82, 1].map((z) => (
+            <div className="flex items-center gap-2">
+              <div className="flex items-center gap-1">
                 <button
-                  key={z}
                   type="button"
-                  onClick={() => setPreviewScale(z)}
+                  onClick={() => setPreviewScale(0.42)}
                   className={cn(
-                    "rounded-lg px-2 py-1 text-[11px] font-medium transition-colors",
-                    previewScale === z
+                    "rounded-lg px-2 py-1 text-[11px] font-medium transition-colors sm:hidden",
+                    previewScale === 0.42
                       ? "bg-primary text-primary-foreground"
                       : "text-muted-foreground hover:bg-muted hover:text-foreground",
                   )}
                 >
-                  {Math.round(z * 100)}%
+                  Fit
                 </button>
-              ))}
+                {[0.55, 0.68, 0.82, 1].map((z) => (
+                  <button
+                    key={z}
+                    type="button"
+                    onClick={() => setPreviewScale(z)}
+                    className={cn(
+                      "rounded-lg px-2 py-1 text-[11px] font-medium transition-colors",
+                      previewScale === z
+                        ? "bg-primary text-primary-foreground"
+                        : "text-muted-foreground hover:bg-muted hover:text-foreground",
+                    )}
+                  >
+                    {Math.round(z * 100)}%
+                  </button>
+                ))}
+              </div>
+              <a
+                href={pdfInlineHref}
+                target="_blank"
+                rel="noopener noreferrer"
+                onClick={(e) => void flushBeforePdfAction(e, pdfInlineHref, true)}
+                className="rounded-md border border-slate-300 bg-white px-2.5 py-1 text-xs font-medium text-slate-800 shadow-2xs hover:bg-slate-50"
+              >
+                View final PDF
+              </a>
             </div>
           </div>
 
           <div className="flex-1 overflow-auto p-4">
-            <div
-              className="flex justify-center"
-              style={
-                previewScale !== 1
-                  ? {
-                      transform: `scale(${previewScale})`,
-                      transformOrigin: "top center",
+            {(() => {
+              const resolvedStyle = resolveTemplateStyle(
+                current.templateId,
+                current.styleOverrides,
+              );
+              const dims = getPageDimensions(resolvedStyle.pageSize);
+              return (
+                <div
+                  className="relative mx-auto shrink-0"
+                  style={{
+                    width: `${Math.round(dims.widthPx * previewScale)}px`,
+                    minHeight: `${Math.round(dims.heightPx * previewScale)}px`,
+                  }}
+                >
+                  <div
+                    style={
+                      previewScale !== 1
+                        ? {
+                            width: `${dims.widthPx}px`,
+                            transform: `scale(${previewScale})`,
+                            transformOrigin: "top left",
+                          }
+                        : { width: `${dims.widthPx}px` }
                     }
-                  : undefined
-              }
-            >
-              <CoverLetterRenderer
-                content={current.content}
-                templateId={current.templateId}
-                styleOverrides={current.styleOverrides}
-                mode="sheet"
-              />
-            </div>
+                  >
+                    <CoverLetterRenderer
+                      content={current.content}
+                      templateId={current.templateId}
+                      styleOverrides={current.styleOverrides}
+                      mode="sheet"
+                    />
+                  </div>
+                </div>
+              );
+            })()}
           </div>
         </section>
       </div>

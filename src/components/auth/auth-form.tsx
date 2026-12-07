@@ -3,6 +3,7 @@
 import { useEffect, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { EasyCvBrandMark } from "@/components/shell/brand-mark";
 import { signIn, signUp } from "@/lib/auth/client";
 import {
   clearGuestDraft,
@@ -99,14 +100,12 @@ export function AuthForm({ mode }: AuthFormProps) {
     <div className="flex min-h-screen items-center justify-center bg-background px-4 py-12">
       <Card className="w-full max-w-md rounded-2xl border-border/80 bg-white shadow-sm">
         <CardHeader className="space-y-1.5">
-          <div className="mb-1 flex items-center gap-2">
-            <span className="flex size-7 items-center justify-center rounded-lg bg-primary text-[11px] font-bold text-primary-foreground">
-              CV
-            </span>
+          <Link href="/" className="mb-1 inline-flex items-center gap-2">
+            <EasyCvBrandMark className="size-8 rounded-lg" />
             <span className="text-sm font-bold tracking-tight text-foreground">
               EasyCV
             </span>
-          </div>
+          </Link>
           <CardTitle className="text-2xl">
             {isSignUp ? "Create your EasyCV account" : "Sign in to EasyCV"}
           </CardTitle>

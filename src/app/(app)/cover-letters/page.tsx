@@ -19,6 +19,7 @@ import {
 } from "@/components/ui/card";
 import { normalizeCoverLetterContent } from "@/lib/cv/cover-letter";
 import { getTemplateOrDefault } from "@/lib/cv/templates";
+import { formatDisplayDate } from "@/lib/format-date";
 import { listCoverLetters, listCvVersions } from "@/lib/mcp/queries";
 
 export const dynamic = "force-dynamic";
@@ -118,7 +119,7 @@ export default async function CoverLettersPage() {
                     templateName,
                     linkedTitle ? `CV: ${linkedTitle}` : null,
                     `Rev ${letter.revision}`,
-                    letter.updatedAt.toLocaleDateString(),
+                    formatDisplayDate(letter.updatedAt),
                   ]
                     .filter(Boolean)
                     .join(" · ")}

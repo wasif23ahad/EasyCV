@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useState } from "react";
 import Link from "next/link";
 import {
   AlertTriangle,
@@ -14,7 +14,7 @@ import {
 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { CvDocumentRenderer } from "@/components/cv/cv-document-renderer";
+import { ScaledCvThumbnail } from "@/components/cv/scaled-cv-thumbnail";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -44,69 +44,7 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import type { CvDocument, CvStyleOverrides } from "@/lib/cv/schema";
-import { getTemplateOrDefault } from "@/lib/cv/templates";
 import { cn } from "@/lib/utils";
-
-const A4_WIDTH_PX = 793.7;
-const LETTER_WIDTH_PX = 816;
-
-function ScaledCvPaper({
-  document,
-  templateId,
-  styleOverrides,
-}: {
-  document: CvDocument;
-  templateId?: string | null;
-  styleOverrides?: CvStyleOverrides | null;
-}) {
-  const containerRef = useRef<HTMLDivElement>(null);
-  const pageSize =
-    styleOverrides?.pageSize ??
-    getTemplateOrDefault(templateId).defaultStyle.pageSize;
-  const sheetWidthPx = pageSize === "Letter" ? LETTER_WIDTH_PX : A4_WIDTH_PX;
-  const [scale, setScale] = useState<number>(0.33);
-
-  useEffect(() => {
-    const el = containerRef.current;
-    if (!el) return;
-
-    const update = () => {
-      const width = el.clientWidth;
-      if (width > 0) {
-        setScale(width / sheetWidthPx);
-      }
-    };
-
-    update();
-    if (typeof ResizeObserver === "undefined") return;
-    const observer = new ResizeObserver(update);
-    observer.observe(el);
-    return () => observer.disconnect();
-  }, [sheetWidthPx]);
-
-  return (
-    <div
-      ref={containerRef}
-      className="relative aspect-[210/297] w-full overflow-hidden rounded-xl bg-white shadow-sm ring-1 ring-black/[0.07] transition-all duration-200 group-hover:-translate-y-0.5 group-hover:shadow-md"
-    >
-      <div
-        className="pointer-events-none origin-top-left select-none"
-        style={{
-          width: `${sheetWidthPx}px`,
-          transform: `scale(${scale})`,
-        }}
-      >
-        <CvDocumentRenderer
-          document={document}
-          templateId={templateId}
-          styleOverrides={styleOverrides}
-          mode="sheet"
-        />
-      </div>
-      <div className="pointer-events-none absolute inset-x-0 bottom-0 h-8 bg-gradient-to-t from-white/90 to-transparent" />
-    </div>
-  );
-}
 
 export interface ResumeThumbnailCardProps {
   href: string;
@@ -227,17 +165,19 @@ export function ResumeThumbnailCard({
         busy && "pointer-events-none opacity-60",
       )}
     >
-      <Link
-        href={href}
-        aria-label={`Open ${title}`}
-        className="relative block rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-      >
-        <ScaledCvPaper
+      <div className="relative rounded-xl">
+        <ScaledCvThumbnail
           document={document}
           templateId={templateId}
           styleOverrides={styleOverrides}
+          className="transition-all duration-200 group-hover:-translate-y-0.5 group-hover:shadow-md"
         />
-      </Link>
+        <Link
+          href={href}
+          aria-label={`Open ${title}`}
+          className="absolute inset-0 z-10 rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        />
+      </div>
 
       <div className="flex items-start justify-between gap-2 px-0.5">
         <div className="min-w-0 flex-1 space-y-1.5">

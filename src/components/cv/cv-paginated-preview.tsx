@@ -33,6 +33,68 @@ interface AtomicBlock {
   node: ReactNode;
 }
 
+function ScaledPreviewPageFrame({
+  widthPx,
+  minHeightPx,
+  scale,
+  children,
+}: {
+  widthPx: number;
+  minHeightPx: number;
+  scale: number;
+  children: ReactNode;
+}) {
+  const innerRef = useRef<HTMLDivElement | null>(null);
+  const [measuredHeightPx, setMeasuredHeightPx] = useState<number>(minHeightPx);
+
+  useEffect(() => {
+    const el = innerRef.current;
+    if (!el) return;
+
+    const syncHeight = () => {
+      const nextHeight = Math.max(minHeightPx, el.offsetHeight || minHeightPx);
+      setMeasuredHeightPx((prev) =>
+        Math.abs(prev - nextHeight) > 0.5 ? nextHeight : prev,
+      );
+    };
+
+    syncHeight();
+    if (typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(syncHeight);
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [minHeightPx]);
+
+  const effectiveHeightPx = Math.max(minHeightPx, measuredHeightPx);
+  const outerWidth = Math.round(widthPx * scale);
+  const outerHeight = Math.round(effectiveHeightPx * scale);
+
+  return (
+    <div
+      className="relative mx-auto shrink-0"
+      style={{
+        width: `${outerWidth}px`,
+        height: `${outerHeight}px`,
+      }}
+    >
+      <div
+        ref={innerRef}
+        style={
+          scale !== 1
+            ? {
+                width: `${widthPx}px`,
+                transform: `scale(${scale})`,
+                transformOrigin: "top left",
+              }
+            : { width: `${widthPx}px` }
+        }
+      >
+        {children}
+      </div>
+    </div>
+  );
+}
+
 function buildSectionAtomicBlocks(
   sections: readonly CvSection[],
   style: TemplateDefaultStyle,
@@ -314,8 +376,8 @@ export function CvPaginatedPreview({
   );
 
   return (
-    <div className="cv-paginated-preview flex flex-col items-center gap-6">
-      <div className="flex w-full max-w-4xl items-center justify-between px-2 text-xs text-slate-600">
+    <div className="cv-paginated-preview flex w-full flex-col gap-5">
+      <div className="mx-auto flex w-full max-w-4xl items-center justify-between gap-2 px-2 text-xs text-slate-600">
         <span>
           {style.pageSize} · {pages.length}{" "}
           {pages.length === 1 ? "page" : "pages"} · {preset.name}
@@ -433,30 +495,25 @@ export function CvPaginatedPreview({
         ) : null}
       </div>
 
-      {/* Visible discrete page frames */}
-      <div
-        className="flex flex-col items-center gap-6"
-        style={
-          scale !== 1
-            ? {
-                transform: `scale(${scale})`,
-                transformOrigin: "top center",
-              }
-            : undefined
-        }
-      >
+      {/* Visible discrete page frames with exact scaled layout dimensions */}
+      <div className="flex w-full flex-col gap-5 overflow-x-auto pb-2">
         {pages.map((page, pageIndex) => (
-          <div
+          <ScaledPreviewPageFrame
             key={pageIndex}
-            data-cv-preview-page={pageIndex + 1}
-            className="relative flex flex-col justify-between border border-slate-200 bg-white shadow-md"
-            style={{
-              ...cssVars,
-              width: `${dimensions.widthPx}px`,
-              minHeight: `${dimensions.heightPx}px`,
-              padding: `${style.marginVerticalMm}mm ${style.marginHorizontalMm}mm`,
-            }}
+            widthPx={dimensions.widthPx}
+            minHeightPx={dimensions.heightPx}
+            scale={scale}
           >
+            <div
+              data-cv-preview-page={pageIndex + 1}
+              className="relative flex flex-col justify-between border border-slate-200 bg-white shadow-md"
+              style={{
+                ...cssVars,
+                width: `${dimensions.widthPx}px`,
+                minHeight: `${dimensions.heightPx}px`,
+                padding: `${style.marginVerticalMm}mm ${style.marginHorizontalMm}mm`,
+              }}
+            >
             <div className="flex-1">
               {preset.layout === "classic"
                 ? renderBlockStack(page.main)
@@ -570,7 +627,8 @@ export function CvPaginatedPreview({
                 </footer>
               );
             })()}
-          </div>
+            </div>
+          </ScaledPreviewPageFrame>
         ))}
       </div>
     </div>

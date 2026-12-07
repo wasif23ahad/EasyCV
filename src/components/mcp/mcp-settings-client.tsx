@@ -26,6 +26,7 @@ import {
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { formatDisplayDateTime } from "@/lib/format-date";
 import {
   Select,
   SelectContent,
@@ -453,7 +454,7 @@ export function McpSettingsClient({
                         </td>
                         <td className="py-3 pr-4 text-xs text-muted-foreground">
                           {item.lastUsedAt
-                            ? new Date(item.lastUsedAt).toLocaleString()
+                            ? formatDisplayDateTime(item.lastUsedAt)
                             : "Never"}
                         </td>
                         <td className="py-3 pr-4 text-xs">
@@ -639,7 +640,7 @@ export function McpSettingsClient({
                   {logs.map((row) => (
                     <tr key={row.id}>
                       <td className="whitespace-nowrap py-2.5 pr-4 text-xs text-muted-foreground">
-                        {new Date(row.createdAt).toLocaleString()}
+                        {formatDisplayDateTime(row.createdAt)}
                       </td>
                       <td className="py-2.5 pr-4 font-mono text-xs font-medium">
                         {row.toolName}

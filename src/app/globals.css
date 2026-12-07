@@ -62,7 +62,7 @@
   --studio-accent: hsl(338 82% 52%);
   --studio-accent-foreground: hsl(0 0% 100%);
   --studio-accent-soft: hsl(338 90% 96%);
-  --radius: 0.75rem;
+  --radius: 0.625rem;
 
   /* Warm editorial sidebar rail (shadcn/ui Sidebar tokens) */
   --sidebar: hsl(36 18% 91%);

@@ -350,6 +350,15 @@ function layoutGroupFromPrimitive(layout: LayoutPrimitive): "one" | "two" | "mix
   return "two";
 }
 
+const FEATURED_TEMPLATE_IDS = [
+  "classic-clean",
+  "classic-academic",
+  "oxford-banner",
+  "keystone-grid",
+  "harbor-rail",
+  "studio-rail",
+] as const;
+
 function filterTemplates(
   templates: readonly CvTemplatePreset[],
   filter: LayoutFilter,
@@ -384,6 +393,7 @@ export function DesignPanel({
 
   const [activeAnchor, setActiveAnchor] = useState<AnchorId>("document");
   const [layoutFilter, setLayoutFilter] = useState<LayoutFilter>("all");
+  const [showAllInlineTemplates, setShowAllInlineTemplates] = useState(false);
   const [modalFilter, setModalFilter] = useState<LayoutFilter>("all");
   const [browseOpen, setBrowseOpen] = useState(false);
   const [entryAdvOpen, setEntryAdvOpen] = useState(false);
@@ -424,7 +434,21 @@ export function DesignPanel({
     return () => observer.disconnect();
   }, []);
 
-  const visibleTemplates = filterTemplates(templates, layoutFilter);
+  const filteredInlineTemplates = filterTemplates(templates, layoutFilter);
+  const visibleTemplates = (() => {
+    if (layoutFilter !== "all" || showAllInlineTemplates) {
+      return filteredInlineTemplates;
+    }
+    const featured = FEATURED_TEMPLATE_IDS.map((id) =>
+      templates.find((t) => t.id === id),
+    ).filter((t): t is CvTemplatePreset => Boolean(t));
+    if (featured.some((t) => t.id === activePreset.id)) {
+      return featured;
+    }
+    return [activePreset, ...featured.slice(0, 5)];
+  })();
+  const canExpandInlineTemplates =
+    layoutFilter === "all" && filteredInlineTemplates.length > visibleTemplates.length;
   const modalTemplates = filterTemplates(templates, modalFilter);
 
   function updateOverride<K extends keyof CvStyleOverrides>(
@@ -466,12 +490,15 @@ export function DesignPanel({
     ) {
       onChangeTemplate("harbor-rail");
     } else if (mode === "mix" && activePreset.layout !== "header-two-column") {
-      onChangeTemplate("executive-split");
+      onChangeTemplate("keystone-grid");
     }
   }
 
   const currentColumnMode = layoutGroupFromPrimitive(activePreset.layout);
   const activeEntryStyle: EntryStyle = resolved.entryStyle ?? "inline";
+  const effectiveDateFormat: CvDateFormat =
+    resolved.dateFormat ??
+    (activeEntryStyle === "academic" ? "MMM YYYY" : "YYYY-MM");
   const activeHeadingCase: HeadingCase =
     resolved.headingCase ??
     (resolved.headingStyle === "underline" ||
@@ -571,7 +598,7 @@ export function DesignPanel({
                     Date format
                   </Label>
                   <Select
-                    value={resolved.dateFormat ?? "MMM YYYY"}
+                    value={effectiveDateFormat}
                     onValueChange={(value) =>
                       updateOverride("dateFormat", value as CvDateFormat)
                     }
@@ -711,6 +738,23 @@ export function DesignPanel({
                   );
                 })}
               </div>
+
+              {layoutFilter === "all" &&
+              (canExpandInlineTemplates || showAllInlineTemplates) ? (
+                <div className="flex justify-center pt-1">
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="ghost"
+                    className="h-8 rounded-xl text-xs text-muted-foreground hover:text-foreground"
+                    onClick={() => setShowAllInlineTemplates((prev) => !prev)}
+                  >
+                    {showAllInlineTemplates
+                      ? "Show featured templates (6)"
+                      : `Show all ${templates.length} templates`}
+                  </Button>
+                </div>
+              ) : null}
             </CardContent>
           </Card>
         </div>

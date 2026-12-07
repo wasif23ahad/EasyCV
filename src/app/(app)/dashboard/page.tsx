@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { headers } from "next/headers";
-import { FileUp, KeyRound, PenLine } from "lucide-react";
+import { Compass, FileUp, KeyRound, LayoutTemplate, PenLine } from "lucide-react";
 import { auth } from "@/lib/auth";
 import {
   DashboardGalleryClient,
@@ -20,6 +20,7 @@ import {
   type CvStyleOverrides,
 } from "@/lib/cv/schema";
 import { getTemplateOrDefault } from "@/lib/cv/templates";
+import { formatDisplayDate } from "@/lib/format-date";
 import {
   getAccountSummary,
   getMasterCvSnapshot,
@@ -105,7 +106,7 @@ export default async function DashboardPage() {
             masterPreset.name,
             `Rev ${masterCv.revision}`,
             masterCv.updatedAt
-              ? `Updated ${masterCv.updatedAt.toLocaleDateString()}`
+              ? `Updated ${formatDisplayDate(masterCv.updatedAt)}`
               : null,
           ]
             .filter(Boolean)
@@ -119,7 +120,7 @@ export default async function DashboardPage() {
           styleOverrides: masterStyleOverrides,
           revision: masterCv.revision,
           updatedLabel: masterCv.updatedAt
-            ? masterCv.updatedAt.toLocaleDateString()
+            ? formatDisplayDate(masterCv.updatedAt)
             : "—",
           badgeKind: "master",
           sectionPills: masterCv.document.sections.map((section) => ({
@@ -162,14 +163,14 @@ export default async function DashboardPage() {
       metaLine: [
         preset.name,
         `Rev ${version.revision}`,
-        `Updated ${version.updatedAt.toLocaleDateString()}`,
+        `Updated ${formatDisplayDate(version.updatedAt)}`,
       ].join(" · "),
       document: parsedDoc.data,
       templateId: version.templateId,
       templateName: preset.name,
       pageSize: styleOverrides?.pageSize ?? preset.defaultStyle.pageSize,
       revision: version.revision,
-      updatedLabel: version.updatedAt.toLocaleDateString(),
+      updatedLabel: formatDisplayDate(version.updatedAt),
       styleOverrides,
       badgeKind: version.origin === "ai" ? "ai" : "manual",
       warningCount,
@@ -200,6 +201,18 @@ export default async function DashboardPage() {
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
+          <Button variant="outline" className="rounded-xl bg-white/80" asChild>
+            <Link href="/templates">
+              <LayoutTemplate className="mr-2 size-4" />
+              Templates
+            </Link>
+          </Button>
+          <Button variant="outline" className="rounded-xl bg-white/80" asChild>
+            <Link href="/onboarding">
+              <Compass className="mr-2 size-4" />
+              Guided Setup
+            </Link>
+          </Button>
           <Button variant="outline" className="rounded-xl bg-white/80" asChild>
             <Link href="/import">
               <FileUp className="mr-2 size-4" />

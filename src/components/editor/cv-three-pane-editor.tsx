@@ -142,6 +142,8 @@ export interface CvThreePaneEditorProps {
   initialTitle?: string;
   initialDocument?: CvDocument;
   initialTemplateId?: string;
+  /** When explicitly passed via query param (e.g. /try?template=...), overrides stored guest templateId on mount. */
+  overrideTemplateId?: string;
   initialStyleOverrides?: CvStyleOverrides;
   initialRevision?: number;
   masterDocument?: CvDocument;
@@ -194,6 +196,7 @@ export function CvThreePaneEditor({
   initialTitle = "Master CV",
   initialDocument,
   initialTemplateId = DEFAULT_TEMPLATE_ID,
+  overrideTemplateId,
   initialStyleOverrides,
   initialRevision = 0,
   masterDocument,
@@ -214,9 +217,9 @@ export function CvThreePaneEditor({
     }),
   );
 
-  const [activeTab, setActiveTab] = useState<"content" | "design" | "diff">(
-    "content",
-  );
+  const [activeTab, setActiveTab] = useState<
+    "content" | "design" | "diff" | "preview"
+  >("content");
   const [basicsExpanded, setBasicsExpanded] = useState<boolean>(true);
   const [expandedSectionId, setExpandedSectionId] = useState<string | null>(
     null,
@@ -231,6 +234,12 @@ export function CvThreePaneEditor({
   >(undefined);
 
   const [previewScale, setPreviewScale] = useState<number>(0.68);
+
+  useEffect(() => {
+    if (typeof window !== "undefined" && window.innerWidth < 640) {
+      setPreviewScale(0.42);
+    }
+  }, []);
   const [sectionDragIndex, setSectionDragIndex] = useState<number | null>(null);
   const [entryDrag, setEntryDrag] = useState<{
     sectionId: string;
@@ -273,24 +282,32 @@ export function CvThreePaneEditor({
     hydratedGuestRef.current = true;
     const stored = loadGuestDraft();
     if (stored) {
+      const nextTemplateId = overrideTemplateId ?? stored.templateId;
       setHistory(
         createHistoryState({
           title: "Guest Draft",
           document: stored.document,
-          templateId: stored.templateId,
+          templateId: nextTemplateId,
           styleOverrides: stored.styleOverrides,
         }),
       );
+      if (overrideTemplateId && overrideTemplateId !== stored.templateId) {
+        saveGuestDraft({
+          document: stored.document,
+          templateId: nextTemplateId,
+          styleOverrides: stored.styleOverrides,
+        });
+      }
       setSaveStatus("saved");
     } else {
       saveGuestDraft({
         document: history.present.document,
-        templateId: history.present.templateId,
+        templateId: overrideTemplateId ?? history.present.templateId,
         styleOverrides: history.present.styleOverrides,
       });
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [mode]);
+  }, [mode, overrideTemplateId]);
 
   const commitChange = useCallback(
     (updater: (prev: EditorSnapshot) => EditorSnapshot) => {
@@ -682,6 +699,7 @@ export function CvThreePaneEditor({
   }
 
   function handleDeleteSection(sectionId: string) {
+    const target = current.document.sections.find((s) => s.id === sectionId);
     commitChange((prev) => ({
       ...prev,
       document: {
@@ -695,6 +713,9 @@ export function CvThreePaneEditor({
     if (editingEntry?.sectionId === sectionId) {
       setEditingEntry(null);
     }
+    toast(`Removed "${target?.title ?? "section"}"`, {
+      action: { label: "Undo", onClick: handleUndo },
+    });
   }
 
   function handleUpdateSection(updatedSection: CvSection) {
@@ -752,6 +773,10 @@ export function CvThreePaneEditor({
   }
 
   function handleDeleteEntry(section: CvSection, entryId: string) {
+    const target = section.entries.find((e) => e.id === entryId);
+    const label = target
+      ? getEntryDisplaySummary(section.type, target).title
+      : "entry";
     handleUpdateSection({
       ...section,
       entries: section.entries.filter((e) => e.id !== entryId),
@@ -759,6 +784,9 @@ export function CvThreePaneEditor({
     if (editingEntry?.entryId === entryId) {
       setEditingEntry(null);
     }
+    toast(`Removed "${label}"`, {
+      action: { label: "Undo", onClick: handleUndo },
+    });
   }
 
   function handleMoveEntryInSection(
@@ -860,15 +888,15 @@ export function CvThreePaneEditor({
     <TooltipProvider delayDuration={150}>
       <div className="space-y-4">
         {/* Floating Rounded Studio Top Bar */}
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-border/80 bg-white px-3 py-2.5 shadow-xs">
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-border/80 bg-white px-2.5 py-2 shadow-xs sm:gap-3 sm:px-3 sm:py-2.5">
           {/* Left Navigation & Mode Switcher */}
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
             {mode !== "guest" ? <StudioNavTrigger /> : null}
 
             <Button
               variant="outline"
               size="sm"
-              className="h-9 rounded-xl border-border/80 bg-white px-3 text-xs font-medium hover:bg-muted/60"
+              className="h-8 rounded-xl border-border/80 bg-white px-2.5 text-xs font-medium hover:bg-muted/60 sm:h-9 sm:px-3"
               asChild
             >
               <Link
@@ -881,17 +909,19 @@ export function CvThreePaneEditor({
                 }
               >
                 <LayoutGrid className="size-3.5 text-muted-foreground" />
-                <span>{mode === "guest" ? "Home" : "Dashboard"}</span>
+                <span className="hidden sm:inline">
+                  {mode === "guest" ? "Home" : "Dashboard"}
+                </span>
               </Link>
             </Button>
 
-            <div className="ml-1 flex flex-wrap items-center gap-1">
+            <div className="flex flex-wrap items-center gap-0.5 sm:ml-1 sm:gap-1">
               <Button
                 type="button"
                 size="sm"
                 variant="ghost"
                 className={cn(
-                  "h-9 rounded-xl px-3.5 text-xs font-medium transition-all",
+                  "h-8 rounded-xl px-2.5 text-xs font-medium transition-all sm:h-9 sm:px-3.5",
                   activeTab === "content"
                     ? "bg-[var(--studio-accent-soft)] font-semibold text-[var(--studio-accent)] ring-1 ring-[var(--studio-accent)]/25 hover:bg-[var(--studio-accent-soft)] hover:text-[var(--studio-accent)]"
                     : "text-foreground/80 hover:bg-muted/70",
@@ -907,7 +937,7 @@ export function CvThreePaneEditor({
                 size="sm"
                 variant="ghost"
                 className={cn(
-                  "h-9 rounded-xl px-3.5 text-xs font-medium transition-all",
+                  "h-8 rounded-xl px-2.5 text-xs font-medium transition-all sm:h-9 sm:px-3.5",
                   activeTab === "design"
                     ? "bg-[var(--studio-accent-soft)] font-semibold text-[var(--studio-accent)] ring-1 ring-[var(--studio-accent)]/25 hover:bg-[var(--studio-accent-soft)] hover:text-[var(--studio-accent)]"
                     : "text-foreground/80 hover:bg-muted/70",
@@ -918,13 +948,29 @@ export function CvThreePaneEditor({
                 Design
               </Button>
 
+              <Button
+                type="button"
+                size="sm"
+                variant="ghost"
+                className={cn(
+                  "h-8 rounded-xl px-2.5 text-xs font-medium transition-all lg:hidden",
+                  activeTab === "preview"
+                    ? "bg-[var(--studio-accent-soft)] font-semibold text-[var(--studio-accent)] ring-1 ring-[var(--studio-accent)]/25 hover:bg-[var(--studio-accent-soft)] hover:text-[var(--studio-accent)]"
+                    : "text-foreground/80 hover:bg-muted/70",
+                )}
+                onClick={() => setActiveTab("preview")}
+              >
+                <Eye className="size-3.5" />
+                Preview
+              </Button>
+
               {mode === "version" && masterDocument ? (
                 <Button
                   type="button"
                   size="sm"
                   variant="ghost"
                   className={cn(
-                    "h-9 rounded-xl px-3.5 text-xs font-medium transition-all",
+                    "h-8 rounded-xl px-2.5 text-xs font-medium transition-all sm:h-9 sm:px-3.5",
                     activeTab === "diff"
                       ? "bg-[var(--studio-accent-soft)] font-semibold text-[var(--studio-accent)] ring-1 ring-[var(--studio-accent)]/25 hover:bg-[var(--studio-accent-soft)] hover:text-[var(--studio-accent)]"
                       : "text-foreground/80 hover:bg-muted/70",
@@ -932,14 +978,53 @@ export function CvThreePaneEditor({
                   onClick={() => setActiveTab("diff")}
                 >
                   <GitCompare className="size-3.5" />
-                  Diff vs Master
+                  <span className="hidden sm:inline">Diff vs Master</span>
+                  <span className="sm:hidden">Diff</span>
                 </Button>
               ) : null}
             </div>
           </div>
 
-          {/* Right Document Switcher / Title, Status & Primary CTA */}
-          <div className="flex flex-wrap items-center gap-2">
+          {/* Right Document Switcher / Title, Undo/Redo, Status & Primary CTA */}
+          <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
+            {/* Compact Top-Bar Undo / Redo */}
+            <div className="inline-flex items-center rounded-xl border border-border/80 bg-white p-0.5 shadow-2xs">
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <Button
+                    type="button"
+                    size="icon"
+                    variant="ghost"
+                    className="size-7 rounded-lg sm:size-8"
+                    disabled={!canUndo}
+                    aria-label="Undo"
+                    onClick={handleUndo}
+                  >
+                    <Undo2 className="size-3.5" />
+                  </Button>
+                </TooltipTrigger>
+                <TooltipContent side="bottom">Undo (Ctrl+Z)</TooltipContent>
+              </Tooltip>
+
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <Button
+                    type="button"
+                    size="icon"
+                    variant="ghost"
+                    className="size-7 rounded-lg sm:size-8"
+                    disabled={!canRedo}
+                    aria-label="Redo"
+                    onClick={handleRedo}
+                  >
+                    <Redo2 className="size-3.5" />
+                  </Button>
+                </TooltipTrigger>
+                <TooltipContent side="bottom">
+                  Redo (Ctrl+Shift+Z)
+                </TooltipContent>
+              </Tooltip>
+            </div>
             {mode === "version" ? (
               <div className="flex items-center gap-1">
                 <Input
@@ -1272,7 +1357,12 @@ export function CvThreePaneEditor({
         {/* 2-Column Studio Workspace */}
         <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,0.95fr)_minmax(420px,1.05fr)]">
           {/* Left Column: Content Cards / Focused Entry Editor / Customize Studio / Diff */}
-          <div className="relative flex min-w-0 flex-col gap-3.5 pb-14">
+          <div
+            className={cn(
+              "relative flex min-w-0 flex-col gap-3.5 pb-6",
+              activeTab === "preview" && "hidden lg:flex",
+            )}
+          >
             {activeTab === "design" ? (
               <DesignPanel
                 templateId={current.templateId}
@@ -1385,6 +1475,7 @@ export function CvThreePaneEditor({
                     <CollapsibleContent>
                       <div className="border-t border-border/70 px-5 pt-4 pb-5">
                         <BasicsForm
+                          hideHeader
                           basics={current.document.basics}
                           onChange={(basics) =>
                             commitChange((prev) => ({
@@ -1972,54 +2063,32 @@ export function CvThreePaneEditor({
                 </Card>
               </>
             )}
-
-            {/* Floating Bottom Undo / Redo Pill */}
-            <div className="sticky bottom-4 z-20 mx-auto mt-1 flex w-fit items-center gap-1 rounded-full border border-border/80 bg-white/95 p-1 shadow-md backdrop-blur-xs">
-              <Tooltip>
-                <TooltipTrigger asChild>
-                  <Button
-                    type="button"
-                    size="icon"
-                    variant="ghost"
-                    className="size-8 rounded-full"
-                    disabled={!canUndo}
-                    aria-label="Undo"
-                    onClick={handleUndo}
-                  >
-                    <Undo2 className="size-4" />
-                  </Button>
-                </TooltipTrigger>
-                <TooltipContent side="top">Undo (Ctrl+Z)</TooltipContent>
-              </Tooltip>
-
-              <div className="h-4 w-px bg-border" aria-hidden="true" />
-
-              <Tooltip>
-                <TooltipTrigger asChild>
-                  <Button
-                    type="button"
-                    size="icon"
-                    variant="ghost"
-                    className="size-8 rounded-full"
-                    disabled={!canRedo}
-                    aria-label="Redo"
-                    onClick={handleRedo}
-                  >
-                    <Redo2 className="size-4" />
-                  </Button>
-                </TooltipTrigger>
-                <TooltipContent side="top">Redo (Ctrl+Shift+Z)</TooltipContent>
-              </Tooltip>
-            </div>
           </div>
 
           {/* Right Column: Sticky Live Paginated Preview */}
-          <section className="flex flex-col overflow-hidden rounded-2xl border border-border/70 bg-muted/45 lg:sticky lg:top-4 lg:max-h-[calc(100vh-5.5rem)]">
+          <section
+            className={cn(
+              "flex flex-col overflow-hidden rounded-2xl border border-border/70 bg-muted/45 lg:sticky lg:top-4 lg:max-h-[calc(100vh-5.5rem)]",
+              activeTab !== "preview" && "hidden lg:flex",
+            )}
+          >
             <div className="flex items-center justify-between border-b border-border/70 bg-white/85 px-4 py-2 text-xs backdrop-blur-xs">
               <span className="font-semibold text-foreground/80">
                 Live Preview
               </span>
               <div className="flex items-center gap-1">
+                <button
+                  type="button"
+                  onClick={() => setPreviewScale(0.42)}
+                  className={cn(
+                    "rounded-lg px-2 py-1 text-[11px] font-medium transition-colors sm:hidden",
+                    previewScale === 0.42
+                      ? "bg-primary text-primary-foreground"
+                      : "text-muted-foreground hover:bg-muted hover:text-foreground",
+                  )}
+                >
+                  Fit
+                </button>
                 {[0.55, 0.68, 0.82, 1].map((z) => (
                   <button
                     key={z}

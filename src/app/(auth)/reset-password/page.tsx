@@ -3,6 +3,7 @@
 import { Suspense, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
+import { EasyCvBrandMark } from "@/components/shell/brand-mark";
 import { resetPassword } from "@/lib/auth/client";
 import { Button } from "@/components/ui/button";
 import {
@@ -57,8 +58,14 @@ function ResetPasswordForm() {
   }
 
   return (
-    <Card className="w-full max-w-md">
-      <CardHeader>
+    <Card className="w-full max-w-md rounded-2xl border-border/80 bg-white shadow-sm">
+      <CardHeader className="space-y-1.5">
+        <Link href="/" className="mb-1 inline-flex items-center gap-2">
+          <EasyCvBrandMark className="size-8 rounded-lg" />
+          <span className="text-sm font-bold tracking-tight text-foreground">
+            EasyCV
+          </span>
+        </Link>
         <CardTitle className="text-2xl">Choose a new password</CardTitle>
         <CardDescription>
           Enter a new password of at least 8 characters for your EasyCV account.

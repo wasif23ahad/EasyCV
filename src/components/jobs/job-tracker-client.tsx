@@ -45,7 +45,15 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import {
+  Sheet,
+  SheetContent,
+  SheetDescription,
+  SheetHeader,
+  SheetTitle,
+} from "@/components/ui/sheet";
 import { Textarea } from "@/components/ui/textarea";
+import { formatDisplayDate } from "@/lib/format-date";
 import {
   JOB_STATUSES,
   JOB_STATUS_META,
@@ -312,27 +320,27 @@ export function JobTrackerClient({
       {/* Stats Row */}
       <div
         data-testid="job-tracker-stats"
-        className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4"
+        className="grid grid-cols-2 gap-3 lg:grid-cols-4 lg:gap-4"
       >
         <Card className="rounded-2xl border-border/80 bg-white/90 shadow-xs">
-          <CardHeader className="pb-2">
-            <CardDescription>Total Tracked Jobs</CardDescription>
-            <CardTitle className="text-2xl">{stats.totalJobs}</CardTitle>
+          <CardHeader className="p-3.5 pb-1.5 sm:p-5 sm:pb-2">
+            <CardDescription className="text-xs">Total Tracked Jobs</CardDescription>
+            <CardTitle className="text-xl sm:text-2xl">{stats.totalJobs}</CardTitle>
           </CardHeader>
-          <CardContent className="text-xs text-muted-foreground">
+          <CardContent className="px-3.5 pb-3.5 text-[11px] text-muted-foreground sm:px-5 sm:pb-5 sm:text-xs">
             {stats.countsByStatus.wishlist} wishlist · {stats.submittedCount}{" "}
             submitted
           </CardContent>
         </Card>
 
         <Card className="rounded-2xl border-border/80 bg-white/90 shadow-xs">
-          <CardHeader className="pb-2">
-            <CardDescription>Active Pipeline</CardDescription>
-            <CardTitle className="text-2xl">
+          <CardHeader className="p-3.5 pb-1.5 sm:p-5 sm:pb-2">
+            <CardDescription className="text-xs">Active Pipeline</CardDescription>
+            <CardTitle className="text-xl sm:text-2xl">
               {stats.activePipelineCount}
             </CardTitle>
           </CardHeader>
-          <CardContent className="text-xs text-muted-foreground">
+          <CardContent className="px-3.5 pb-3.5 text-[11px] text-muted-foreground sm:px-5 sm:pb-5 sm:text-xs">
             {stats.countsByStatus.applied} applied ·{" "}
             {stats.countsByStatus.interviewing} interviewing ·{" "}
             {stats.countsByStatus.offer} offer
@@ -340,22 +348,22 @@ export function JobTrackerClient({
         </Card>
 
         <Card className="rounded-2xl border-border/80 bg-white/90 shadow-xs">
-          <CardHeader className="pb-2">
-            <CardDescription>Interview / Offer Rate</CardDescription>
-            <CardTitle className="text-2xl">{stats.responseRatePct}%</CardTitle>
+          <CardHeader className="p-3.5 pb-1.5 sm:p-5 sm:pb-2">
+            <CardDescription className="text-xs">Interview / Offer Rate</CardDescription>
+            <CardTitle className="text-xl sm:text-2xl">{stats.responseRatePct}%</CardTitle>
           </CardHeader>
-          <CardContent className="text-xs text-muted-foreground">
+          <CardContent className="px-3.5 pb-3.5 text-[11px] text-muted-foreground sm:px-5 sm:pb-5 sm:text-xs">
             Offer rate: {stats.offerRatePct}% ({stats.countsByStatus.offer} of{" "}
             {stats.submittedCount} submitted)
           </CardContent>
         </Card>
 
         <Card className="rounded-2xl border-border/80 bg-white/90 shadow-xs">
-          <CardHeader className="pb-2">
-            <CardDescription>Open Tasks</CardDescription>
-            <CardTitle className="text-2xl">{stats.openTasksCount}</CardTitle>
+          <CardHeader className="p-3.5 pb-1.5 sm:p-5 sm:pb-2">
+            <CardDescription className="text-xs">Open Tasks</CardDescription>
+            <CardTitle className="text-xl sm:text-2xl">{stats.openTasksCount}</CardTitle>
           </CardHeader>
-          <CardContent className="text-xs text-muted-foreground">
+          <CardContent className="px-3.5 pb-3.5 text-[11px] text-muted-foreground sm:px-5 sm:pb-5 sm:text-xs">
             {stats.completedTasksCount} completed
             {stats.overdueTasksCount > 0
               ? ` · ${stats.overdueTasksCount} overdue`
@@ -365,7 +373,7 @@ export function JobTrackerClient({
       </div>
 
       {/* Controls Bar */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
+      <div className="flex flex-wrap items-center justify-between gap-2.5">
         <div className="flex flex-wrap items-center gap-2">
           <div className="relative">
             <Search className="pointer-events-none absolute top-2.5 left-3 h-4 w-4 text-muted-foreground" />
@@ -374,11 +382,11 @@ export function JobTrackerClient({
               placeholder="Search company, role, notes..."
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              className="h-9 w-64 rounded-xl bg-white/90 pl-9"
+              className="h-9 w-52 rounded-xl bg-white/95 pl-9 sm:w-56"
             />
           </div>
 
-          <div className="w-44">
+          <div className="w-40">
             <Select
               value={statusFilter}
               onValueChange={(value) =>
@@ -412,10 +420,8 @@ export function JobTrackerClient({
               </SelectContent>
             </Select>
           </div>
-        </div>
 
-        <div className="flex items-center gap-2">
-          <div className="inline-flex rounded-xl border border-border/80 bg-white/90 p-0.5 shadow-2xs">
+          <div className="inline-flex rounded-xl border border-border/80 bg-white/95 p-0.5 shadow-2xs">
             <Button
               type="button"
               size="sm"
@@ -437,7 +443,9 @@ export function JobTrackerClient({
               Table
             </Button>
           </div>
+        </div>
 
+        <div className="flex items-center gap-2">
           <Button
             type="button"
             className="h-9 rounded-xl px-4 font-semibold"
@@ -626,17 +634,13 @@ export function JobTrackerClient({
         </Card>
       ) : null}
 
-      {/* Main Content + Optional Detail Side Panel */}
-      <div
-        className={`grid gap-6 ${
-          selectedJob ? "lg:grid-cols-[minmax(0,1fr)_380px]" : ""
-        }`}
-      >
-        <div>
-          {view === "kanban" ? (
+      {/* Full-Width Main Content (Board / Table) */}
+      <div className="min-w-0">
+        {view === "kanban" ? (
+          <div className="-mx-1 overflow-x-auto px-1 pb-2">
             <div
               data-testid="job-kanban-board"
-              className="grid gap-3 md:grid-cols-3 xl:grid-cols-5"
+              className="grid gap-3 md:min-w-[960px] md:grid-cols-5"
             >
               {JOB_STATUS_META.map((col) => {
                 const colJobs = filteredJobs.filter(
@@ -733,11 +737,12 @@ export function JobTrackerClient({
                         })}
                       </div>
                     )}
-                  </div>
-                );
-              })}
+                    </div>
+                  );
+                })}
             </div>
-          ) : (
+          </div>
+        ) : (
             <Card
               data-testid="job-table-view"
               className="overflow-hidden rounded-2xl border-border/80 bg-white shadow-xs"
@@ -835,7 +840,7 @@ export function JobTrackerClient({
                                 {openTasks}
                               </td>
                               <td className="px-4 py-3 text-xs text-muted-foreground">
-                                {new Date(item.updatedAt).toLocaleDateString()}
+                                {formatDisplayDate(item.updatedAt)}
                               </td>
                               <td className="px-4 py-3 text-right">
                                 <div className="inline-flex items-center gap-1">
@@ -873,37 +878,49 @@ export function JobTrackerClient({
               </CardContent>
             </Card>
           )}
-        </div>
+      </div>
 
-        {/* Selected Job Details, Linked Documents & Tasks */}
+      {/* Selected Job Details Slide-Over Drawer (Non-modal so Board/Table stays accessible) */}
+      <Sheet
+        open={Boolean(selectedJob)}
+        onOpenChange={(open) => {
+          if (!open) setSelectedJobId(null);
+        }}
+        modal={false}
+      >
         {selectedJob ? (
-          <Card
+          <SheetContent
+            side="right"
+            showOverlay={false}
+            showCloseButton={false}
+            onInteractOutside={(e) => e.preventDefault()}
             data-testid="job-detail-panel"
-            className="h-fit rounded-2xl border-border/80 bg-white shadow-xs"
+            className="w-full gap-0 overflow-y-auto border-l border-border bg-white p-0 shadow-2xl sm:max-w-[400px]"
           >
-            <CardHeader className="flex flex-row items-start justify-between gap-2 pb-3">
-              <div>
-                <CardTitle className="flex items-center gap-1.5 text-base">
-                  <Briefcase className="h-4 w-4" />
-                  {selectedJob.role}
-                </CardTitle>
-                <CardDescription className="text-xs">
+            <SheetHeader className="flex flex-row items-start justify-between gap-2 border-b border-border/70 px-5 py-4">
+              <div className="min-w-0">
+                <SheetTitle className="flex items-center gap-1.5 text-base">
+                  <Briefcase className="h-4 w-4 shrink-0" />
+                  <span className="truncate">{selectedJob.role}</span>
+                </SheetTitle>
+                <SheetDescription className="truncate text-xs">
                   {selectedJob.company}
                   {selectedJob.location ? ` · ${selectedJob.location}` : ""}
-                </CardDescription>
+                </SheetDescription>
               </div>
               <Button
                 type="button"
                 size="icon"
                 variant="ghost"
+                className="size-8 shrink-0 rounded-lg"
                 aria-label="Close job details"
                 onClick={() => setSelectedJobId(null)}
               >
                 <X className="h-4 w-4" />
               </Button>
-            </CardHeader>
+            </SheetHeader>
 
-            <CardContent className="space-y-5 text-xs">
+            <div className="space-y-5 p-5 text-xs">
               {/* Status & Link */}
               <div className="grid gap-2.5 sm:grid-cols-2">
                 <div className="space-y-1">
@@ -1212,10 +1229,10 @@ export function JobTrackerClient({
                   Delete job
                 </Button>
               </div>
-            </CardContent>
-          </Card>
+            </div>
+          </SheetContent>
         ) : null}
-      </div>
+      </Sheet>
 
       <AlertDialog
         open={Boolean(pendingDeleteJob)}

@@ -76,7 +76,7 @@ export function PickFromMasterDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-h-[84vh] sm:max-w-2xl overflow-y-auto rounded-2xl bg-white p-6">
+      <DialogContent className="max-h-[84vh] min-w-0 sm:max-w-2xl overflow-y-auto overflow-x-hidden rounded-2xl bg-white p-6">
         <DialogHeader>
           <DialogTitle className="text-xl font-bold tracking-tight">
             Pick Entries from Master CV
@@ -105,19 +105,19 @@ export function PickFromMasterDialog({
             No matching entries found in your Master CV.
           </div>
         ) : (
-          <div className="space-y-5">
+          <div className="min-w-0 space-y-5">
             {sectionsToBrowse.map(({ section, entries }) => (
-              <div key={section.id} className="space-y-2">
-                <div className="flex items-center justify-between">
-                  <h3 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+              <div key={section.id} className="min-w-0 space-y-2">
+                <div className="flex min-w-0 items-center justify-between gap-2">
+                  <h3 className="truncate text-xs font-semibold uppercase tracking-wider text-muted-foreground">
                     {section.title}
                   </h3>
-                  <Badge variant="secondary" className="rounded-full text-[11px]">
+                  <Badge variant="secondary" className="shrink-0 rounded-full text-[11px]">
                     {entries.length}
                   </Badge>
                 </div>
 
-                <div className="space-y-2">
+                <div className="min-w-0 space-y-2">
                   {entries.map((entry) => {
                     const summary = getEntryDisplaySummary(section.type, entry);
                     const alreadyIncluded = existingIds.has(entry.id);
@@ -125,7 +125,7 @@ export function PickFromMasterDialog({
                     return (
                       <div
                         key={entry.id}
-                        className="flex items-center justify-between gap-3 rounded-xl border border-border/80 bg-muted/25 px-3.5 py-2.5"
+                        className="flex min-w-0 items-center justify-between gap-3 rounded-xl border border-border/80 bg-muted/25 px-3.5 py-2.5"
                       >
                         <div className="min-w-0 flex-1">
                           <p className="truncate text-sm font-semibold text-foreground">

@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import {
   AlertTriangle,
+  Compass,
   Copy,
   Download,
   FileUp,
@@ -215,6 +216,17 @@ export function DashboardGalleryClient({
                 </div>
                 <div className="flex w-full max-w-[190px] flex-col gap-2">
                   <Button size="sm" className="rounded-xl" asChild>
+                    <Link href="/onboarding">
+                      <Compass className="mr-1.5 size-3.5" />
+                      Guided Setup
+                    </Link>
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    className="rounded-xl"
+                    asChild
+                  >
                     <Link href="/import">
                       <FileUp className="mr-1.5 size-3.5" />
                       Import Resume
@@ -222,7 +234,7 @@ export function DashboardGalleryClient({
                   </Button>
                   <Button
                     size="sm"
-                    variant="outline"
+                    variant="ghost"
                     className="rounded-xl"
                     asChild
                   >

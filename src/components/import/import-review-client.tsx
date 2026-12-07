@@ -27,6 +27,7 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
+import { formatDisplayDateTime } from "@/lib/format-date";
 import {
   Select,
   SelectContent,
@@ -545,7 +546,7 @@ export function ImportReviewClient({
             <CvPaginatedPreview
               document={review.document}
               templateId={previewTemplateId}
-              scale={0.62}
+              scale={0.54}
             />
           </section>
         </div>
@@ -692,7 +693,7 @@ export function ImportReviewClient({
                     </span>
                     <span className="ml-2 text-muted-foreground">
                       ({item.sourceType}) ·{" "}
-                      {new Date(item.createdAt).toLocaleString()}
+                      {formatDisplayDateTime(item.createdAt)}
                     </span>
                   </div>
                   <div className="flex items-center gap-2">
