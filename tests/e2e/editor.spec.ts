@@ -139,6 +139,7 @@ test.describe("Milestone 5 Master CV, three-pane editor, and guest draft", () =>
     request,
   }) => {
     expect((await request.get("/api/v1/master-cv")).status()).toBe(401);
+    expect((await request.delete("/api/v1/master-cv")).status()).toBe(401);
     expect((await request.get("/api/v1/master-cv/pdf")).status()).toBe(401);
     expect((await request.get("/api/v1/versions")).status()).toBe(401);
     expect(
@@ -253,5 +254,20 @@ test.describe("Milestone 5 Master CV, three-pane editor, and guest draft", () =>
     expect(pdfRes.headers()["content-type"]).toContain("application/pdf");
     const pdfBuf = await pdfRes.body();
     expect(pdfBuf.subarray(0, 7).toString("latin1")).toBe("%PDF-1.");
+
+    // 7. Delete Master CV via direct trash icon on Dashboard -> resets to fresh empty state while tailored version stays intact
+    await page.goto("/dashboard");
+    await page
+      .getByTestId("dashboard-master-cv-card")
+      .getByRole("button", { name: "Delete Master CV" })
+      .click();
+    await page
+      .getByRole("alertdialog")
+      .getByRole("button", { name: "Delete Master CV" })
+      .click();
+    await expect(page.getByTestId("dashboard-master-cv-card")).toContainText(
+      "Set up your Master CV",
+    );
+    await expect(page.getByText("Not created yet").first()).toBeVisible();
   });
 });

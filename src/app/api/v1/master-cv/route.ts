@@ -5,6 +5,7 @@ import { cvDocumentSchema, cvStyleOverridesSchema } from "@/lib/cv/schema";
 import { getTemplateOrDefault } from "@/lib/cv/templates";
 import {
   RevisionConflictError,
+  deleteMasterCv,
   getMasterCvSnapshot,
   saveMasterCvDocument,
 } from "@/lib/mcp/queries";
@@ -114,4 +115,14 @@ export async function PUT(request: Request): Promise<Response> {
     }
     throw error;
   }
+}
+
+export async function DELETE(): Promise<Response> {
+  const userId = await requireUserId();
+  if (!userId) {
+    return Response.json({ error: "unauthorized" }, { status: 401 });
+  }
+
+  const deleted = await deleteMasterCv(userId);
+  return Response.json({ deleted });
 }

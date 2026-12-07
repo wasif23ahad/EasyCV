@@ -379,6 +379,14 @@ export async function saveMasterCvDocument(input: {
   };
 }
 
+export async function deleteMasterCv(userId: string): Promise<boolean> {
+  const result = await db
+    .delete(masterCv)
+    .where(eq(masterCv.userId, userId))
+    .returning({ id: masterCv.id });
+  return result.length > 0;
+}
+
 export function mergeCvDocuments(
   base: CvDocument,
   incoming: CvDocument,

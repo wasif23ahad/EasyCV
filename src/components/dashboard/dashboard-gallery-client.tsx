@@ -60,6 +60,7 @@ export function DashboardGalleryClient({
   const [query, setQuery] = useState("");
   const [busyId, setBusyId] = useState<string | null>(null);
   const [pendingDelete, setPendingDelete] = useState<{
+    kind: "master" | "version";
     id: string;
     title: string;
   } | null>(null);
@@ -102,18 +103,33 @@ export function DashboardGalleryClient({
     }
   }
 
-  async function handleDeleteVersion(id: string, title: string) {
-    setBusyId(id);
+  async function handleConfirmDelete(target: {
+    kind: "master" | "version";
+    id: string;
+    title: string;
+  }) {
+    setBusyId(target.id);
     try {
-      const res = await fetch(`/api/v1/versions/${encodeURIComponent(id)}`, {
-        method: "DELETE",
-      });
+      const res =
+        target.kind === "master"
+          ? await fetch("/api/v1/master-cv", { method: "DELETE" })
+          : await fetch(`/api/v1/versions/${encodeURIComponent(target.id)}`, {
+              method: "DELETE",
+            });
       if (res.ok) {
         setPendingDelete(null);
-        toast.success(`Deleted "${title}"`);
+        toast.success(
+          target.kind === "master"
+            ? "Master CV deleted"
+            : `Deleted "${target.title}"`,
+        );
         router.refresh();
       } else {
-        toast.error("Could not delete resume version.");
+        toast.error(
+          target.kind === "master"
+            ? "Could not delete Master CV."
+            : "Could not delete resume version.",
+        );
       }
     } finally {
       setBusyId(null);
@@ -378,38 +394,52 @@ export function DashboardGalleryClient({
                             </a>
                           </Button>
                           {row.versionIdForDelete ? (
-                            <>
-                              <Button
-                                size="icon"
-                                variant="ghost"
-                                className="size-8 rounded-lg"
-                                aria-label={`Duplicate ${row.title}`}
-                                disabled={busyId === row.id}
-                                onClick={() =>
-                                  void handleDuplicateVersion(
-                                    row.versionIdForDelete!,
-                                    row.title,
-                                  )
-                                }
-                              >
-                                <Copy className="size-3.5" />
-                              </Button>
-                              <Button
-                                size="icon"
-                                variant="ghost"
-                                className="size-8 rounded-lg text-muted-foreground hover:text-destructive"
-                                aria-label={`Delete ${row.title}`}
-                                disabled={busyId === row.id}
-                                onClick={() =>
-                                  setPendingDelete({
-                                    id: row.versionIdForDelete!,
-                                    title: row.title,
-                                  })
-                                }
-                              >
-                                <Trash2 className="size-3.5" />
-                              </Button>
-                            </>
+                            <Button
+                              size="icon"
+                              variant="ghost"
+                              className="size-8 rounded-lg"
+                              aria-label={`Duplicate ${row.title}`}
+                              disabled={busyId === row.id}
+                              onClick={() =>
+                                void handleDuplicateVersion(
+                                  row.versionIdForDelete!,
+                                  row.title,
+                                )
+                              }
+                            >
+                              <Copy className="size-3.5" />
+                            </Button>
+                          ) : null}
+                          {row.badgeKind === "master" ||
+                          row.versionIdForDelete ? (
+                            <Button
+                              size="icon"
+                              variant="ghost"
+                              className="size-8 rounded-lg text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
+                              aria-label={
+                                row.badgeKind === "master"
+                                  ? "Delete Master CV"
+                                  : `Delete ${row.title}`
+                              }
+                              title={
+                                row.badgeKind === "master"
+                                  ? "Delete Master CV"
+                                  : "Delete resume"
+                              }
+                              disabled={busyId === row.id}
+                              onClick={() =>
+                                setPendingDelete({
+                                  kind:
+                                    row.badgeKind === "master"
+                                      ? "master"
+                                      : "version",
+                                  id: row.versionIdForDelete ?? row.id,
+                                  title: row.title,
+                                })
+                              }
+                            >
+                              <Trash2 className="size-3.5" />
+                            </Button>
                           ) : null}
                         </div>
                       </td>
@@ -430,11 +460,26 @@ export function DashboardGalleryClient({
       >
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Delete resume version?</AlertDialogTitle>
+            <AlertDialogTitle>
+              {pendingDelete?.kind === "master"
+                ? "Delete Master CV?"
+                : "Delete resume version?"}
+            </AlertDialogTitle>
             <AlertDialogDescription>
-              This will permanently remove{" "}
-              <strong>{pendingDelete?.title}</strong>. Your Master CV and other
-              versions will remain untouched.
+              {pendingDelete?.kind === "master" ? (
+                <>
+                  This will permanently delete your Master CV (
+                  <strong>{pendingDelete.title}</strong>) so you can start fresh
+                  via Guided Setup, Import, or Scratch. Any saved tailored CV
+                  versions will remain untouched.
+                </>
+              ) : (
+                <>
+                  This will permanently remove{" "}
+                  <strong>{pendingDelete?.title}</strong>. Your Master CV and
+                  other versions will remain untouched.
+                </>
+              )}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
@@ -445,14 +490,13 @@ export function DashboardGalleryClient({
               disabled={!pendingDelete || busyId === pendingDelete.id}
               onClick={() => {
                 if (pendingDelete) {
-                  void handleDeleteVersion(
-                    pendingDelete.id,
-                    pendingDelete.title,
-                  );
+                  void handleConfirmDelete(pendingDelete);
                 }
               }}
             >
-              Delete version
+              {pendingDelete?.kind === "master"
+                ? "Delete Master CV"
+                : "Delete version"}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

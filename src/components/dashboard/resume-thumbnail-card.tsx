@@ -84,21 +84,29 @@ export function ResumeThumbnailCard({
   const [renameOpen, setRenameOpen] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [renameTitle, setRenameTitle] = useState(title);
+  const isMaster = badgeKind === "master";
+  const canDelete = isMaster || Boolean(versionIdForDelete);
 
   async function handleDelete() {
-    if (!versionIdForDelete) return;
+    if (!canDelete) return;
     setBusy(true);
     try {
-      const response = await fetch(
-        `/api/v1/versions/${encodeURIComponent(versionIdForDelete)}`,
-        { method: "DELETE" },
-      );
+      const response = isMaster
+        ? await fetch("/api/v1/master-cv", { method: "DELETE" })
+        : await fetch(
+            `/api/v1/versions/${encodeURIComponent(versionIdForDelete!)}`,
+            { method: "DELETE" },
+          );
       if (response.ok) {
         setDeleteOpen(false);
-        toast.success(`Deleted "${title}"`);
+        toast.success(isMaster ? "Master CV deleted" : `Deleted "${title}"`);
         router.refresh();
       } else {
-        toast.error("Could not delete resume version.");
+        toast.error(
+          isMaster
+            ? "Could not delete Master CV."
+            : "Could not delete resume version.",
+        );
       }
     } finally {
       setBusy(false);
@@ -247,130 +255,168 @@ export function ResumeThumbnailCard({
           ) : null}
         </div>
 
-        <DropdownMenu>
-          <DropdownMenuTrigger asChild>
+        <div className="flex shrink-0 items-center gap-0.5">
+          {canDelete ? (
             <Button
               type="button"
               variant="ghost"
               size="icon"
-              className="size-8 shrink-0 rounded-lg text-muted-foreground hover:bg-white hover:text-foreground"
-              aria-label={`Actions for ${title}`}
+              disabled={busy}
+              className="size-8 shrink-0 rounded-lg text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
+              aria-label={isMaster ? "Delete Master CV" : `Delete ${title}`}
+              title={isMaster ? "Delete Master CV" : "Delete resume"}
+              onClick={() => setDeleteOpen(true)}
             >
-              <MoreVertical className="size-4" />
+              <Trash2 className="size-4" />
             </Button>
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="end" className="w-48 rounded-xl">
-            <DropdownMenuItem asChild>
-              <Link href={href}>
-                <PenLine className="mr-2 size-4" />
-                Open editor
-              </Link>
-            </DropdownMenuItem>
-            <DropdownMenuItem asChild>
-              <a href={pdfHref}>
-                <Download className="mr-2 size-4" />
-                Download PDF
-              </a>
-            </DropdownMenuItem>
-            {versionIdForDelete ? (
-              <>
-                <DropdownMenuItem
-                  onClick={() => {
-                    setRenameTitle(title);
-                    setRenameOpen(true);
-                  }}
-                >
-                  <Type className="mr-2 size-4" />
-                  Edit title
-                </DropdownMenuItem>
-                <DropdownMenuItem
-                  disabled={busy}
-                  onClick={() => void handleDuplicate()}
-                >
-                  <Copy className="mr-2 size-4" />
-                  Duplicate
-                </DropdownMenuItem>
-                <DropdownMenuSeparator />
-                <DropdownMenuItem
-                  className="text-destructive focus:text-destructive"
-                  disabled={busy}
-                  onSelect={(e) => {
-                    e.preventDefault();
-                    setDeleteOpen(true);
-                  }}
-                >
-                  <Trash2 className="mr-2 size-4" />
-                  Delete version
-                </DropdownMenuItem>
-              </>
-            ) : null}
-          </DropdownMenuContent>
-        </DropdownMenu>
+          ) : null}
+
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon"
+                className="size-8 shrink-0 rounded-lg text-muted-foreground hover:bg-white hover:text-foreground"
+                aria-label={`Actions for ${title}`}
+              >
+                <MoreVertical className="size-4" />
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end" className="w-48 rounded-xl">
+              <DropdownMenuItem asChild>
+                <Link href={href}>
+                  <PenLine className="mr-2 size-4" />
+                  Open editor
+                </Link>
+              </DropdownMenuItem>
+              <DropdownMenuItem asChild>
+                <a href={pdfHref}>
+                  <Download className="mr-2 size-4" />
+                  Download PDF
+                </a>
+              </DropdownMenuItem>
+              {versionIdForDelete ? (
+                <>
+                  <DropdownMenuItem
+                    onClick={() => {
+                      setRenameTitle(title);
+                      setRenameOpen(true);
+                    }}
+                  >
+                    <Type className="mr-2 size-4" />
+                    Edit title
+                  </DropdownMenuItem>
+                  <DropdownMenuItem
+                    disabled={busy}
+                    onClick={() => void handleDuplicate()}
+                  >
+                    <Copy className="mr-2 size-4" />
+                    Duplicate
+                  </DropdownMenuItem>
+                </>
+              ) : null}
+              {canDelete ? (
+                <>
+                  <DropdownMenuSeparator />
+                  <DropdownMenuItem
+                    className="text-destructive focus:text-destructive"
+                    disabled={busy}
+                    onSelect={(e) => {
+                      e.preventDefault();
+                      setDeleteOpen(true);
+                    }}
+                  >
+                    <Trash2 className="mr-2 size-4" />
+                    {isMaster ? "Delete Master CV" : "Delete version"}
+                  </DropdownMenuItem>
+                </>
+              ) : null}
+            </DropdownMenuContent>
+          </DropdownMenu>
+        </div>
       </div>
 
       {versionIdForDelete ? (
-        <>
-          <Dialog open={renameOpen} onOpenChange={setRenameOpen}>
-            <DialogContent className="max-w-md rounded-2xl bg-white">
-              <DialogHeader>
-                <DialogTitle>Edit Resume Title</DialogTitle>
-              </DialogHeader>
-              <form onSubmit={handleRenameSubmit} className="space-y-4">
-                <div className="space-y-1.5">
-                  <Label htmlFor={`rename-${versionIdForDelete}`}>Title</Label>
-                  <Input
-                    id={`rename-${versionIdForDelete}`}
-                    value={renameTitle}
-                    onChange={(e) => setRenameTitle(e.target.value)}
-                    autoFocus
-                  />
-                </div>
-                <DialogFooter>
-                  <Button
-                    type="button"
-                    variant="outline"
-                    className="rounded-xl"
-                    onClick={() => setRenameOpen(false)}
-                  >
-                    Cancel
-                  </Button>
-                  <Button
-                    type="submit"
-                    className="rounded-xl"
-                    disabled={busy || !renameTitle.trim()}
-                  >
-                    Save title
-                  </Button>
-                </DialogFooter>
-              </form>
-            </DialogContent>
-          </Dialog>
-
-          <AlertDialog open={deleteOpen} onOpenChange={setDeleteOpen}>
-            <AlertDialogContent>
-              <AlertDialogHeader>
-                <AlertDialogTitle>Delete resume version?</AlertDialogTitle>
-                <AlertDialogDescription>
-                  This will permanently remove <strong>{title}</strong>. Your
-                  Master CV and other versions will remain untouched.
-                </AlertDialogDescription>
-              </AlertDialogHeader>
-              <AlertDialogFooter>
-                <AlertDialogCancel className="rounded-xl">
-                  Cancel
-                </AlertDialogCancel>
-                <AlertDialogAction
-                  variant="destructive"
+        <Dialog open={renameOpen} onOpenChange={setRenameOpen}>
+          <DialogContent className="max-w-md rounded-2xl bg-white">
+            <DialogHeader>
+              <DialogTitle>Edit Resume Title</DialogTitle>
+            </DialogHeader>
+            <form onSubmit={handleRenameSubmit} className="space-y-4">
+              <div className="space-y-1.5">
+                <Label htmlFor={`rename-${versionIdForDelete}`}>Title</Label>
+                <Input
+                  id={`rename-${versionIdForDelete}`}
+                  value={renameTitle}
+                  onChange={(e) => setRenameTitle(e.target.value)}
+                  autoFocus
+                />
+              </div>
+              <DialogFooter>
+                <Button
+                  type="button"
+                  variant="outline"
                   className="rounded-xl"
-                  disabled={busy}
-                  onClick={() => void handleDelete()}
+                  onClick={() => setRenameOpen(false)}
                 >
-                  {busy ? "Deleting..." : "Delete version"}
-                </AlertDialogAction>
-              </AlertDialogFooter>
-            </AlertDialogContent>
-          </AlertDialog>
-        </>
+                  Cancel
+                </Button>
+                <Button
+                  type="submit"
+                  className="rounded-xl"
+                  disabled={busy || !renameTitle.trim()}
+                >
+                  Save title
+                </Button>
+              </DialogFooter>
+            </form>
+          </DialogContent>
+        </Dialog>
+      ) : null}
+
+      {canDelete ? (
+        <AlertDialog open={deleteOpen} onOpenChange={setDeleteOpen}>
+          <AlertDialogContent>
+            <AlertDialogHeader>
+              <AlertDialogTitle>
+                {isMaster ? "Delete Master CV?" : "Delete resume version?"}
+              </AlertDialogTitle>
+              <AlertDialogDescription>
+                {isMaster ? (
+                  <>
+                    This will permanently delete your Master CV (
+                    <strong>{title}</strong>) so you can start fresh via Guided
+                    Setup, Import, or Scratch. Any saved tailored CV versions
+                    will remain untouched.
+                  </>
+                ) : (
+                  <>
+                    This will permanently remove <strong>{title}</strong>. Your
+                    Master CV and other versions will remain untouched.
+                  </>
+                )}
+              </AlertDialogDescription>
+            </AlertDialogHeader>
+            <AlertDialogFooter>
+              <AlertDialogCancel className="rounded-xl">
+                Cancel
+              </AlertDialogCancel>
+              <AlertDialogAction
+                variant="destructive"
+                className="rounded-xl"
+                disabled={busy}
+                onClick={() => void handleDelete()}
+              >
+                {busy
+                  ? "Deleting..."
+                  : isMaster
+                    ? "Delete Master CV"
+                    : "Delete version"}
+              </AlertDialogAction>
+            </AlertDialogFooter>
+          </AlertDialogContent>
+        </AlertDialog>
       ) : null}
     </div>
   );
