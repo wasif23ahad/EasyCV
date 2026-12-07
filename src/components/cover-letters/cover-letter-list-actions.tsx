@@ -3,6 +3,18 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { FilePlus2, Loader2, Plus, Trash2 } from "lucide-react";
+import { toast } from "sonner";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogTrigger,
+} from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
@@ -107,7 +119,10 @@ export function DeleteCoverLetterButton({
         { method: "DELETE" },
       );
       if (response.ok) {
+        toast.success("Cover letter deleted");
         router.refresh();
+      } else {
+        toast.error("Could not delete cover letter.");
       }
     } finally {
       setDeleting(false);
@@ -115,16 +130,39 @@ export function DeleteCoverLetterButton({
   }
 
   return (
-    <Button
-      type="button"
-      variant="ghost"
-      size="icon"
-      className="h-8 w-8 rounded-lg text-muted-foreground hover:text-destructive"
-      disabled={deleting}
-      aria-label="Delete cover letter"
-      onClick={handleDelete}
-    >
-      <Trash2 className="h-3.5 w-3.5" />
-    </Button>
+    <AlertDialog>
+      <AlertDialogTrigger asChild>
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon"
+          className="h-8 w-8 rounded-lg text-muted-foreground hover:text-destructive"
+          disabled={deleting}
+          aria-label="Delete cover letter"
+        >
+          <Trash2 className="h-3.5 w-3.5" />
+        </Button>
+      </AlertDialogTrigger>
+      <AlertDialogContent>
+        <AlertDialogHeader>
+          <AlertDialogTitle>Delete cover letter?</AlertDialogTitle>
+          <AlertDialogDescription>
+            This permanently deletes this cover letter and unlinks it from any
+            tracked jobs.
+          </AlertDialogDescription>
+        </AlertDialogHeader>
+        <AlertDialogFooter>
+          <AlertDialogCancel className="rounded-xl">Cancel</AlertDialogCancel>
+          <AlertDialogAction
+            variant="destructive"
+            className="rounded-xl"
+            disabled={deleting}
+            onClick={() => void handleDelete()}
+          >
+            {deleting ? "Deleting..." : "Delete cover letter"}
+          </AlertDialogAction>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
   );
 }

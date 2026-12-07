@@ -23,13 +23,13 @@ This file is the live handoff log shared across all coding agents (**ZAI / ZCode
 
 | Field | Value |
 |---|---|
-| **Last Updated** | `2026-12-07 02:25 +06:00` |
+| **Last Updated** | `2026-12-07 06:21 +06:00` |
 | **Last Active Agent** | Gemini Antigravity (`Gemini 4 Neon`) |
 | **Branch** | `development` |
-| **HEAD Commit** | Dynamic CV & full FlowCV-parity shadcn/ui upgrade commit (see `git log -n 1`) |
+| **HEAD Commit** | Bug audit fixes, Master CV template/style persistence & modern shadcn/ui upgrade (see `git log -n 1`) |
 | **Uncommitted Changes** | None (working tree clean after commit/push) |
-| **Active Milestone** | **All v1 Milestones (0–9) + Dynamic CV & Full FlowCV-Parity shadcn/ui Studio are `done` and verified live against Docker PostgreSQL** |
-| **Verification Status** | `npm run check` (`tsc` + `eslint` + 37 test files / 143 Vitest tests): PASS; `npm run build`: PASS; `npm run test:e2e`: **28/28 PASS (0 skipped)**; live Docker (`http://localhost:3000`) visually verified across Dynamic Projects, Entry Editor, Add Content modal, 18-template Browse modal, and Dashboard Search/Grid/List |
+| **Active Milestone** | **All v1 Milestones (0–9), Dynamic CV Studio, and Project-Wide Bug Audit & UI Modernization are `done` and verified live against Docker PostgreSQL** |
+| **Verification Status** | `npm run check` (`tsc` + `eslint` + 37 test files / 145 Vitest tests): PASS; `npm run build`: PASS; `npm run test:e2e`: **28/28 PASS (0 skipped)**; Drizzle `0001_keen_thor.sql` applied & live Docker (`http://localhost:3000`) visually verified |
 
 ---
 
@@ -70,6 +70,19 @@ This file is the live handoff log shared across all coding agents (**ZAI / ZCode
 ---
 
 ## Session Log (Newest First)
+
+### 2026-12-07 06:21 +06:00 — Antigravity (`Gemini 4 Neon`)
+
+- **Branch / HEAD:** `development` @ Bug audit & UI modernization commit (pushed to `origin/development`)
+- **Completed:**
+  - **Master CV Template & Style Persistence (P0):** Added `template_id` (`text`, default `'classic-clean'`) and `style_config` (`jsonb`) to `master_cv` (`src/lib/db/schema.ts` + generated & applied `drizzle/0001_keen_thor.sql`); wired end-to-end across `src/lib/mcp/queries.ts`, `GET`/`PUT /api/v1/master-cv`, `GET /api/v1/master-cv/pdf` (including `Cache-Control: private, no-cache, must-revalidate`), `POST /api/v1/versions` (`fromMaster` inheritance), `POST /api/v1/import/[importJobId]/confirm`, `auth-form.tsx` guest migration, `tools.ts` (`get_master_cv`), `/master-cv`, and `/dashboard` (removing the hardcoded `classic-academic` override).
+  - **Race-Safe Autosave & Navigation/PDF Flushing (P0):** Replaced `dirtyRef` debounce logic in `cv-three-pane-editor.tsx` and `cover-letter-builder.tsx` with a monotonic `changeSeqRef` + `inFlightPromiseRef` save queue, `beforeunload` unsaved guard, and automatic pre-navigation / pre-PDF flush + `router.refresh()` so Dashboard thumbnails and PDFs never lag behind edits.
+  - **Rendering, Pagination & Form Fixes (P1):** Synced `CvPaginatedPreview` off-screen measurement grids with `getTwoColumnGridTemplate(preset.layout, style)`; wired `headerSeparator: "icons"` (inline SVG contact glyphs), `dateLocationPosition: "split"` & `"left"` across Experience/Education/Projects/Volunteering/Custom, clickable company URLs under `company-role` and `below` subtitle placement, and uniform `accentTargets`; added missing `Volunteering` (`location`, `Current`), `Custom` (`url`), and `Languages` (`certification`) fields in `section-forms.tsx`; updated `mergeCvDocuments` to keep multiple same-type sections distinct by title.
+  - **Modern shadcn/ui Controls & App-Wide Polish (P2):** Installed shadcn `select`, `popover`, `alert-dialog`, and `sonner` (mounted `<Toaster />` in `src/app/layout.tsx`, removed unused `cn` & `next-themes` packages); replaced all 16 native `<select>` / `<NativeSelect>` menus across Design Panel (with live font previews), Studio Editor, Section Forms, Cover Letters, Import Review, Job Tracker (with colored stage dots), and MCP Settings and deleted `native-select.tsx`; replaced raw checkboxes, textareas, and OS color picker with shadcn `Checkbox`/`Switch`/`Textarea`/`Popover` + added `CvMonthYearInput` popover date picker; added `AlertDialog` confirmations on destructive deletes/revokes, Sonner toast notifications, and warm editorial card polish on `/import`, `/settings/mcp`, `/settings/account`, `/sign-in`, `/sign-up`, and `/`.
+  - **Tests & Live Verification:** Added unit tests (`cv-render.test.ts`, `queries.test.ts`), updated Playwright E2E selectors for Radix `<Select>` (`editor.spec.ts`, `jobs.spec.ts`) + added Master CV template/style persistence & inheritance E2E assertions, rebuilt Docker `easycv-app-1` + applied migration, and visually verified live screenshots on `http://localhost:3000`.
+- **Uncommitted:** None after commit/push.
+- **Checks run:** `npm run check`: pass (`37/37` files, `145/145` tests); `npm run build`: pass; `npm run test:e2e`: **28/28 passed (0 skipped)**; Docker rebuild + migration + live visual verification (`http://localhost:3000`): **PASS**.
+- **Stopped at:** Ready for user testing on `http://localhost:3000` and merge to `main` when approved.
 
 ### 2026-12-07 02:25 +06:00 — Antigravity (`Gemini 4 Neon`)
 

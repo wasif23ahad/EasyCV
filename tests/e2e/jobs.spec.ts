@@ -57,8 +57,9 @@ test.describe("Milestone 8 job tracker, linked documents, tasks, and stats", () 
     await expect(page.getByTestId("job-detail-panel")).toBeVisible();
     await expect(page.getByText("Northwind Cloud").first()).toBeVisible();
 
-    // Update stage to interviewing
-    await page.getByLabel("Stage").selectOption("interviewing");
+    // Update stage to interviewing via modern shadcn Select
+    await page.getByLabel("Stage").click();
+    await page.getByRole("option", { name: "Interviewing" }).click();
 
     // Add a task and complete it
     await page.getByLabel("New task title").fill("Prepare system design notes");

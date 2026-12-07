@@ -253,6 +253,8 @@ export const MCP_TOOLS: readonly McpToolDefinition[] = [
         text: markdown || "(Master CV is empty)",
         structured: {
           document: snapshot.document,
+          templateId: snapshot.templateId,
+          styleOverrides: snapshot.styleConfig,
           revision: snapshot.revision,
           updatedAt: iso(snapshot.updatedAt),
           markdown,

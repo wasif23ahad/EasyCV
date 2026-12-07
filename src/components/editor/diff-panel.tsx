@@ -2,6 +2,7 @@
 
 import { useMemo } from "react";
 import { RotateCcw } from "lucide-react";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { diffCvAgainstMaster, type CvOmittedMasterEntry } from "@/lib/cv/diff";
 import type { CvDocument } from "@/lib/cv/schema";
@@ -34,23 +35,23 @@ export function DiffPanel({
 
       {/* Summary Badges */}
       <div className="flex flex-wrap gap-2 text-xs">
-        <span className="rounded-full bg-amber-100 px-2.5 py-1 font-medium text-amber-900">
+        <Badge className="bg-amber-100 text-amber-900 hover:bg-amber-100">
           {diff.counts.modified} modified
-        </span>
-        <span className="rounded-full bg-emerald-100 px-2.5 py-1 font-medium text-emerald-900">
+        </Badge>
+        <Badge className="bg-emerald-100 text-emerald-900 hover:bg-emerald-100">
           {diff.counts.unchanged} unchanged
-        </span>
-        <span className="rounded-full bg-indigo-100 px-2.5 py-1 font-medium text-indigo-900">
+        </Badge>
+        <Badge className="bg-indigo-100 text-indigo-900 hover:bg-indigo-100">
           {diff.counts.unsourced} unsourced
-        </span>
-        <span className="rounded-full bg-slate-100 px-2.5 py-1 font-medium text-slate-700">
+        </Badge>
+        <Badge variant="secondary">
           {diff.counts.omitted} omitted from Master CV
-        </span>
+        </Badge>
       </div>
 
       {/* Basics changes */}
       {diff.basicsChanges.length > 0 ? (
-        <div className="space-y-2 rounded-lg border p-3.5">
+        <div className="space-y-2 rounded-2xl border border-border/80 bg-white p-4 shadow-2xs">
           <h3 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
             Basics changes
           </h3>
@@ -58,10 +59,10 @@ export function DiffPanel({
             {diff.basicsChanges.map((change) => (
               <div key={change.field} className="space-y-1">
                 <div className="font-mono font-medium">{change.field}</div>
-                <div className="rounded bg-red-50 px-2 py-1 text-red-900 line-through">
+                <div className="rounded-lg bg-red-50 px-2.5 py-1.5 text-red-900 line-through">
                   {change.before || "(empty)"}
                 </div>
-                <div className="rounded bg-emerald-50 px-2 py-1 text-emerald-900">
+                <div className="rounded-lg bg-emerald-50 px-2.5 py-1.5 text-emerald-900">
                   {change.after || "(empty)"}
                 </div>
               </div>
@@ -83,7 +84,7 @@ export function DiffPanel({
           diff.entries.map((item) => (
             <div
               key={`${item.sectionType}-${item.entryId}`}
-              className="space-y-2 rounded-lg border p-3 text-xs"
+              className="space-y-2 rounded-2xl border border-border/80 bg-white p-3.5 text-xs shadow-2xs"
             >
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
@@ -94,17 +95,17 @@ export function DiffPanel({
                     ({item.sectionTitle})
                   </span>
                 </div>
-                <span
-                  className={`rounded-full px-2 py-0.5 text-[11px] font-medium ${
+                <Badge
+                  className={
                     item.status === "modified"
-                      ? "bg-amber-100 text-amber-900"
+                      ? "bg-amber-100 text-amber-900 hover:bg-amber-100"
                       : item.status === "unsourced"
-                        ? "bg-indigo-100 text-indigo-900"
-                        : "bg-emerald-100 text-emerald-900"
-                  }`}
+                        ? "bg-indigo-100 text-indigo-900 hover:bg-indigo-100"
+                        : "bg-emerald-100 text-emerald-900 hover:bg-emerald-100"
+                  }
                 >
                   {item.status}
-                </span>
+                </Badge>
               </div>
 
               {item.changes.length > 0 ? (
@@ -114,11 +115,11 @@ export function DiffPanel({
                       <div className="font-mono text-[11px] text-muted-foreground">
                         {change.field}
                       </div>
-                      <div className="rounded bg-red-50 px-2 py-1 text-red-900">
+                      <div className="rounded-lg bg-red-50 px-2.5 py-1.5 text-red-900">
                         <span className="mr-1 font-semibold">Master:</span>
                         {change.before || "(empty)"}
                       </div>
-                      <div className="rounded bg-emerald-50 px-2 py-1 text-emerald-900">
+                      <div className="rounded-lg bg-emerald-50 px-2.5 py-1.5 text-emerald-900">
                         <span className="mr-1 font-semibold">Version:</span>
                         {change.after || "(empty)"}
                       </div>
@@ -140,7 +141,7 @@ export function DiffPanel({
           {diff.omittedFromVersion.map((omitted) => (
             <div
               key={omitted.entryId}
-              className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-dashed p-3 text-xs"
+              className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-dashed border-border/90 bg-white/80 p-3.5 text-xs"
             >
               <div>
                 <div className="font-medium text-foreground">
@@ -155,6 +156,7 @@ export function DiffPanel({
                   type="button"
                   size="sm"
                   variant="outline"
+                  className="rounded-xl"
                   onClick={() => onRestoreEntry(omitted)}
                 >
                   <RotateCcw className="mr-1.5 h-3.5 w-3.5" />

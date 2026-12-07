@@ -2,6 +2,8 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { toast } from "sonner";
 import {
   AlertTriangle,
   ArrowDown,
@@ -64,7 +66,13 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { NativeSelect } from "@/components/ui/native-select";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import {
   Tooltip,
   TooltipContent,
@@ -196,6 +204,7 @@ export function CvThreePaneEditor({
   initialWarnings = [],
   allVersions = [],
 }: CvThreePaneEditorProps) {
+  const router = useRouter();
   const [history, setHistory] = useState(() =>
     createHistoryState<EditorSnapshot>({
       title: initialTitle,
@@ -238,16 +247,23 @@ export function CvThreePaneEditor({
   const [conflictState, setConflictState] = useState<{
     currentRevision: number;
     serverDocument: CvDocument | null;
+    serverTemplateId?: string;
+    serverStyleOverrides?: CvStyleOverrides;
   } | null>(null);
   const [warnings, setWarnings] =
     useState<StoredValidationWarning[]>(initialWarnings);
   const [guestPromptOpen, setGuestPromptOpen] = useState(false);
 
   const hydratedGuestRef = useRef(false);
-  const dirtyRef = useRef(false);
+  const changeSeqRef = useRef(0);
+  const savedSeqRef = useRef(0);
+  const inFlightPromiseRef = useRef<Promise<boolean> | null>(null);
+  const revisionRef = useRef(initialRevision);
+  const latestSnapshotRef = useRef<EditorSnapshot>(history.present);
   const autosaveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const current = history.present;
+  latestSnapshotRef.current = current;
   const canUndo = history.past.length > 0;
   const canRedo = history.future.length > 0;
 
@@ -278,8 +294,12 @@ export function CvThreePaneEditor({
 
   const commitChange = useCallback(
     (updater: (prev: EditorSnapshot) => EditorSnapshot) => {
-      setHistory((prev) => pushHistory(prev, updater(prev.present), 60));
-      dirtyRef.current = true;
+      setHistory((prev) => {
+        const next = updater(prev.present);
+        latestSnapshotRef.current = next;
+        return pushHistory(prev, next, 60);
+      });
+      changeSeqRef.current += 1;
       setSaveStatus("dirty");
       setSaveError(null);
     },
@@ -289,18 +309,22 @@ export function CvThreePaneEditor({
   const handleUndo = useCallback(() => {
     setHistory((prev) => {
       if (prev.past.length === 0) return prev;
-      dirtyRef.current = true;
+      const undone = undoHistory(prev);
+      latestSnapshotRef.current = undone.present;
+      changeSeqRef.current += 1;
       setSaveStatus("dirty");
-      return undoHistory(prev);
+      return undone;
     });
   }, []);
 
   const handleRedo = useCallback(() => {
     setHistory((prev) => {
       if (prev.future.length === 0) return prev;
-      dirtyRef.current = true;
+      const redone = redoHistory(prev);
+      latestSnapshotRef.current = redone.present;
+      changeSeqRef.current += 1;
       setSaveStatus("dirty");
-      return redoHistory(prev);
+      return redone;
     });
   }, []);
 
@@ -335,141 +359,274 @@ export function CvThreePaneEditor({
   }, [handleUndo, handleRedo]);
 
   const persistNow = useCallback(
-    async (snapshot: EditorSnapshot, forceOverwrite = false) => {
+    async (
+      snapshotOverride?: EditorSnapshot,
+      forceOverwrite = false,
+      options?: { notify?: boolean },
+    ): Promise<boolean> => {
+      if (autosaveTimerRef.current) {
+        clearTimeout(autosaveTimerRef.current);
+        autosaveTimerRef.current = null;
+      }
+
+      const snapshot = snapshotOverride ?? latestSnapshotRef.current;
+
       if (mode === "guest") {
         saveGuestDraft({
           document: snapshot.document,
           templateId: snapshot.templateId,
           styleOverrides: snapshot.styleOverrides,
         });
-        dirtyRef.current = false;
+        savedSeqRef.current = changeSeqRef.current;
         setSaveStatus("saved");
-        return;
+        return true;
       }
 
+      if (inFlightPromiseRef.current && !forceOverwrite) {
+        await inFlightPromiseRef.current;
+        if (changeSeqRef.current <= savedSeqRef.current) {
+          return true;
+        }
+        return persistNow(latestSnapshotRef.current, false, options);
+      }
+
+      const targetSeq = changeSeqRef.current;
       setSaveStatus("saving");
       setSaveError(null);
 
-      try {
-        if (mode === "master") {
-          const response = await fetch("/api/v1/master-cv", {
-            method: "PUT",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({
-              document: snapshot.document,
-              mode: "replace",
-              ...(forceOverwrite ? {} : { expectedRevision: revision }),
-            }),
-          });
-
-          if (response.status === 409) {
-            const data = (await response.json()) as {
-              currentRevision: number;
-              document?: CvDocument;
-            };
-            setConflictState({
-              currentRevision: data.currentRevision,
-              serverDocument: data.document ?? null,
-            });
-            setSaveStatus("conflict");
-            return;
-          }
-
-          if (!response.ok) {
-            const data = (await response.json().catch(() => ({}))) as {
-              error?: string;
-            };
-            setSaveError(data.error ?? "Failed to save Master CV.");
-            setSaveStatus("error");
-            return;
-          }
-
-          const data = (await response.json()) as { revision: number };
-          setRevision(data.revision);
-          setConflictState(null);
-          dirtyRef.current = false;
-          setSaveStatus("saved");
-          return;
-        }
-
-        if (mode === "version" && versionId) {
-          const response = await fetch(
-            `/api/v1/versions/${encodeURIComponent(versionId)}`,
-            {
+      const runSave = async (): Promise<boolean> => {
+        try {
+          if (mode === "master") {
+            const response = await fetch("/api/v1/master-cv", {
               method: "PUT",
               headers: { "Content-Type": "application/json" },
               body: JSON.stringify({
-                title: snapshot.title.trim() || "Untitled CV",
                 document: snapshot.document,
                 templateId: snapshot.templateId,
                 styleOverrides: snapshot.styleOverrides ?? null,
-                ...(forceOverwrite ? {} : { expectedRevision: revision }),
+                mode: "replace",
+                ...(forceOverwrite
+                  ? {}
+                  : { expectedRevision: revisionRef.current }),
               }),
-            },
-          );
-
-          if (response.status === 409) {
-            const data = (await response.json()) as {
-              currentRevision: number;
-              document?: CvDocument | null;
-            };
-            setConflictState({
-              currentRevision: data.currentRevision,
-              serverDocument: data.document ?? null,
             });
-            setSaveStatus("conflict");
-            return;
+
+            if (response.status === 409) {
+              const data = (await response.json()) as {
+                currentRevision: number;
+                document?: CvDocument;
+                templateId?: string;
+                styleOverrides?: CvStyleOverrides | null;
+              };
+              setConflictState({
+                currentRevision: data.currentRevision,
+                serverDocument: data.document ?? null,
+                serverTemplateId: data.templateId,
+                serverStyleOverrides: data.styleOverrides ?? undefined,
+              });
+              setSaveStatus("conflict");
+              return false;
+            }
+
+            if (!response.ok) {
+              const data = (await response.json().catch(() => ({}))) as {
+                error?: string;
+              };
+              const msg = data.error ?? "Failed to save Master CV.";
+              setSaveError(msg);
+              setSaveStatus("error");
+              if (options?.notify) toast.error(msg);
+              return false;
+            }
+
+            const data = (await response.json()) as { revision: number };
+            revisionRef.current = data.revision;
+            setRevision(data.revision);
+            setConflictState(null);
+            savedSeqRef.current = Math.max(savedSeqRef.current, targetSeq);
+            if (changeSeqRef.current === savedSeqRef.current) {
+              setSaveStatus("saved");
+              if (options?.notify) toast.success("Master CV saved");
+            } else {
+              setSaveStatus("dirty");
+            }
+            return true;
           }
 
-          if (!response.ok) {
-            const data = (await response.json().catch(() => ({}))) as {
-              error?: string;
+          if (mode === "version" && versionId) {
+            const response = await fetch(
+              `/api/v1/versions/${encodeURIComponent(versionId)}`,
+              {
+                method: "PUT",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                  title: snapshot.title.trim() || "Untitled CV",
+                  document: snapshot.document,
+                  templateId: snapshot.templateId,
+                  styleOverrides: snapshot.styleOverrides ?? null,
+                  ...(forceOverwrite
+                    ? {}
+                    : { expectedRevision: revisionRef.current }),
+                }),
+              },
+            );
+
+            if (response.status === 409) {
+              const data = (await response.json()) as {
+                currentRevision: number;
+                document?: CvDocument | null;
+              };
+              setConflictState({
+                currentRevision: data.currentRevision,
+                serverDocument: data.document ?? null,
+              });
+              setSaveStatus("conflict");
+              return false;
+            }
+
+            if (!response.ok) {
+              const data = (await response.json().catch(() => ({}))) as {
+                error?: string;
+              };
+              const msg = data.error ?? "Failed to save CV version.";
+              setSaveError(msg);
+              setSaveStatus("error");
+              if (options?.notify) toast.error(msg);
+              return false;
+            }
+
+            const data = (await response.json()) as {
+              revision: number;
+              validationWarnings?: StoredValidationWarning[];
             };
-            setSaveError(data.error ?? "Failed to save CV version.");
-            setSaveStatus("error");
-            return;
+            revisionRef.current = data.revision;
+            setRevision(data.revision);
+            if (Array.isArray(data.validationWarnings)) {
+              setWarnings(data.validationWarnings);
+            }
+            setConflictState(null);
+            savedSeqRef.current = Math.max(savedSeqRef.current, targetSeq);
+            if (changeSeqRef.current === savedSeqRef.current) {
+              setSaveStatus("saved");
+              if (options?.notify) toast.success("CV version saved");
+            } else {
+              setSaveStatus("dirty");
+            }
+            return true;
           }
 
-          const data = (await response.json()) as {
-            revision: number;
-            validationWarnings?: StoredValidationWarning[];
-          };
-          setRevision(data.revision);
-          if (Array.isArray(data.validationWarnings)) {
-            setWarnings(data.validationWarnings);
-          }
-          setConflictState(null);
-          dirtyRef.current = false;
-          setSaveStatus("saved");
+          return true;
+        } catch {
+          setSaveError("Network error while saving.");
+          setSaveStatus("error");
+          if (options?.notify) toast.error("Network error while saving.");
+          return false;
         }
-      } catch {
-        setSaveError("Network error while saving.");
-        setSaveStatus("error");
+      };
+
+      const promise = runSave().finally(() => {
+        if (inFlightPromiseRef.current === promise) {
+          inFlightPromiseRef.current = null;
+        }
+      });
+      inFlightPromiseRef.current = promise;
+
+      const ok = await promise;
+      if (ok && changeSeqRef.current > savedSeqRef.current) {
+        return persistNow(latestSnapshotRef.current, false, { notify: false });
       }
+      return ok;
     },
-    [mode, revision, versionId],
+    [mode, versionId],
   );
 
   // Debounced autosave effect
   useEffect(() => {
-    if (!dirtyRef.current) return;
-    if (saveStatus === "conflict") return;
+    if (changeSeqRef.current <= savedSeqRef.current) return;
+    if (saveStatus === "conflict" || saveStatus === "saving") return;
+    if (inFlightPromiseRef.current) return;
 
     if (autosaveTimerRef.current) {
       clearTimeout(autosaveTimerRef.current);
     }
 
-    const delayMs = mode === "guest" ? 250 : 800;
+    const delayMs = mode === "guest" ? 250 : 700;
     autosaveTimerRef.current = setTimeout(() => {
-      void persistNow(current, false);
+      void persistNow(latestSnapshotRef.current, false);
     }, delayMs);
 
     return () => {
       if (autosaveTimerRef.current) {
         clearTimeout(autosaveTimerRef.current);
+        autosaveTimerRef.current = null;
       }
     };
   }, [current, mode, persistNow, saveStatus]);
+
+  // Warn before closing tab if unsaved changes exist on persisted docs
+  useEffect(() => {
+    if (mode === "guest") return;
+    const handleBeforeUnload = (event: BeforeUnloadEvent) => {
+      if (
+        changeSeqRef.current > savedSeqRef.current ||
+        inFlightPromiseRef.current
+      ) {
+        event.preventDefault();
+        event.returnValue = "";
+      }
+    };
+    window.addEventListener("beforeunload", handleBeforeUnload);
+    return () => window.removeEventListener("beforeunload", handleBeforeUnload);
+  }, [mode]);
+
+  const flushBeforeNavigate = useCallback(
+    async (event: React.MouseEvent, targetHref: string) => {
+      if (
+        mode === "guest" ||
+        event.metaKey ||
+        event.ctrlKey ||
+        event.shiftKey ||
+        event.altKey ||
+        event.button !== 0
+      ) {
+        return;
+      }
+      event.preventDefault();
+      if (
+        changeSeqRef.current > savedSeqRef.current ||
+        inFlightPromiseRef.current
+      ) {
+        await persistNow(latestSnapshotRef.current, false);
+      }
+      router.push(targetHref);
+      router.refresh();
+    },
+    [mode, persistNow, router],
+  );
+
+  const flushBeforePdfAction = useCallback(
+    async (
+      event: React.MouseEvent,
+      href: string,
+      openInNewTab: boolean,
+    ) => {
+      if (mode === "guest") return;
+      if (
+        changeSeqRef.current > savedSeqRef.current ||
+        inFlightPromiseRef.current
+      ) {
+        event.preventDefault();
+        const saved = await persistNow(latestSnapshotRef.current, false);
+        if (!saved) return;
+        if (openInNewTab) {
+          window.open(href, "_blank", "noopener,noreferrer");
+        } else {
+          window.location.assign(href);
+        }
+      }
+    },
+    [mode, persistNow],
+  );
 
   function handleAddSection(
     type: CvSectionType = addSectionType,
@@ -684,14 +841,14 @@ export function CvThreePaneEditor({
     mode === "version" && versionId
       ? `/api/versions/${encodeURIComponent(versionId)}/pdf`
       : mode === "master"
-        ? `/api/v1/master-cv/pdf?templateId=${encodeURIComponent(current.templateId)}`
+        ? `/api/v1/master-cv/pdf`
         : undefined;
 
   const pdfDownloadHref =
     mode === "version" && versionId
       ? `/api/versions/${encodeURIComponent(versionId)}/pdf?download=1`
       : mode === "master"
-        ? `/api/v1/master-cv/pdf?templateId=${encodeURIComponent(current.templateId)}&download=1`
+        ? `/api/v1/master-cv/pdf?download=1`
         : undefined;
 
   const targetSummary =
@@ -714,7 +871,15 @@ export function CvThreePaneEditor({
               className="h-9 rounded-xl border-border/80 bg-white px-3 text-xs font-medium hover:bg-muted/60"
               asChild
             >
-              <Link href={mode === "guest" ? "/" : "/dashboard"}>
+              <Link
+                href={mode === "guest" ? "/" : "/dashboard"}
+                onClick={(e) =>
+                  void flushBeforeNavigate(
+                    e,
+                    mode === "guest" ? "/" : "/dashboard",
+                  )
+                }
+              >
                 <LayoutGrid className="size-3.5 text-muted-foreground" />
                 <span>{mode === "guest" ? "Home" : "Dashboard"}</span>
               </Link>
@@ -779,11 +944,12 @@ export function CvThreePaneEditor({
               <div className="flex items-center gap-1">
                 <Input
                   aria-label="CV version title"
+                  title={current.title}
                   value={current.title}
                   onChange={(e) =>
                     commitChange((prev) => ({ ...prev, title: e.target.value }))
                   }
-                  className="h-9 w-48 rounded-xl border-border/80 bg-muted/40 text-xs font-semibold sm:w-56"
+                  className="h-9 w-52 rounded-xl border-border/80 bg-muted/40 text-xs font-semibold sm:w-64 lg:w-72"
                 />
                 {allVersions.length > 0 ? (
                   <DropdownMenu>
@@ -804,7 +970,12 @@ export function CvThreePaneEditor({
                         Switch Document
                       </DropdownMenuLabel>
                       <DropdownMenuItem asChild>
-                        <Link href="/master-cv">
+                        <Link
+                          href="/master-cv"
+                          onClick={(e) =>
+                            void flushBeforeNavigate(e, "/master-cv")
+                          }
+                        >
                           <FileText className="mr-2 size-3.5" />
                           Master CV (Canonical)
                         </Link>
@@ -814,6 +985,12 @@ export function CvThreePaneEditor({
                         <DropdownMenuItem key={ver.id} asChild>
                           <Link
                             href={`/versions/${ver.id}`}
+                            onClick={(e) =>
+                              void flushBeforeNavigate(
+                                e,
+                                `/versions/${ver.id}`,
+                              )
+                            }
                             className={cn(
                               ver.id === versionId && "font-semibold",
                             )}
@@ -845,7 +1022,12 @@ export function CvThreePaneEditor({
                   </DropdownMenuLabel>
                   {allVersions.map((ver) => (
                     <DropdownMenuItem key={ver.id} asChild>
-                      <Link href={`/versions/${ver.id}`}>
+                      <Link
+                        href={`/versions/${ver.id}`}
+                        onClick={(e) =>
+                          void flushBeforeNavigate(e, `/versions/${ver.id}`)
+                        }
+                      >
                         <span className="truncate">{ver.title}</span>
                       </Link>
                     </DropdownMenuItem>
@@ -915,7 +1097,7 @@ export function CvThreePaneEditor({
                   variant="outline"
                   className="h-9 rounded-xl"
                   disabled={saveStatus === "saving"}
-                  onClick={() => void persistNow(current, false)}
+                  onClick={() => void persistNow(current, false, { notify: true })}
                 >
                   <Save className="size-3.5" />
                   Save
@@ -926,7 +1108,12 @@ export function CvThreePaneEditor({
                     className="h-9 rounded-xl px-4 font-semibold shadow-xs"
                     asChild
                   >
-                    <a href={pdfDownloadHref}>
+                    <a
+                      href={pdfDownloadHref}
+                      onClick={(e) =>
+                        void flushBeforePdfAction(e, pdfDownloadHref, false)
+                      }
+                    >
                       <FileDown className="size-3.5" />
                       Download PDF
                     </a>
@@ -1014,16 +1201,24 @@ export function CvThreePaneEditor({
                   variant="outline"
                   className="rounded-xl bg-white"
                   onClick={() => {
-                    setHistory(
-                      createHistoryState({
-                        ...current,
-                        document: conflictState.serverDocument!,
-                      }),
-                    );
+                    const reloaded: EditorSnapshot = {
+                      ...current,
+                      document: conflictState.serverDocument!,
+                      ...(conflictState.serverTemplateId
+                        ? { templateId: conflictState.serverTemplateId }
+                        : {}),
+                      ...(conflictState.serverStyleOverrides !== undefined
+                        ? { styleOverrides: conflictState.serverStyleOverrides }
+                        : {}),
+                    };
+                    latestSnapshotRef.current = reloaded;
+                    setHistory(createHistoryState(reloaded));
+                    revisionRef.current = conflictState.currentRevision;
                     setRevision(conflictState.currentRevision);
                     setConflictState(null);
-                    dirtyRef.current = false;
+                    savedSeqRef.current = changeSeqRef.current;
                     setSaveStatus("saved");
+                    toast.info("Reloaded latest saved copy");
                   }}
                 >
                   <RefreshCw className="size-3.5" />
@@ -1035,9 +1230,10 @@ export function CvThreePaneEditor({
                 size="sm"
                 className="rounded-xl"
                 onClick={() => {
+                  revisionRef.current = conflictState.currentRevision;
                   setRevision(conflictState.currentRevision);
                   setConflictState(null);
-                  void persistNow(current, true);
+                  void persistNow(current, true, { notify: true });
                 }}
               >
                 Overwrite with my edits
@@ -1732,27 +1928,41 @@ export function CvThreePaneEditor({
                   </div>
 
                   <div className="flex flex-wrap items-center gap-2 border-t border-border/60 pt-2.5">
-                    <NativeSelect
-                      aria-label="Section type to add"
-                      wrapperClassName="min-w-[160px] flex-1"
-                      className="h-8 rounded-lg bg-white text-xs"
-                      value={addSectionType}
-                      onChange={(e) =>
-                        setAddSectionType(e.target.value as CvSectionType)
-                      }
-                    >
-                      {SECTION_TYPES.map((type) => (
-                        <option key={type} value={type}>
-                          {SECTION_LABELS[type]}
-                        </option>
-                      ))}
-                    </NativeSelect>
+                    <div className="min-w-[160px] flex-1">
+                      <Select
+                        value={addSectionType}
+                        onValueChange={(value) =>
+                          setAddSectionType(value as CvSectionType)
+                        }
+                      >
+                        <SelectTrigger
+                          size="sm"
+                          aria-label="Section type to add"
+                          className="h-8 w-full rounded-xl bg-white text-xs"
+                        >
+                          <SelectValue placeholder="Choose section type" />
+                        </SelectTrigger>
+                        <SelectContent>
+                          {SECTION_TYPES.map((type) => {
+                            const Icon = getSectionIcon(type);
+                            return (
+                              <SelectItem key={type} value={type} className="text-xs">
+                                <span className="inline-flex items-center gap-2">
+                                  <Icon className="size-3.5 text-muted-foreground" />
+                                  <span>{SECTION_LABELS[type]}</span>
+                                </span>
+                              </SelectItem>
+                            );
+                          })}
+                        </SelectContent>
+                      </Select>
+                    </div>
 
                     <Button
                       type="button"
                       size="sm"
                       variant="outline"
-                      className="h-8 rounded-lg bg-white px-3 text-xs"
+                      className="h-8 rounded-xl bg-white px-3 text-xs"
                       onClick={() => handleAddSection(addSectionType)}
                     >
                       <Plus className="size-3.5" />
@@ -1835,6 +2045,11 @@ export function CvThreePaneEditor({
                 styleOverrides={current.styleOverrides}
                 scale={previewScale}
                 finalPdfHref={pdfViewHref}
+                onBeforeViewFinalPdf={
+                  pdfViewHref
+                    ? (e) => void flushBeforePdfAction(e, pdfViewHref, true)
+                    : undefined
+                }
                 onViewFinalPdf={
                   mode === "guest" ? () => setGuestPromptOpen(true) : undefined
                 }

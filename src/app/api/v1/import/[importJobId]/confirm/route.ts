@@ -2,6 +2,7 @@ import { headers } from "next/headers";
 import { z } from "zod";
 import { auth } from "@/lib/auth";
 import { cvDocumentSchema } from "@/lib/cv/schema";
+import { getTemplateOrDefault } from "@/lib/cv/templates";
 import {
   getImportJobRow,
   markImportJobApplied,
@@ -14,6 +15,7 @@ export const dynamic = "force-dynamic";
 const confirmImportSchema = z.object({
   document: cvDocumentSchema,
   mode: z.enum(["merge", "replace"]).default("merge"),
+  templateId: z.string().max(120).optional(),
 });
 
 export async function POST(
@@ -50,10 +52,15 @@ export async function POST(
     );
   }
 
+  const normalizedTemplateId = parsed.data.templateId
+    ? getTemplateOrDefault(parsed.data.templateId).id
+    : undefined;
+
   const saved = await saveMasterCvDocument({
     userId: session.user.id,
     document: parsed.data.document,
     mode: parsed.data.mode,
+    templateId: normalizedTemplateId,
   });
 
   await markImportJobApplied(
@@ -68,6 +75,7 @@ export async function POST(
     importJobId,
     masterCv: {
       id: saved.id,
+      templateId: saved.templateId,
       revision: saved.revision,
       created: saved.created,
       updatedAt: saved.updatedAt?.toISOString() ?? null,

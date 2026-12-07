@@ -33,6 +33,7 @@ import {
   createEmptyCvDocument,
   type CvDocument,
 } from "@/lib/cv/schema";
+import { DEFAULT_TEMPLATE_ID } from "@/lib/cv/templates";
 import { generateMcpToken } from "@/lib/mcp/tokens";
 import { parseMcpScopes } from "@/lib/mcp/scopes";
 import type { McpAuditStatus } from "@/lib/mcp/audit";
@@ -232,6 +233,8 @@ export async function listRecentAuditLogs(
 export interface MasterCvSnapshot {
   id: string | null;
   document: CvDocument;
+  templateId: string;
+  styleConfig: Record<string, unknown> | null;
   revision: number;
   updatedAt: Date | null;
 }
@@ -246,7 +249,14 @@ export async function getMasterCvSnapshot(
     .limit(1);
 
   if (!row) {
-    return { id: null, document: createEmptyCvDocument(), revision: 0, updatedAt: null };
+    return {
+      id: null,
+      document: createEmptyCvDocument(),
+      templateId: DEFAULT_TEMPLATE_ID,
+      styleConfig: null,
+      revision: 0,
+      updatedAt: null,
+    };
   }
 
   const parsed = cvDocumentSchema.safeParse(row.document);
@@ -258,6 +268,8 @@ export async function getMasterCvSnapshot(
   return {
     id: row.id,
     document: parsed.data,
+    templateId: row.templateId || DEFAULT_TEMPLATE_ID,
+    styleConfig: row.styleConfig ?? null,
     revision: row.revision,
     updatedAt: row.updatedAt,
   };
@@ -287,6 +299,8 @@ export async function saveMasterCvDocument(input: {
   document: CvDocument;
   mode: "replace" | "merge";
   expectedRevision?: number;
+  templateId?: string;
+  styleConfig?: Record<string, unknown> | null;
 }): Promise<SavedMasterCv> {
   const existing = await getMasterCvSnapshot(input.userId);
   if (
@@ -306,6 +320,12 @@ export async function saveMasterCvDocument(input: {
       .update(masterCv)
       .set({
         document: nextDocument as unknown as Record<string, unknown>,
+        ...(input.templateId !== undefined
+          ? { templateId: input.templateId }
+          : {}),
+        ...(input.styleConfig !== undefined
+          ? { styleConfig: input.styleConfig }
+          : {}),
         revision: existing.revision + 1,
         updatedAt: new Date(),
       })
@@ -327,6 +347,8 @@ export async function saveMasterCvDocument(input: {
     return {
       id: row.id,
       document: nextDocument,
+      templateId: row.templateId || DEFAULT_TEMPLATE_ID,
+      styleConfig: row.styleConfig ?? null,
       revision: row.revision,
       updatedAt: row.updatedAt,
       created: false,
@@ -338,6 +360,8 @@ export async function saveMasterCvDocument(input: {
     .values({
       userId: input.userId,
       document: nextDocument as unknown as Record<string, unknown>,
+      templateId: input.templateId ?? DEFAULT_TEMPLATE_ID,
+      styleConfig: input.styleConfig ?? null,
     })
     .returning();
   const row = rows[0];
@@ -347,6 +371,8 @@ export async function saveMasterCvDocument(input: {
   return {
     id: row.id,
     document: nextDocument,
+    templateId: row.templateId || DEFAULT_TEMPLATE_ID,
+    styleConfig: row.styleConfig ?? null,
     revision: row.revision,
     updatedAt: row.updatedAt,
     created: true,
@@ -367,11 +393,26 @@ export function mergeCvDocuments(
     }
   }
 
-  const baseTypes = new Set(base.sections.map((s) => s.type));
+  const baseIds = new Set(base.sections.map((s) => s.id));
+  const baseCountByType = new Map<string, number>();
+  for (const s of base.sections) {
+    baseCountByType.set(s.type, (baseCountByType.get(s.type) ?? 0) + 1);
+  }
   const mergedSections: CvDocument["sections"] = base.sections.map((s) => ({ ...s }));
 
   for (const incomingSection of incoming.sections) {
-    const index = mergedSections.findIndex((s) => s.type === incomingSection.type);
+    const incomingTitleNorm = incomingSection.title.trim().toLowerCase();
+    let index = mergedSections.findIndex((s) => s.id === incomingSection.id);
+    if (index === -1) {
+      index = mergedSections.findIndex(
+        (s) =>
+          s.type === incomingSection.type &&
+          s.title.trim().toLowerCase() === incomingTitleNorm,
+      );
+    }
+    if (index === -1 && (baseCountByType.get(incomingSection.type) ?? 0) === 1) {
+      index = mergedSections.findIndex((s) => s.type === incomingSection.type);
+    }
     if (index === -1) {
       mergedSections.push({ ...incomingSection });
       continue;
@@ -391,9 +432,9 @@ export function mergeCvDocuments(
     target.entries = [...kept, ...appended] as typeof target.entries;
   }
 
-  // Preserve base order for known types, appending new sections at the end.
-  const ordered = mergedSections.filter((s) => baseTypes.has(s.type));
-  const appended = mergedSections.filter((s) => !baseTypes.has(s.type));
+  // Preserve base order for existing sections, appending new sections at the end.
+  const ordered = mergedSections.filter((s) => baseIds.has(s.id));
+  const appended = mergedSections.filter((s) => !baseIds.has(s.id));
 
   return {
     schemaVersion: base.schemaVersion,
@@ -1202,9 +1243,11 @@ export interface AccountDataExport {
   account: AccountProfile;
   masterCv: {
     id: string;
+    templateId: string;
     schemaVersion: number;
     revision: number;
     document: Record<string, unknown>;
+    styleConfig: Record<string, unknown> | null;
     createdAt: string;
     updatedAt: string;
   } | null;
@@ -1303,9 +1346,11 @@ export async function exportUserAccountData(
     masterCv: master
       ? {
           id: master.id,
+          templateId: master.templateId,
           schemaVersion: master.schemaVersion,
           revision: master.revision,
           document: master.document,
+          styleConfig: master.styleConfig ?? null,
           createdAt: master.createdAt.toISOString(),
           updatedAt: master.updatedAt.toISOString(),
         }

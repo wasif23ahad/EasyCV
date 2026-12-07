@@ -2,6 +2,8 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { toast } from "sonner";
 import {
   AlertTriangle,
   Check,
@@ -23,8 +25,15 @@ import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { StudioNavTrigger } from "@/components/shell/app-shell";
-import { NativeSelect } from "@/components/ui/native-select";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
+import { getTemplateOrDefault } from "@/lib/cv/templates";
 import { cn } from "@/lib/utils";
 import type { CoverLetterContent } from "@/lib/cv/cover-letter";
 import {
@@ -75,6 +84,7 @@ export function CoverLetterBuilder({
   masterBasics,
   cvVersions,
 }: CoverLetterBuilderProps) {
+  const router = useRouter();
   const [history, setHistory] = useState(() =>
     createHistoryState<LetterSnapshot>({
       title: initialTitle,
@@ -92,10 +102,15 @@ export function CoverLetterBuilder({
   const [saveError, setSaveError] = useState<string | null>(null);
   const [conflictRevision, setConflictRevision] = useState<number | null>(null);
 
-  const dirtyRef = useRef(false);
+  const changeSeqRef = useRef(0);
+  const savedSeqRef = useRef(0);
+  const inFlightPromiseRef = useRef<Promise<boolean> | null>(null);
+  const revisionRef = useRef(initialRevision);
+  const latestSnapshotRef = useRef<LetterSnapshot>(history.present);
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const current = history.present;
+  latestSnapshotRef.current = current;
   const canUndo = history.past.length > 0;
   const canRedo = history.future.length > 0;
 
@@ -106,8 +121,12 @@ export function CoverLetterBuilder({
 
   const commitChange = useCallback(
     (updater: (prev: LetterSnapshot) => LetterSnapshot) => {
-      setHistory((prev) => pushHistory(prev, updater(prev.present), 50));
-      dirtyRef.current = true;
+      setHistory((prev) => {
+        const next = updater(prev.present);
+        latestSnapshotRef.current = next;
+        return pushHistory(prev, next, 50);
+      });
+      changeSeqRef.current += 1;
       setSaveStatus("dirty");
       setSaveError(null);
     },
@@ -125,65 +144,179 @@ export function CoverLetterBuilder({
   }
 
   const persistNow = useCallback(
-    async (snapshot: LetterSnapshot, forceOverwrite = false) => {
+    async (
+      snapshotOverride?: LetterSnapshot,
+      forceOverwrite = false,
+      options?: { notify?: boolean },
+    ): Promise<boolean> => {
+      if (timerRef.current) {
+        clearTimeout(timerRef.current);
+        timerRef.current = null;
+      }
+
+      if (inFlightPromiseRef.current && !forceOverwrite) {
+        await inFlightPromiseRef.current;
+        if (changeSeqRef.current <= savedSeqRef.current) {
+          return true;
+        }
+        return persistNow(latestSnapshotRef.current, false, options);
+      }
+
+      const snapshot = snapshotOverride ?? latestSnapshotRef.current;
+      const targetSeq = changeSeqRef.current;
       setSaveStatus("saving");
       setSaveError(null);
-      try {
-        const response = await fetch(
-          `/api/v1/cover-letters/${encodeURIComponent(coverLetterId)}`,
-          {
-            method: "PUT",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({
-              title: snapshot.title.trim() || "Untitled Cover Letter",
-              content: snapshot.content,
-              templateId: snapshot.templateId,
-              styleOverrides: snapshot.styleOverrides ?? null,
-              cvVersionId: snapshot.cvVersionId,
-              ...(forceOverwrite ? {} : { expectedRevision: revision }),
-            }),
-          },
-        );
 
-        if (response.status === 409) {
-          const data = (await response.json()) as { currentRevision: number };
-          setConflictRevision(data.currentRevision);
-          setSaveStatus("conflict");
-          return;
-        }
+      const runSave = async (): Promise<boolean> => {
+        try {
+          const response = await fetch(
+            `/api/v1/cover-letters/${encodeURIComponent(coverLetterId)}`,
+            {
+              method: "PUT",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({
+                title: snapshot.title.trim() || "Untitled Cover Letter",
+                content: snapshot.content,
+                templateId: snapshot.templateId,
+                styleOverrides: snapshot.styleOverrides ?? null,
+                cvVersionId: snapshot.cvVersionId,
+                ...(forceOverwrite
+                  ? {}
+                  : { expectedRevision: revisionRef.current }),
+              }),
+            },
+          );
 
-        if (!response.ok) {
-          const data = (await response.json().catch(() => ({}))) as {
-            error?: string;
-          };
-          setSaveError(data.error ?? "Failed to save cover letter.");
+          if (response.status === 409) {
+            const data = (await response.json()) as { currentRevision: number };
+            setConflictRevision(data.currentRevision);
+            setSaveStatus("conflict");
+            return false;
+          }
+
+          if (!response.ok) {
+            const data = (await response.json().catch(() => ({}))) as {
+              error?: string;
+            };
+            const msg = data.error ?? "Failed to save cover letter.";
+            setSaveError(msg);
+            setSaveStatus("error");
+            if (options?.notify) toast.error(msg);
+            return false;
+          }
+
+          const data = (await response.json()) as { revision: number };
+          revisionRef.current = data.revision;
+          setRevision(data.revision);
+          setConflictRevision(null);
+          savedSeqRef.current = Math.max(savedSeqRef.current, targetSeq);
+          if (changeSeqRef.current === savedSeqRef.current) {
+            setSaveStatus("saved");
+            if (options?.notify) toast.success("Cover letter saved");
+          } else {
+            setSaveStatus("dirty");
+          }
+          return true;
+        } catch {
+          setSaveError("Network error while saving.");
           setSaveStatus("error");
-          return;
+          if (options?.notify) toast.error("Network error while saving.");
+          return false;
         }
+      };
 
-        const data = (await response.json()) as { revision: number };
-        setRevision(data.revision);
-        setConflictRevision(null);
-        dirtyRef.current = false;
-        setSaveStatus("saved");
-      } catch {
-        setSaveError("Network error while saving.");
-        setSaveStatus("error");
+      const promise = runSave().finally(() => {
+        if (inFlightPromiseRef.current === promise) {
+          inFlightPromiseRef.current = null;
+        }
+      });
+      inFlightPromiseRef.current = promise;
+
+      const ok = await promise;
+      if (ok && changeSeqRef.current > savedSeqRef.current) {
+        return persistNow(latestSnapshotRef.current, false, { notify: false });
       }
+      return ok;
     },
-    [coverLetterId, revision],
+    [coverLetterId],
   );
 
   useEffect(() => {
-    if (!dirtyRef.current || saveStatus === "conflict") return;
+    if (changeSeqRef.current <= savedSeqRef.current) return;
+    if (saveStatus === "conflict" || saveStatus === "saving") return;
+    if (inFlightPromiseRef.current) return;
     if (timerRef.current) clearTimeout(timerRef.current);
     timerRef.current = setTimeout(() => {
-      void persistNow(current, false);
-    }, 750);
+      void persistNow(latestSnapshotRef.current, false);
+    }, 700);
     return () => {
-      if (timerRef.current) clearTimeout(timerRef.current);
+      if (timerRef.current) {
+        clearTimeout(timerRef.current);
+        timerRef.current = null;
+      }
     };
   }, [current, persistNow, saveStatus]);
+
+  useEffect(() => {
+    const handleBeforeUnload = (event: BeforeUnloadEvent) => {
+      if (
+        changeSeqRef.current > savedSeqRef.current ||
+        inFlightPromiseRef.current
+      ) {
+        event.preventDefault();
+        event.returnValue = "";
+      }
+    };
+    window.addEventListener("beforeunload", handleBeforeUnload);
+    return () => window.removeEventListener("beforeunload", handleBeforeUnload);
+  }, []);
+
+  const flushBeforeNavigate = useCallback(
+    async (event: React.MouseEvent, targetHref: string) => {
+      if (
+        event.metaKey ||
+        event.ctrlKey ||
+        event.shiftKey ||
+        event.altKey ||
+        event.button !== 0
+      ) {
+        return;
+      }
+      event.preventDefault();
+      if (
+        changeSeqRef.current > savedSeqRef.current ||
+        inFlightPromiseRef.current
+      ) {
+        await persistNow(latestSnapshotRef.current, false);
+      }
+      router.push(targetHref);
+      router.refresh();
+    },
+    [persistNow, router],
+  );
+
+  const flushBeforePdfAction = useCallback(
+    async (
+      event: React.MouseEvent,
+      href: string,
+      openInNewTab: boolean,
+    ) => {
+      if (
+        changeSeqRef.current > savedSeqRef.current ||
+        inFlightPromiseRef.current
+      ) {
+        event.preventDefault();
+        const saved = await persistNow(latestSnapshotRef.current, false);
+        if (!saved) return;
+        if (openInNewTab) {
+          window.open(href, "_blank", "noopener,noreferrer");
+        } else {
+          window.location.assign(href);
+        }
+      }
+    },
+    [persistNow],
+  );
 
   function handleSyncSenderFromMaster() {
     commitChange((prev) => ({
@@ -197,6 +330,7 @@ export function CoverLetterBuilder({
         senderLocation: masterBasics.location || undefined,
       },
     }));
+    toast.success("Synced sender details from Master CV");
   }
 
   function handleCopyDesignFromResume() {
@@ -208,6 +342,7 @@ export function CoverLetterBuilder({
       templateId: linked.templateId,
       styleOverrides: linked.styleOverrides,
     }));
+    toast.success(`Copied design from "${linked.title}"`);
   }
 
   const pdfInlineHref = `/api/v1/cover-letters/${encodeURIComponent(coverLetterId)}/pdf`;
@@ -226,7 +361,10 @@ export function CoverLetterBuilder({
             className="h-9 rounded-xl border-border/80 bg-white px-3 text-xs font-medium hover:bg-muted/60"
             asChild
           >
-            <Link href="/cover-letters">
+            <Link
+              href="/cover-letters"
+              onClick={(e) => void flushBeforeNavigate(e, "/cover-letters")}
+            >
               <LayoutGrid className="size-3.5 text-muted-foreground" />
               <span>Cover Letters</span>
             </Link>
@@ -309,18 +447,28 @@ export function CoverLetterBuilder({
             variant="outline"
             className="h-9 rounded-xl"
             disabled={saveStatus === "saving"}
-            onClick={() => void persistNow(current, false)}
+            onClick={() => void persistNow(current, false, { notify: true })}
           >
             <Save className="size-3.5" />
             Save
           </Button>
           <Button size="sm" variant="outline" className="h-9 rounded-xl" asChild>
-            <a href={pdfInlineHref} target="_blank" rel="noopener noreferrer">
+            <a
+              href={pdfInlineHref}
+              target="_blank"
+              rel="noopener noreferrer"
+              onClick={(e) => void flushBeforePdfAction(e, pdfInlineHref, true)}
+            >
               View final PDF
             </a>
           </Button>
           <Button size="sm" className="h-9 rounded-xl px-4 font-semibold" asChild>
-            <a href={pdfDownloadHref}>
+            <a
+              href={pdfDownloadHref}
+              onClick={(e) =>
+                void flushBeforePdfAction(e, pdfDownloadHref, false)
+              }
+            >
               <FileDown className="size-3.5" />
               Download PDF
             </a>
@@ -351,9 +499,10 @@ export function CoverLetterBuilder({
               type="button"
               size="sm"
               onClick={() => {
+                revisionRef.current = conflictRevision;
                 setRevision(conflictRevision);
                 setConflictRevision(null);
-                void persistNow(current, true);
+                void persistNow(current, true, { notify: true });
               }}
             >
               Overwrite
@@ -406,11 +555,10 @@ export function CoverLetterBuilder({
                 <Label htmlFor="cl-linked-cv" className="text-xs">
                   Linked CV version (optional)
                 </Label>
-                <NativeSelect
-                  id="cl-linked-cv"
-                  value={current.cvVersionId ?? ""}
-                  onChange={(e) => {
-                    const nextId = e.target.value || null;
+                <Select
+                  value={current.cvVersionId ?? "__none__"}
+                  onValueChange={(value) => {
+                    const nextId = value === "__none__" ? null : value;
                     const linked = cvVersions.find((v) => v.id === nextId);
                     commitChange((prev) => ({
                       ...prev,
@@ -419,13 +567,24 @@ export function CoverLetterBuilder({
                     }));
                   }}
                 >
-                  <option value="">Not linked to a specific CV version</option>
-                  {cvVersions.map((v) => (
-                    <option key={v.id} value={v.id}>
-                      {v.title} ({v.templateId})
-                    </option>
-                  ))}
-                </NativeSelect>
+                  <SelectTrigger
+                    id="cl-linked-cv"
+                    aria-label="Linked CV version (optional)"
+                    className="h-9 w-full rounded-xl bg-white text-xs font-medium"
+                  >
+                    <SelectValue placeholder="Not linked to a specific CV version" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="__none__" className="text-xs">
+                      Not linked to a specific CV version
+                    </SelectItem>
+                    {cvVersions.map((v) => (
+                      <SelectItem key={v.id} value={v.id} className="text-xs">
+                        {v.title} · {getTemplateOrDefault(v.templateId).name}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
               </div>
 
               {/* Sender details */}
@@ -664,9 +823,14 @@ export function CoverLetterBuilder({
               disabled={!canUndo}
               aria-label="Undo"
               onClick={() => {
-                setHistory((prev) => undoHistory(prev));
-                dirtyRef.current = true;
-                setSaveStatus("dirty");
+                setHistory((prev) => {
+                  if (prev.past.length === 0) return prev;
+                  const undone = undoHistory(prev);
+                  latestSnapshotRef.current = undone.present;
+                  changeSeqRef.current += 1;
+                  setSaveStatus("dirty");
+                  return undone;
+                });
               }}
             >
               <Undo2 className="size-4" />
@@ -680,9 +844,14 @@ export function CoverLetterBuilder({
               disabled={!canRedo}
               aria-label="Redo"
               onClick={() => {
-                setHistory((prev) => redoHistory(prev));
-                dirtyRef.current = true;
-                setSaveStatus("dirty");
+                setHistory((prev) => {
+                  if (prev.future.length === 0) return prev;
+                  const redone = redoHistory(prev);
+                  latestSnapshotRef.current = redone.present;
+                  changeSeqRef.current += 1;
+                  setSaveStatus("dirty");
+                  return redone;
+                });
               }}
             >
               <Redo2 className="size-4" />

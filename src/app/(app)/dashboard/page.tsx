@@ -81,6 +81,17 @@ export default async function DashboardPage() {
         masterCv.document.sections.length > 0),
   );
 
+  let masterStyleOverrides: CvStyleOverrides | undefined;
+  if (masterCv?.styleConfig) {
+    const parsedMasterStyle = cvStyleOverridesSchema.safeParse(
+      masterCv.styleConfig,
+    );
+    if (parsedMasterStyle.success) {
+      masterStyleOverrides = parsedMasterStyle.data;
+    }
+  }
+  const masterPreset = getTemplateOrDefault(masterCv?.templateId);
+
   const masterItem: DashboardVersionListItem | null =
     masterCv?.id && masterHasContent
       ? {
@@ -91,7 +102,7 @@ export default async function DashboardPage() {
           title: masterCv.document.basics.fullName || "Master CV",
           subtitle: masterCv.document.basics.headline || null,
           metaLine: [
-            masterCv.document.basics.email,
+            masterPreset.name,
             `Rev ${masterCv.revision}`,
             masterCv.updatedAt
               ? `Updated ${masterCv.updatedAt.toLocaleDateString()}`
@@ -100,9 +111,12 @@ export default async function DashboardPage() {
             .filter(Boolean)
             .join(" · "),
           document: masterCv.document,
-          templateId: "classic-academic",
-          templateName: "Academic Classic",
-          pageSize: "A4",
+          templateId: masterPreset.id,
+          templateName: masterPreset.name,
+          pageSize:
+            masterStyleOverrides?.pageSize ??
+            masterPreset.defaultStyle.pageSize,
+          styleOverrides: masterStyleOverrides,
           revision: masterCv.revision,
           updatedLabel: masterCv.updatedAt
             ? masterCv.updatedAt.toLocaleDateString()

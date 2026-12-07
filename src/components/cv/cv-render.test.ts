@@ -269,4 +269,66 @@ describe("CV rendering components, theme geometry, and pagination", () => {
     expect(html).toContain("LangChain");
     expect(html).toContain("FAISS");
   });
+
+  it("renders inline SVG contact icons for headerSeparator=icons, split date/location layout, and clickable company URLs in company-role + below subtitle modes", () => {
+    const html = renderToStaticMarkup(
+      createElement(CvDocumentRenderer, {
+        document: {
+          ...richSampleDoc,
+          sections: [
+            {
+              id: "sec-exp",
+              type: "experience",
+              title: "Experience",
+              entries: [
+                {
+                  id: "exp-link-1",
+                  company: "Helios Data",
+                  url: "https://helios.example.com",
+                  role: "Principal Engineer",
+                  location: "San Francisco, CA",
+                  startDate: "2022-04",
+                  isCurrent: true,
+                  bullets: ["Led core storage engine."],
+                },
+              ],
+            },
+            {
+              id: "sec-edu",
+              type: "education",
+              title: "Education",
+              entries: [
+                {
+                  id: "edu-split-1",
+                  institution: "UC Berkeley",
+                  degree: "B.S.",
+                  field: "Computer Science",
+                  location: "Berkeley, CA",
+                  startDate: "2011-09",
+                  endDate: "2015-05",
+                  bullets: [],
+                },
+              ],
+            },
+          ],
+        },
+        templateId: "classic-clean",
+        styleOverrides: {
+          headerSeparator: "icons",
+          dateLocationPosition: "split",
+          experienceOrder: "company-role",
+          subtitlePlacement: "below",
+        },
+        mode: "print",
+      }),
+    );
+
+    expect(html).toContain('data-cv-contact-icon="email"');
+    expect(html).toContain('data-cv-contact-icon="phone"');
+    expect(html).toContain('data-cv-contact-icon="location"');
+    expect(html).toContain('data-cv-contact-icon="link"');
+    expect(html).toContain('data-cv-date-layout="split"');
+    expect(html).toContain('href="https://helios.example.com"');
+    expect(html).toContain("Berkeley, CA");
+  });
 });

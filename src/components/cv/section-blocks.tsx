@@ -63,6 +63,85 @@ function formatAcademicLinkLabel(label: string, url: string): string {
   return label;
 }
 
+function ContactItemGlyph({ kind }: { kind?: string }) {
+  switch (kind) {
+    case "email":
+      return (
+        <svg
+          aria-hidden="true"
+          data-cv-contact-icon="email"
+          viewBox="0 0 16 16"
+          className="h-[0.95em] w-[0.95em] shrink-0 opacity-75"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="1.4"
+        >
+          <rect x="2" y="3.5" width="12" height="9" rx="1.5" />
+          <path d="m2.5 4.5 5.5 4 5.5-4" />
+        </svg>
+      );
+    case "phone":
+      return (
+        <svg
+          aria-hidden="true"
+          data-cv-contact-icon="phone"
+          viewBox="0 0 16 16"
+          className="h-[0.95em] w-[0.95em] shrink-0 opacity-75"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="1.4"
+        >
+          <path d="M4.2 2.5h2.2l1 2.7-1.4 1.1a7.4 7.4 0 0 0 3.7 3.7l1.1-1.4 2.7 1v2.2a1.3 1.3 0 0 1-1.4 1.3A10.6 10.6 0 0 1 2.9 3.9 1.3 1.3 0 0 1 4.2 2.5Z" />
+        </svg>
+      );
+    case "location":
+      return (
+        <svg
+          aria-hidden="true"
+          data-cv-contact-icon="location"
+          viewBox="0 0 16 16"
+          className="h-[0.95em] w-[0.95em] shrink-0 opacity-75"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="1.4"
+        >
+          <path d="M8 14s4.5-4 4.5-7.5a4.5 4.5 0 1 0-9 0C3.5 10 8 14 8 14Z" />
+          <circle cx="8" cy="6.5" r="1.5" />
+        </svg>
+      );
+    case "link":
+      return (
+        <svg
+          aria-hidden="true"
+          data-cv-contact-icon="link"
+          viewBox="0 0 16 16"
+          className="h-[0.95em] w-[0.95em] shrink-0 opacity-75"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="1.4"
+        >
+          <circle cx="8" cy="8" r="5.5" />
+          <path d="M2.5 8h11M8 2.5c1.6 1.5 2.4 3.4 2.4 5.5S9.6 12 8 13.5C6.4 12 5.6 10.1 5.6 8S6.4 4 8 2.5Z" />
+        </svg>
+      );
+    default:
+      return (
+        <svg
+          aria-hidden="true"
+          data-cv-contact-icon="extra"
+          viewBox="0 0 16 16"
+          className="h-[0.95em] w-[0.95em] shrink-0 opacity-75"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="1.4"
+        >
+          <circle cx="8" cy="8" r="5" />
+          <path d="M8 5.5v5M5.5 8h5" />
+        </svg>
+      );
+  }
+}
+
 function ExternalLinkArrow() {
   return (
     <svg
@@ -252,7 +331,14 @@ export function CvHeader({ basics, style, compact = false }: CvHeaderProps) {
           style={{ fontSize: isAcademic ? "0.92em" : "0.9em" }}
         >
           {contactParts.map((item, idx) => (
-            <span key={idx} className="inline-flex items-center gap-2">
+            <span
+              key={idx}
+              className={
+                sepMode === "icons"
+                  ? "inline-flex items-center gap-1.5"
+                  : "inline-flex items-center gap-2"
+              }
+            >
               {idx > 0 && sepMode !== "icons" ? (
                 <span
                   aria-hidden="true"
@@ -261,6 +347,7 @@ export function CvHeader({ basics, style, compact = false }: CvHeaderProps) {
                   {sepMode === "pipe" ? "|" : "•"}
                 </span>
               ) : null}
+              {sepMode === "icons" ? <ContactItemGlyph kind={item.kind} /> : null}
               {item.href ? (
                 <a
                   href={item.href}
@@ -535,10 +622,11 @@ function renderExperienceEntry(
     style,
   );
   const swapOrder = style?.experienceOrder === "company-role";
-  const primaryText = swapOrder ? entry.company : entry.role;
-  const secondaryText = swapOrder ? entry.role : entry.company;
   const subtitleBelow = style?.subtitlePlacement === "below";
-  const subtitleClass = getSubtitleClass(style, isAcademic ? "italic" : "font-normal text-slate-700");
+  const subtitleClass = getSubtitleClass(
+    style,
+    isAcademic ? "italic" : "font-normal text-slate-700",
+  );
   const dateColorStyle = style?.accentTargets?.dates
     ? { color: "var(--cv-accent)" }
     : undefined;
@@ -552,44 +640,69 @@ function renderExperienceEntry(
     : [dates, entry.location].filter(Boolean);
   const datePos = style?.dateLocationPosition ?? "right";
 
-  if (isAcademic) {
-    const companyNode = secondaryText ? (
-      entry.url && !swapOrder ? (
+  const renderCompanySpan = (className: string, inlineStyle?: React.CSSProperties) => {
+    if (!entry.company) return null;
+    if (entry.url) {
+      return (
         <a
           href={entry.url}
           target="_blank"
           rel="noopener noreferrer"
-          className={`${subtitleClass} ${getLinkClasses(style, false)}`}
-          style={{ ...subtitleColorStyle, ...getLinkStyle(style) }}
+          className={`${className} ${getLinkClasses(style, !isAcademic)}`}
+          style={{ ...inlineStyle, ...getLinkStyle(style) }}
         >
-          {secondaryText}
+          {entry.company}
           {showLinkIcon ? <ExternalLinkArrow /> : null}
         </a>
-      ) : (
-        <span className={subtitleClass} style={subtitleColorStyle}>
-          {secondaryText}
-        </span>
-      )
-    ) : null;
+      );
+    }
+    return (
+      <span className={className} style={inlineStyle}>
+        {entry.company}
+      </span>
+    );
+  };
 
-    const metaBlock =
-      metaPair.length > 0 ? (
+  const primaryNode = swapOrder
+    ? renderCompanySpan(isAcademic ? "font-bold" : "font-semibold")
+    : entry.role
+      ? <span className={isAcademic ? "font-bold" : "font-semibold"}>{entry.role}</span>
+      : null;
+
+  const secondaryNode = swapOrder
+    ? entry.role
+      ? (
+          <span className={subtitleClass} style={subtitleColorStyle}>
+            {entry.role}
+          </span>
+        )
+      : null
+    : renderCompanySpan(subtitleClass, subtitleColorStyle);
+
+  const hasPrimary = Boolean(swapOrder ? entry.company : entry.role);
+  const hasSecondary = Boolean(swapOrder ? entry.role : entry.company);
+  const splitRightText = locationFirst ? entry.location : dates;
+  const splitLeftText = locationFirst ? dates : entry.location;
+
+  if (isAcademic) {
+    const rightMetaBlock =
+      datePos === "split" ? (
+        splitRightText ? (
+          <div
+            data-cv-date-layout="split"
+            className="shrink-0 text-right text-slate-900"
+            style={{ fontSize: "0.95em", ...dateColorStyle }}
+          >
+            {splitRightText}
+          </div>
+        ) : null
+      ) : metaPair.length > 0 && datePos === "right" ? (
         <div
-          className={
-            datePos === "left"
-              ? "mb-0.5 text-slate-700"
-              : "shrink-0 text-right text-slate-900"
-          }
+          className="shrink-0 text-right text-slate-900"
           style={{ fontSize: "0.95em", ...dateColorStyle }}
         >
-          {datePos === "left" ? (
-            metaPair.join(" · ")
-          ) : (
-            <>
-              {metaPair[0] ? <div>{metaPair[0]}</div> : null}
-              {metaPair[1] ? <div className="mt-0.5">{metaPair[1]}</div> : null}
-            </>
-          )}
+          {metaPair[0] ? <div>{metaPair[0]}</div> : null}
+          {metaPair[1] ? <div className="mt-0.5">{metaPair[1]}</div> : null}
         </div>
       ) : null;
 
@@ -606,21 +719,46 @@ function renderExperienceEntry(
           }
         >
           <div className="min-w-0 flex-1">
-            {datePos === "left" ? metaBlock : null}
+            {datePos === "left" && metaPair.length > 0 ? (
+              <div
+                className="mb-0.5 text-slate-700"
+                style={{ fontSize: "0.92em", ...dateColorStyle }}
+              >
+                {metaPair.join(" · ")}
+              </div>
+            ) : null}
+
             <div
               className="text-slate-950"
               style={{ fontSize: "var(--cv-entry-title-size, 1em)" }}
             >
-              <span className="font-bold">{primaryText}</span>
-              {companyNode && !subtitleBelow ? (
+              {primaryNode}
+              {hasSecondary && !subtitleBelow ? (
                 <>
-                  {primaryText ? <span className="font-bold">, </span> : null}
-                  {companyNode}
+                  {hasPrimary ? <span className="font-bold">, </span> : null}
+                  {secondaryNode}
                 </>
               ) : null}
             </div>
-            {companyNode && subtitleBelow ? (
-              <div className="mt-0.5">{companyNode}</div>
+
+            {(hasSecondary && subtitleBelow) ||
+            (datePos === "split" && splitLeftText) ? (
+              <div className="mt-0.5 flex flex-wrap items-baseline gap-x-2 text-slate-700">
+                {hasSecondary && subtitleBelow ? secondaryNode : null}
+                {hasSecondary &&
+                subtitleBelow &&
+                datePos === "split" &&
+                splitLeftText ? (
+                  <span aria-hidden="true" className="text-slate-400">
+                    ·
+                  </span>
+                ) : null}
+                {datePos === "split" && splitLeftText ? (
+                  <span style={{ fontSize: "0.92em", ...dateColorStyle }}>
+                    {splitLeftText}
+                  </span>
+                ) : null}
+              </div>
             ) : null}
 
             {entry.summary?.trim() ? (
@@ -632,7 +770,7 @@ function renderExperienceEntry(
             <EntryBullets bullets={entry.bullets} style={style} />
           </div>
 
-          {datePos !== "left" ? metaBlock : null}
+          {rightMetaBlock}
         </div>
       </div>
     );
@@ -645,44 +783,55 @@ function renderExperienceEntry(
     >
       <div className="flex flex-wrap items-baseline justify-between gap-x-3">
         <div
-          className="font-semibold text-slate-900"
+          className="text-slate-900"
           style={{ fontSize: "var(--cv-entry-title-size, 1em)" }}
         >
-          <span>{primaryText}</span>
-          {secondaryText && !subtitleBelow ? (
-            <span className={subtitleClass} style={subtitleColorStyle}>
-              {" "}
-              —{" "}
-              {entry.url && !swapOrder ? (
-                <a
-                  href={entry.url}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className={getLinkClasses(style, true)}
-                  style={getLinkStyle(style)}
-                >
-                  {secondaryText}
-                  {showLinkIcon ? <ExternalLinkArrow /> : null}
-                </a>
-              ) : (
-                secondaryText
-              )}
-            </span>
+          {primaryNode}
+          {hasSecondary && !subtitleBelow ? (
+            <>
+              {hasPrimary ? <span className="font-normal text-slate-500"> — </span> : null}
+              {secondaryNode}
+            </>
           ) : null}
         </div>
-        {metaPair.length > 0 && datePos !== "left" ? (
+        {datePos === "right" && metaPair.length > 0 ? (
           <div
             className="text-slate-600"
             style={{ fontSize: "0.9em", ...dateColorStyle }}
           >
             {metaPair.join(" · ")}
           </div>
+        ) : datePos === "split" && splitRightText ? (
+          <div
+            data-cv-date-layout="split"
+            className="text-slate-600"
+            style={{ fontSize: "0.9em", ...dateColorStyle }}
+          >
+            {splitRightText}
+          </div>
         ) : null}
       </div>
 
-      {secondaryText && subtitleBelow ? (
-        <div className={`mt-0.5 ${subtitleClass}`} style={subtitleColorStyle}>
-          {secondaryText}
+      {(hasSecondary && subtitleBelow) ||
+      (datePos === "split" && splitLeftText) ? (
+        <div className="mt-0.5 flex flex-wrap items-baseline gap-x-2">
+          {hasSecondary && subtitleBelow ? secondaryNode : null}
+          {hasSecondary &&
+          subtitleBelow &&
+          datePos === "split" &&
+          splitLeftText ? (
+            <span aria-hidden="true" className="text-slate-400">
+              ·
+            </span>
+          ) : null}
+          {datePos === "split" && splitLeftText ? (
+            <span
+              className="text-slate-600"
+              style={{ fontSize: "0.88em", ...dateColorStyle }}
+            >
+              {splitLeftText}
+            </span>
+          ) : null}
         </div>
       ) : null}
 
@@ -714,14 +863,23 @@ function renderEducationEntry(
   const dates = formatEntryDates(entry.startDate, entry.endDate, false, style);
   const swapOrder = style?.educationOrder === "school-degree";
   const subtitleBelow = style?.subtitlePlacement === "below";
-  const subtitleClass = getSubtitleClass(style, isAcademic ? "italic" : "font-normal text-slate-700");
+  const subtitleClass = getSubtitleClass(
+    style,
+    isAcademic ? "italic" : "font-normal text-slate-700",
+  );
   const dateColorStyle = style?.accentTargets?.dates
+    ? { color: "var(--cv-accent)" }
+    : undefined;
+  const subtitleColorStyle = style?.accentTargets?.subtitles
     ? { color: "var(--cv-accent)" }
     : undefined;
   const locationFirst = style?.dateLocationOrder === "location-first";
   const metaPair = locationFirst
     ? [entry.location, dates].filter(Boolean)
     : [dates, entry.location].filter(Boolean);
+  const datePos = style?.dateLocationPosition ?? "right";
+  const splitRightText = locationFirst ? entry.location : dates;
+  const splitLeftText = locationFirst ? dates : entry.location;
 
   if (isAcademic) {
     const degreeLabel =
@@ -743,8 +901,23 @@ function renderEducationEntry(
         data-cv-entry-id={entry.id}
         className="cv-entry-block break-inside-avoid"
       >
-        <div className="flex items-start justify-between gap-x-6">
+        <div
+          className={
+            datePos === "left"
+              ? "space-y-0.5"
+              : "flex items-start justify-between gap-x-6"
+          }
+        >
           <div className="min-w-0 flex-1">
+            {datePos === "left" && metaPair.length > 0 ? (
+              <div
+                className="mb-0.5 text-slate-700"
+                style={{ fontSize: "0.92em", ...dateColorStyle }}
+              >
+                {metaPair.join(" · ")}
+              </div>
+            ) : null}
+
             <div
               className="text-slate-950"
               style={{ fontSize: "var(--cv-entry-title-size, 1em)" }}
@@ -753,12 +926,35 @@ function renderEducationEntry(
               {secondary && !subtitleBelow ? (
                 <>
                   <span className="font-bold">, </span>
-                  <span className={subtitleClass}>{secondary}</span>
+                  <span className={subtitleClass} style={subtitleColorStyle}>
+                    {secondary}
+                  </span>
                 </>
               ) : null}
             </div>
-            {secondary && subtitleBelow ? (
-              <div className={`mt-0.5 ${subtitleClass}`}>{secondary}</div>
+
+            {(secondary && subtitleBelow) ||
+            (datePos === "split" && splitLeftText) ? (
+              <div className="mt-0.5 flex flex-wrap items-baseline gap-x-2 text-slate-700">
+                {secondary && subtitleBelow ? (
+                  <span className={subtitleClass} style={subtitleColorStyle}>
+                    {secondary}
+                  </span>
+                ) : null}
+                {secondary &&
+                subtitleBelow &&
+                datePos === "split" &&
+                splitLeftText ? (
+                  <span aria-hidden="true" className="text-slate-400">
+                    ·
+                  </span>
+                ) : null}
+                {datePos === "split" && splitLeftText ? (
+                  <span style={{ fontSize: "0.92em", ...dateColorStyle }}>
+                    {splitLeftText}
+                  </span>
+                ) : null}
+              </div>
             ) : null}
 
             {entry.gpa || entry.honors ? (
@@ -775,13 +971,21 @@ function renderEducationEntry(
             <EntryBullets bullets={entry.bullets} style={style} />
           </div>
 
-          {metaPair.length > 0 ? (
+          {datePos === "right" && metaPair.length > 0 ? (
             <div
               className="shrink-0 text-right text-slate-900"
               style={{ fontSize: "0.95em", ...dateColorStyle }}
             >
               {metaPair[0] ? <div>{metaPair[0]}</div> : null}
               {metaPair[1] ? <div className="mt-0.5">{metaPair[1]}</div> : null}
+            </div>
+          ) : datePos === "split" && splitRightText ? (
+            <div
+              data-cv-date-layout="split"
+              className="shrink-0 text-right text-slate-900"
+              style={{ fontSize: "0.95em", ...dateColorStyle }}
+            >
+              {splitRightText}
             </div>
           ) : null}
         </div>
@@ -809,21 +1013,64 @@ function renderEducationEntry(
         >
           <span>{primary}</span>
           {secondary && !subtitleBelow ? (
-            <span className={subtitleClass}> — {secondary}</span>
+            <span className={subtitleClass} style={subtitleColorStyle}>
+              {" "}
+              — {secondary}
+            </span>
           ) : null}
         </div>
-        {metaPair.length > 0 ? (
+        {datePos === "right" && metaPair.length > 0 ? (
           <div
             className="text-slate-600"
             style={{ fontSize: "0.9em", ...dateColorStyle }}
           >
             {metaPair.join(" · ")}
           </div>
+        ) : datePos === "split" && splitRightText ? (
+          <div
+            data-cv-date-layout="split"
+            className="text-slate-600"
+            style={{ fontSize: "0.9em", ...dateColorStyle }}
+          >
+            {splitRightText}
+          </div>
         ) : null}
       </div>
 
-      {secondary && subtitleBelow ? (
-        <div className={`mt-0.5 ${subtitleClass}`}>{secondary}</div>
+      {(secondary && subtitleBelow) ||
+      (datePos === "split" && splitLeftText) ? (
+        <div className="mt-0.5 flex flex-wrap items-baseline gap-x-2">
+          {secondary && subtitleBelow ? (
+            <span className={subtitleClass} style={subtitleColorStyle}>
+              {secondary}
+            </span>
+          ) : null}
+          {secondary &&
+          subtitleBelow &&
+          datePos === "split" &&
+          splitLeftText ? (
+            <span aria-hidden="true" className="text-slate-400">
+              ·
+            </span>
+          ) : null}
+          {datePos === "split" && splitLeftText ? (
+            <span
+              className="text-slate-600"
+              style={{ fontSize: "0.88em", ...dateColorStyle }}
+            >
+              {splitLeftText}
+            </span>
+          ) : null}
+        </div>
+      ) : null}
+
+      {datePos === "left" && metaPair.length > 0 ? (
+        <div
+          className="mt-0.5 text-slate-600"
+          style={{ fontSize: "0.88em", ...dateColorStyle }}
+        >
+          {metaPair.join(" · ")}
+        </div>
       ) : null}
 
       {entry.gpa || entry.honors ? (
@@ -971,6 +1218,10 @@ function renderProjectEntry(
   const dateColorStyle = style?.accentTargets?.dates
     ? { color: "var(--cv-accent)" }
     : undefined;
+  const subtitleColorStyle = style?.accentTargets?.subtitles
+    ? { color: "var(--cv-accent)" }
+    : undefined;
+  const datePos = style?.dateLocationPosition ?? "right";
 
   if (isAcademic) {
     const techLine =
@@ -987,7 +1238,10 @@ function renderProjectEntry(
           </>
         ) : null}
         {entry.role ? (
-          <span className="font-normal italic text-slate-800">
+          <span
+            className="font-normal italic text-slate-800"
+            style={subtitleColorStyle}
+          >
             {" "}
             — {entry.role}
           </span>
@@ -1000,6 +1254,14 @@ function renderProjectEntry(
         data-cv-entry-id={entry.id}
         className="cv-entry-block break-inside-avoid"
       >
+        {datePos === "left" && dates ? (
+          <div
+            className="mb-0.5 text-slate-700"
+            style={{ fontSize: "0.92em", ...dateColorStyle }}
+          >
+            {dates}
+          </div>
+        ) : null}
         <div className="flex items-start justify-between gap-x-6">
           <div
             className="min-w-0 flex-1 text-slate-950"
@@ -1020,7 +1282,7 @@ function renderProjectEntry(
               titleContent
             )}
           </div>
-          {dates ? (
+          {dates && datePos !== "left" ? (
             <div
               className="shrink-0 text-right text-slate-900"
               style={{ fontSize: "0.95em", ...dateColorStyle }}
@@ -1066,10 +1328,16 @@ function renderProjectEntry(
             <span>{entry.name}</span>
           )}
           {entry.role ? (
-            <span className="font-normal text-slate-700"> — {entry.role}</span>
+            <span
+              className="font-normal text-slate-700"
+              style={subtitleColorStyle}
+            >
+              {" "}
+              — {entry.role}
+            </span>
           ) : null}
         </div>
-        {dates ? (
+        {dates && datePos !== "left" ? (
           <div
             className="text-slate-600"
             style={{ fontSize: "0.9em", ...dateColorStyle }}
@@ -1078,6 +1346,15 @@ function renderProjectEntry(
           </div>
         ) : null}
       </div>
+
+      {dates && datePos === "left" ? (
+        <div
+          className="mt-0.5 text-slate-600"
+          style={{ fontSize: "0.88em", ...dateColorStyle }}
+        >
+          {dates}
+        </div>
+      ) : null}
 
       {entry.technologies && entry.technologies.length > 0 ? (
         <p className="mt-0.5 text-slate-600" style={{ fontSize: "0.9em" }}>
@@ -1225,33 +1502,94 @@ function renderVolunteeringEntry(
     entry.isCurrent,
     style,
   );
+  const dateColorStyle = style?.accentTargets?.dates
+    ? { color: "var(--cv-accent)" }
+    : undefined;
+  const subtitleColorStyle = style?.accentTargets?.subtitles
+    ? { color: "var(--cv-accent)" }
+    : undefined;
+  const subtitleClass = getSubtitleClass(style, "font-normal text-slate-700");
+  const locationFirst = style?.dateLocationOrder === "location-first";
+  const metaPair = locationFirst
+    ? [entry.location, dates].filter(Boolean)
+    : [dates, entry.location].filter(Boolean);
+  const datePos = style?.dateLocationPosition ?? "right";
+  const splitRightText = locationFirst ? entry.location : dates;
+  const splitLeftText = locationFirst ? dates : entry.location;
+
   return (
     <div
       data-cv-entry-id={entry.id}
       className="cv-entry-block break-inside-avoid"
     >
       <div className="flex flex-wrap items-baseline justify-between gap-x-3">
-        <div className="font-semibold text-slate-900">
+        <div
+          className="font-semibold text-slate-900"
+          style={{ fontSize: "var(--cv-entry-title-size, 1em)" }}
+        >
           <span>{entry.role}</span>
           {entry.organization ? (
-            <span className="font-normal text-slate-700">
+            <span className={subtitleClass} style={subtitleColorStyle}>
               {" "}
               — {entry.organization}
             </span>
           ) : null}
         </div>
-        {dates || entry.location ? (
-          <div className="text-slate-600" style={{ fontSize: "0.9em" }}>
-            {[dates, entry.location].filter(Boolean).join(" · ")}
+        {datePos === "right" && metaPair.length > 0 ? (
+          <div
+            className="text-slate-600"
+            style={{ fontSize: "0.9em", ...dateColorStyle }}
+          >
+            {metaPair.join(" · ")}
+          </div>
+        ) : datePos === "split" && splitRightText ? (
+          <div
+            data-cv-date-layout="split"
+            className="text-slate-600"
+            style={{ fontSize: "0.9em", ...dateColorStyle }}
+          >
+            {splitRightText}
           </div>
         ) : null}
       </div>
+      {datePos === "left" && metaPair.length > 0 ? (
+        <div
+          className="mt-0.5 text-slate-600"
+          style={{ fontSize: "0.88em", ...dateColorStyle }}
+        >
+          {metaPair.join(" · ")}
+        </div>
+      ) : datePos === "split" && splitLeftText ? (
+        <div
+          className="mt-0.5 text-slate-600"
+          style={{ fontSize: "0.88em", ...dateColorStyle }}
+        >
+          {splitLeftText}
+        </div>
+      ) : null}
       <EntryBullets bullets={entry.bullets} style={style} />
     </div>
   );
 }
 
 function renderCustomEntry(entry: CustomEntry, style?: TemplateDefaultStyle) {
+  const formattedDate = formatSingleDate(entry.date, style);
+  const dateColorStyle = style?.accentTargets?.dates
+    ? { color: "var(--cv-accent)" }
+    : undefined;
+  const subtitleColorStyle = style?.accentTargets?.subtitles
+    ? { color: "var(--cv-accent)" }
+    : undefined;
+  const subtitleClass = getSubtitleClass(style, "font-normal text-slate-700");
+  const showLinkIcon = style?.linkShowIcon ?? style?.entryStyle === "academic";
+  const locationFirst = style?.dateLocationOrder === "location-first";
+  const metaPair = locationFirst
+    ? [entry.location, formattedDate].filter(Boolean)
+    : [formattedDate, entry.location].filter(Boolean);
+  const datePos = style?.dateLocationPosition ?? "right";
+  const splitRightText = locationFirst ? entry.location : formattedDate;
+  const splitLeftText = locationFirst ? formattedDate : entry.location;
+
   return (
     <div
       data-cv-entry-id={entry.id}
@@ -1271,25 +1609,50 @@ function renderCustomEntry(entry: CustomEntry, style?: TemplateDefaultStyle) {
               style={getLinkStyle(style)}
             >
               {entry.title}
+              {showLinkIcon ? <ExternalLinkArrow /> : null}
             </a>
           ) : (
             <span>{entry.title}</span>
           )}
           {entry.subtitle ? (
-            <span className="font-normal text-slate-700">
+            <span className={subtitleClass} style={subtitleColorStyle}>
               {" "}
               — {entry.subtitle}
             </span>
           ) : null}
         </div>
-        {entry.date || entry.location ? (
-          <div className="text-slate-600" style={{ fontSize: "0.9em" }}>
-            {[formatSingleDate(entry.date, style), entry.location]
-              .filter(Boolean)
-              .join(" · ")}
+        {datePos === "right" && metaPair.length > 0 ? (
+          <div
+            className="text-slate-600"
+            style={{ fontSize: "0.9em", ...dateColorStyle }}
+          >
+            {metaPair.join(" · ")}
+          </div>
+        ) : datePos === "split" && splitRightText ? (
+          <div
+            data-cv-date-layout="split"
+            className="text-slate-600"
+            style={{ fontSize: "0.9em", ...dateColorStyle }}
+          >
+            {splitRightText}
           </div>
         ) : null}
       </div>
+      {datePos === "left" && metaPair.length > 0 ? (
+        <div
+          className="mt-0.5 text-slate-600"
+          style={{ fontSize: "0.88em", ...dateColorStyle }}
+        >
+          {metaPair.join(" · ")}
+        </div>
+      ) : datePos === "split" && splitLeftText ? (
+        <div
+          className="mt-0.5 text-slate-600"
+          style={{ fontSize: "0.88em", ...dateColorStyle }}
+        >
+          {splitLeftText}
+        </div>
+      ) : null}
       <EntryBullets bullets={entry.bullets} style={style} />
     </div>
   );

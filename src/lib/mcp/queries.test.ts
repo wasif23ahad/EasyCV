@@ -109,4 +109,60 @@ describe("mergeCvDocuments", () => {
       expect(expSection.entries[2]?.company).toBe("Analytical Labs");
     }
   });
+
+  it("keeps multiple sections of the same type distinct by title when merging", () => {
+    const multiSkillBase: CvDocument = {
+      ...baseDoc,
+      sections: [
+        {
+          id: "sec-skills-1",
+          type: "skills",
+          title: "Technical Skills",
+          entries: [
+            { id: "sk-1", category: "Languages", skills: ["Python", "SQL"] },
+          ],
+        },
+        {
+          id: "sec-skills-2",
+          type: "skills",
+          title: "Agentic Workflow Expertise",
+          entries: [
+            { id: "sk-2", category: "Frameworks", skills: ["LangGraph"] },
+          ],
+        },
+      ],
+    };
+
+    const incoming: CvDocument = {
+      schemaVersion: 1,
+      basics: { fullName: "", email: "", links: [] },
+      sections: [
+        {
+          id: "incoming-skills-new",
+          type: "skills",
+          title: "Agentic Workflow Expertise",
+          entries: [
+            { id: "sk-3", category: "Eval", skills: ["Tracing"] },
+          ],
+        },
+        {
+          id: "incoming-skills-third",
+          type: "skills",
+          title: "Cloud Infrastructure",
+          entries: [
+            { id: "sk-4", category: "Cloud", skills: ["AWS", "Docker"] },
+          ],
+        },
+      ],
+    };
+
+    const merged = mergeCvDocuments(multiSkillBase, incoming);
+    expect(merged.sections.map((s) => s.title)).toEqual([
+      "Technical Skills",
+      "Agentic Workflow Expertise",
+      "Cloud Infrastructure",
+    ]);
+    const agentic = merged.sections[1];
+    expect(agentic?.entries.map((e) => e.id)).toEqual(["sk-2", "sk-3"]);
+  });
 });

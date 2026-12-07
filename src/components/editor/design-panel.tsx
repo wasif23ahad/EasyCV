@@ -10,6 +10,7 @@ import {
   GripVertical,
   LayoutGrid,
   Minus,
+  Pipette,
   Plus,
   RotateCcw,
   Scissors,
@@ -39,7 +40,20 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { NativeSelect } from "@/components/ui/native-select";
+import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from "@/components/ui/popover";
+import {
+  Select,
+  SelectContent,
+  SelectGroup,
+  SelectItem,
+  SelectLabel,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { Slider } from "@/components/ui/slider";
 import { Switch } from "@/components/ui/switch";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
@@ -81,6 +95,25 @@ const ACCENT_SWATCHES = [
   { hex: "#be123c", label: "Rose" },
   { hex: "#b45309", label: "Amber" },
   { hex: "#7c2d12", label: "Terracotta" },
+] as const;
+
+const EXTRA_PALETTE_SWATCHES = [
+  "#0284c7",
+  "#2563eb",
+  "#4f46e5",
+  "#7c3aed",
+  "#9333ea",
+  "#c026d3",
+  "#e11d48",
+  "#dc2626",
+  "#ea580c",
+  "#d97706",
+  "#059669",
+  "#0d9488",
+  "#475569",
+  "#1e293b",
+  "#57534e",
+  "#000000",
 ] as const;
 
 const ANCHOR_ITEMS = [
@@ -354,8 +387,13 @@ export function DesignPanel({
   const [modalFilter, setModalFilter] = useState<LayoutFilter>("all");
   const [browseOpen, setBrowseOpen] = useState(false);
   const [entryAdvOpen, setEntryAdvOpen] = useState(false);
+  const [hexDraft, setHexDraft] = useState(resolved.accentColor);
   const [dragIndex, setDragIndex] = useState<number | null>(null);
   const sectionRefs = useRef<Partial<Record<AnchorId, HTMLDivElement | null>>>({});
+
+  useEffect(() => {
+    setHexDraft(resolved.accentColor);
+  }, [resolved.accentColor]);
 
   // Live IntersectionObserver scroll-spy across all 14 Customize sections
   useEffect(() => {
@@ -500,21 +538,29 @@ export function DesignPanel({
                   >
                     Page format
                   </Label>
-                  <NativeSelect
-                    id="design-page-size"
+                  <Select
                     value={resolved.pageSize}
-                    onChange={(e) =>
-                      updateOverride("pageSize", e.target.value as CvPageSize)
+                    onValueChange={(value) =>
+                      updateOverride("pageSize", value as CvPageSize)
                     }
                   >
-                    {PAGE_SIZES.map((size) => (
-                      <option key={size} value={size}>
-                        {size === "A4"
-                          ? "A4 (210 × 297 mm)"
-                          : "US Letter (8.5 × 11 in)"}
-                      </option>
-                    ))}
-                  </NativeSelect>
+                    <SelectTrigger
+                      id="design-page-size"
+                      aria-label="Page format"
+                      className="h-9 w-full rounded-xl bg-white text-xs font-medium"
+                    >
+                      <SelectValue placeholder="Choose page format" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {PAGE_SIZES.map((size) => (
+                        <SelectItem key={size} value={size} className="text-xs">
+                          {size === "A4"
+                            ? "A4 (210 × 297 mm)"
+                            : "US Letter (8.5 × 11 in)"}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
                 </div>
 
                 <div className="space-y-1.5">
@@ -524,28 +570,33 @@ export function DesignPanel({
                   >
                     Date format
                   </Label>
-                  <NativeSelect
-                    id="design-date-format"
+                  <Select
                     value={resolved.dateFormat ?? "MMM YYYY"}
-                    onChange={(e) =>
-                      updateOverride(
-                        "dateFormat",
-                        e.target.value as CvDateFormat,
-                      )
+                    onValueChange={(value) =>
+                      updateOverride("dateFormat", value as CvDateFormat)
                     }
                   >
-                    {DATE_FORMATS.map((fmt) => (
-                      <option key={fmt} value={fmt}>
-                        {fmt === "MMM YYYY"
-                          ? "Jun 2026 (MMM YYYY)"
-                          : fmt === "MMMM YYYY"
-                            ? "June 2026 (MMMM YYYY)"
-                            : fmt === "MM/YYYY"
-                              ? "06/2026 (MM/YYYY)"
-                              : "2026-06 (YYYY-MM)"}
-                      </option>
-                    ))}
-                  </NativeSelect>
+                    <SelectTrigger
+                      id="design-date-format"
+                      aria-label="Date format"
+                      className="h-9 w-full rounded-xl bg-white text-xs font-medium"
+                    >
+                      <SelectValue placeholder="Choose date format" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {DATE_FORMATS.map((fmt) => (
+                        <SelectItem key={fmt} value={fmt} className="text-xs">
+                          {fmt === "MMM YYYY"
+                            ? "Jun 2026 (MMM YYYY)"
+                            : fmt === "MMMM YYYY"
+                              ? "June 2026 (MMMM YYYY)"
+                              : fmt === "MM/YYYY"
+                                ? "06/2026 (MM/YYYY)"
+                                : "2026-06 (YYYY-MM)"}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
                 </div>
               </div>
 
@@ -1433,33 +1484,59 @@ export function DesignPanel({
                 >
                   Body Font
                 </Label>
-                <NativeSelect
-                  id="design-body-font"
+                <Select
                   value={resolved.bodyFont}
-                  onChange={(e) => updateOverride("bodyFont", e.target.value)}
+                  onValueChange={(value) => updateOverride("bodyFont", value)}
                 >
-                  <optgroup label="Sans">
-                    {sansFonts.map((font) => (
-                      <option key={font.id} value={font.id}>
-                        {font.label}
-                      </option>
-                    ))}
-                  </optgroup>
-                  <optgroup label="Serif">
-                    {serifFonts.map((font) => (
-                      <option key={font.id} value={font.id}>
-                        {font.label}
-                      </option>
-                    ))}
-                  </optgroup>
-                  <optgroup label="Mono">
-                    {monoFonts.map((font) => (
-                      <option key={font.id} value={font.id}>
-                        {font.label}
-                      </option>
-                    ))}
-                  </optgroup>
-                </NativeSelect>
+                  <SelectTrigger
+                    id="design-body-font"
+                    aria-label="Body Font"
+                    className="h-9 w-full rounded-xl bg-white text-xs font-medium"
+                  >
+                    <SelectValue placeholder="Choose body font" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectGroup>
+                      <SelectLabel>Sans-Serif</SelectLabel>
+                      {sansFonts.map((font) => (
+                        <SelectItem
+                          key={font.id}
+                          value={font.id}
+                          className="text-sm"
+                          style={{ fontFamily: font.cssStack }}
+                        >
+                          {font.label}
+                        </SelectItem>
+                      ))}
+                    </SelectGroup>
+                    <SelectGroup>
+                      <SelectLabel>Serif</SelectLabel>
+                      {serifFonts.map((font) => (
+                        <SelectItem
+                          key={font.id}
+                          value={font.id}
+                          className="text-sm"
+                          style={{ fontFamily: font.cssStack }}
+                        >
+                          {font.label}
+                        </SelectItem>
+                      ))}
+                    </SelectGroup>
+                    <SelectGroup>
+                      <SelectLabel>Monospace</SelectLabel>
+                      {monoFonts.map((font) => (
+                        <SelectItem
+                          key={font.id}
+                          value={font.id}
+                          className="text-sm"
+                          style={{ fontFamily: font.cssStack }}
+                        >
+                          {font.label}
+                        </SelectItem>
+                      ))}
+                    </SelectGroup>
+                  </SelectContent>
+                </Select>
               </div>
 
               <div className="space-y-1.5">
@@ -1469,33 +1546,61 @@ export function DesignPanel({
                 >
                   Name &amp; Heading Font
                 </Label>
-                <NativeSelect
-                  id="design-heading-font"
+                <Select
                   value={resolved.headingFont}
-                  onChange={(e) => updateOverride("headingFont", e.target.value)}
+                  onValueChange={(value) =>
+                    updateOverride("headingFont", value)
+                  }
                 >
-                  <optgroup label="Sans">
-                    {sansFonts.map((font) => (
-                      <option key={font.id} value={font.id}>
-                        {font.label}
-                      </option>
-                    ))}
-                  </optgroup>
-                  <optgroup label="Serif">
-                    {serifFonts.map((font) => (
-                      <option key={font.id} value={font.id}>
-                        {font.label}
-                      </option>
-                    ))}
-                  </optgroup>
-                  <optgroup label="Mono">
-                    {monoFonts.map((font) => (
-                      <option key={font.id} value={font.id}>
-                        {font.label}
-                      </option>
-                    ))}
-                  </optgroup>
-                </NativeSelect>
+                  <SelectTrigger
+                    id="design-heading-font"
+                    aria-label="Name & Heading Font"
+                    className="h-9 w-full rounded-xl bg-white text-xs font-medium"
+                  >
+                    <SelectValue placeholder="Choose heading font" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectGroup>
+                      <SelectLabel>Sans-Serif</SelectLabel>
+                      {sansFonts.map((font) => (
+                        <SelectItem
+                          key={font.id}
+                          value={font.id}
+                          className="text-sm"
+                          style={{ fontFamily: font.cssStack }}
+                        >
+                          {font.label}
+                        </SelectItem>
+                      ))}
+                    </SelectGroup>
+                    <SelectGroup>
+                      <SelectLabel>Serif</SelectLabel>
+                      {serifFonts.map((font) => (
+                        <SelectItem
+                          key={font.id}
+                          value={font.id}
+                          className="text-sm"
+                          style={{ fontFamily: font.cssStack }}
+                        >
+                          {font.label}
+                        </SelectItem>
+                      ))}
+                    </SelectGroup>
+                    <SelectGroup>
+                      <SelectLabel>Monospace</SelectLabel>
+                      {monoFonts.map((font) => (
+                        <SelectItem
+                          key={font.id}
+                          value={font.id}
+                          className="text-sm"
+                          style={{ fontFamily: font.cssStack }}
+                        >
+                          {font.label}
+                        </SelectItem>
+                      ))}
+                    </SelectGroup>
+                  </SelectContent>
+                </Select>
               </div>
             </CardContent>
           </Card>
@@ -1538,20 +1643,80 @@ export function DesignPanel({
                     />
                   );
                 })}
-                <label className="inline-flex cursor-pointer items-center gap-2 rounded-full border border-border bg-muted/40 px-3 py-1 text-xs font-medium text-foreground hover:bg-muted/70">
-                  <input
-                    type="color"
-                    aria-label="Custom accent color"
-                    className="size-4 cursor-pointer border-0 bg-transparent p-0"
-                    value={resolved.accentColor}
-                    onChange={(e) =>
-                      updateOverride("accentColor", e.target.value)
-                    }
-                  />
-                  <span className="font-mono text-[11px] uppercase">
-                    {resolved.accentColor}
-                  </span>
-                </label>
+                <Popover>
+                  <PopoverTrigger asChild>
+                    <button
+                      type="button"
+                      aria-label="Custom accent color"
+                      className="inline-flex h-8 cursor-pointer items-center gap-2 rounded-full border border-border bg-muted/40 px-3 text-xs font-medium text-foreground transition-colors hover:bg-muted/70"
+                    >
+                      <span
+                        className="size-3.5 rounded-full ring-1 ring-black/15"
+                        style={{ backgroundColor: resolved.accentColor }}
+                      />
+                      <span className="font-mono text-[11px] uppercase">
+                        {resolved.accentColor}
+                      </span>
+                      <Pipette className="size-3 text-muted-foreground" />
+                    </button>
+                  </PopoverTrigger>
+                  <PopoverContent align="start" className="w-64 space-y-3 p-3.5">
+                    <div className="space-y-1">
+                      <p className="text-xs font-semibold text-foreground">
+                        Custom Accent Color
+                      </p>
+                      <p className="text-[11px] text-muted-foreground">
+                        Pick a refined swatch or enter any 6-digit hex code.
+                      </p>
+                    </div>
+                    <div className="grid grid-cols-8 gap-1.5">
+                      {EXTRA_PALETTE_SWATCHES.map((hex) => (
+                        <button
+                          key={hex}
+                          type="button"
+                          aria-label={`Select color ${hex}`}
+                          onClick={() => updateOverride("accentColor", hex)}
+                          className={cn(
+                            "size-6 rounded-full border-2 transition-transform hover:scale-110",
+                            resolved.accentColor.toLowerCase() === hex
+                              ? "border-indigo-600 ring-2 ring-indigo-600/30"
+                              : "border-white ring-1 ring-black/10",
+                          )}
+                          style={{ backgroundColor: hex }}
+                        />
+                      ))}
+                    </div>
+                    <div className="flex items-center gap-2 pt-1">
+                      <Input
+                        aria-label="Hex color value"
+                        value={hexDraft}
+                        onChange={(e) => {
+                          const raw = e.target.value;
+                          setHexDraft(raw);
+                          if (/^#[0-9a-fA-F]{6}$/.test(raw.trim())) {
+                            updateOverride("accentColor", raw.trim());
+                          }
+                        }}
+                        placeholder="#1e3a8a"
+                        className="h-8 flex-1 rounded-lg font-mono text-xs uppercase"
+                      />
+                      <label
+                        title="Open system color spectrum"
+                        className="flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-lg border border-input bg-muted/40 hover:bg-muted"
+                      >
+                        <input
+                          type="color"
+                          aria-label="System color spectrum"
+                          className="size-5 cursor-pointer border-0 bg-transparent p-0"
+                          value={resolved.accentColor}
+                          onChange={(e) =>
+                            updateOverride("accentColor", e.target.value)
+                          }
+                        />
+                      </label>
+                    </div>
+                  </PopoverContent>
+                </Popover>
               </div>
 
               <div className="space-y-2 border-t border-border/60 pt-3">
@@ -1673,7 +1838,7 @@ export function DesignPanel({
                     variant="outline"
                     className="h-9 rounded-xl text-xs data-[state=on]:border-indigo-600 data-[state=on]:bg-indigo-50/60"
                   >
-                    Spaced
+                    Icons
                   </ToggleGroupItem>
                 </ToggleGroup>
               </div>

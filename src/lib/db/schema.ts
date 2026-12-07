@@ -102,8 +102,10 @@ export const masterCv = pgTable("master_cv", {
     .notNull()
     .unique()
     .references(() => user.id, { onDelete: "cascade" }),
+  templateId: text("template_id").notNull().default("classic-clean"),
   schemaVersion: integer("schema_version").notNull().default(1),
   document: jsonb("document").$type<Record<string, unknown>>().notNull(),
+  styleConfig: jsonb("style_config").$type<Record<string, unknown>>(),
   revision: integer("revision").notNull().default(1),
   createdAt: timestamp("created_at", { withTimezone: true })
     .notNull()

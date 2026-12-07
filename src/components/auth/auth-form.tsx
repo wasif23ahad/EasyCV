@@ -48,6 +48,8 @@ export function AuthForm({ mode }: AuthFormProps) {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           document: draft.document,
+          templateId: draft.templateId,
+          styleOverrides: draft.styleOverrides ?? null,
           mode: isSignUp ? "replace" : "merge",
         }),
       });
@@ -94,9 +96,17 @@ export function AuthForm({ mode }: AuthFormProps) {
   }
 
   return (
-    <div className="flex min-h-screen items-center justify-center px-4 py-12">
-      <Card className="w-full max-w-md">
-        <CardHeader>
+    <div className="flex min-h-screen items-center justify-center bg-background px-4 py-12">
+      <Card className="w-full max-w-md rounded-2xl border-border/80 bg-white shadow-sm">
+        <CardHeader className="space-y-1.5">
+          <div className="mb-1 flex items-center gap-2">
+            <span className="flex size-7 items-center justify-center rounded-lg bg-primary text-[11px] font-bold text-primary-foreground">
+              CV
+            </span>
+            <span className="text-sm font-bold tracking-tight text-foreground">
+              EasyCV
+            </span>
+          </div>
           <CardTitle className="text-2xl">
             {isSignUp ? "Create your EasyCV account" : "Sign in to EasyCV"}
           </CardTitle>

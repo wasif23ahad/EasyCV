@@ -3,6 +3,7 @@
 import { useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { toast } from "sonner";
 import {
   AlertTriangle,
   Copy,
@@ -20,6 +21,16 @@ import {
   ResumeThumbnailCard,
   type ResumeThumbnailCardProps,
 } from "@/components/dashboard/resume-thumbnail-card";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -47,6 +58,10 @@ export function DashboardGalleryClient({
   const [viewMode, setViewMode] = useState<"grid" | "list">("grid");
   const [query, setQuery] = useState("");
   const [busyId, setBusyId] = useState<string | null>(null);
+  const [pendingDelete, setPendingDelete] = useState<{
+    id: string;
+    title: string;
+  } | null>(null);
 
   const normalizedQuery = query.trim().toLowerCase();
 
@@ -67,7 +82,7 @@ export function DashboardGalleryClient({
   );
   const showMaster = masterItem ? matchesSearch(masterItem) : !normalizedQuery;
 
-  async function handleDuplicateVersion(id: string) {
+  async function handleDuplicateVersion(id: string, title: string) {
     setBusyId(id);
     try {
       const res = await fetch("/api/v1/versions", {
@@ -75,19 +90,30 @@ export function DashboardGalleryClient({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ duplicateFromVersionId: id }),
       });
-      if (res.ok) router.refresh();
+      if (res.ok) {
+        toast.success(`Duplicated "${title}"`);
+        router.refresh();
+      } else {
+        toast.error("Could not duplicate resume version.");
+      }
     } finally {
       setBusyId(null);
     }
   }
 
-  async function handleDeleteVersion(id: string) {
+  async function handleDeleteVersion(id: string, title: string) {
     setBusyId(id);
     try {
       const res = await fetch(`/api/v1/versions/${encodeURIComponent(id)}`, {
         method: "DELETE",
       });
-      if (res.ok) router.refresh();
+      if (res.ok) {
+        setPendingDelete(null);
+        toast.success(`Deleted "${title}"`);
+        router.refresh();
+      } else {
+        toast.error("Could not delete resume version.");
+      }
     } finally {
       setBusyId(null);
     }
@@ -350,6 +376,7 @@ export function DashboardGalleryClient({
                                 onClick={() =>
                                   void handleDuplicateVersion(
                                     row.versionIdForDelete!,
+                                    row.title,
                                   )
                                 }
                               >
@@ -362,9 +389,10 @@ export function DashboardGalleryClient({
                                 aria-label={`Delete ${row.title}`}
                                 disabled={busyId === row.id}
                                 onClick={() =>
-                                  void handleDeleteVersion(
-                                    row.versionIdForDelete!,
-                                  )
+                                  setPendingDelete({
+                                    id: row.versionIdForDelete!,
+                                    title: row.title,
+                                  })
                                 }
                               >
                                 <Trash2 className="size-3.5" />
@@ -381,6 +409,42 @@ export function DashboardGalleryClient({
           </div>
         </Card>
       )}
+
+      <AlertDialog
+        open={Boolean(pendingDelete)}
+        onOpenChange={(open) => {
+          if (!open) setPendingDelete(null);
+        }}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Delete resume version?</AlertDialogTitle>
+            <AlertDialogDescription>
+              This will permanently remove{" "}
+              <strong>{pendingDelete?.title}</strong>. Your Master CV and other
+              versions will remain untouched.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel className="rounded-xl">Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              variant="destructive"
+              className="rounded-xl"
+              disabled={!pendingDelete || busyId === pendingDelete.id}
+              onClick={() => {
+                if (pendingDelete) {
+                  void handleDeleteVersion(
+                    pendingDelete.id,
+                    pendingDelete.title,
+                  );
+                }
+              }}
+            >
+              Delete version
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }

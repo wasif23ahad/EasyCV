@@ -2,6 +2,7 @@
 
 import { useState, type DragEvent } from "react";
 import { useRouter } from "next/navigation";
+import { toast } from "sonner";
 import {
   AlertTriangle,
   ArrowLeft,
@@ -16,6 +17,7 @@ import {
   BasicsForm,
   SectionEntriesForm,
 } from "@/components/editor/section-forms";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
   Card,
@@ -25,6 +27,14 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { Textarea } from "@/components/ui/textarea";
 import {
   SECTION_LABELS,
   createDefaultSection,
@@ -208,6 +218,7 @@ export function ImportReviewClient({
           body: JSON.stringify({
             document: review.document,
             mode: saveMode,
+            templateId: previewTemplateId,
           }),
         },
       );
@@ -223,6 +234,7 @@ export function ImportReviewClient({
         return;
       }
 
+      toast.success("Imported resume saved to your Master CV");
       router.push("/master-cv");
       router.refresh();
     } catch {
@@ -248,7 +260,7 @@ export function ImportReviewClient({
     return (
       <div className="space-y-5" data-testid="import-review-screen">
         {/* Top Review Bar */}
-        <div className="flex flex-wrap items-center justify-between gap-4 rounded-lg border bg-card px-4 py-3 shadow-2xs">
+        <div className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-border/80 bg-white px-5 py-3.5 shadow-xs">
           <div className="space-y-0.5">
             <button
               type="button"
@@ -398,17 +410,17 @@ export function ImportReviewClient({
         ) : null}
 
         {/* Editable Three-Pane Review Layout */}
-        <div className="grid gap-4 lg:grid-cols-[220px_minmax(0,1fr)_minmax(360px,1.05fr)]">
+        <div className="grid gap-4 lg:grid-cols-[230px_minmax(0,1fr)_minmax(360px,1.05fr)]">
           {/* Left: Sections */}
-          <aside className="flex flex-col gap-2 rounded-lg border bg-card p-3">
-            <div className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+          <aside className="flex flex-col gap-2 rounded-2xl border border-border/80 bg-white p-3.5 shadow-xs">
+            <div className="px-1 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
               Parsed Sections
             </div>
 
             <button
               type="button"
               onClick={() => setSelectedNavId("basics")}
-              className={`rounded-md px-2.5 py-2 text-left text-sm ${
+              className={`rounded-xl px-3 py-2 text-left text-sm transition-colors ${
                 selectedNavId === "basics"
                   ? "bg-primary font-medium text-primary-foreground"
                   : "hover:bg-muted"
@@ -421,7 +433,7 @@ export function ImportReviewClient({
               {review.document.sections.map((section) => (
                 <div
                   key={section.id}
-                  className={`flex items-center justify-between gap-1 rounded-md px-2 py-1.5 text-xs ${
+                  className={`flex items-center justify-between gap-1 rounded-xl px-2.5 py-1.5 text-xs transition-colors ${
                     selectedNavId === section.id
                       ? "bg-primary/10 font-medium text-foreground"
                       : "hover:bg-muted/60"
@@ -446,26 +458,33 @@ export function ImportReviewClient({
               ))}
             </div>
 
-            <div className="mt-auto space-y-2 border-t pt-3">
-              <select
-                aria-label="Add parsed section type"
-                className="flex h-8 w-full rounded-md border border-input bg-transparent px-2 text-xs"
+            <div className="mt-auto space-y-2 border-t border-border/60 pt-3">
+              <Select
                 value={addSectionType}
-                onChange={(e) =>
-                  setAddSectionType(e.target.value as CvSectionType)
+                onValueChange={(value) =>
+                  setAddSectionType(value as CvSectionType)
                 }
               >
-                {SECTION_TYPES.map((type) => (
-                  <option key={type} value={type}>
-                    {SECTION_LABELS[type]}
-                  </option>
-                ))}
-              </select>
+                <SelectTrigger
+                  size="sm"
+                  aria-label="Add parsed section type"
+                  className="h-8 w-full rounded-xl bg-white text-xs"
+                >
+                  <SelectValue placeholder="Section type" />
+                </SelectTrigger>
+                <SelectContent>
+                  {SECTION_TYPES.map((type) => (
+                    <SelectItem key={type} value={type} className="text-xs">
+                      {SECTION_LABELS[type]}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
               <Button
                 type="button"
                 size="sm"
                 variant="outline"
-                className="w-full"
+                className="w-full rounded-xl"
                 onClick={handleAddSection}
               >
                 <Plus className="mr-1.5 h-3.5 w-3.5" />
@@ -475,7 +494,7 @@ export function ImportReviewClient({
           </aside>
 
           {/* Center: Edit Fields */}
-          <section className="max-h-[calc(100vh-16rem)] overflow-y-auto rounded-lg border bg-card p-4">
+          <section className="max-h-[calc(100vh-16rem)] overflow-y-auto rounded-2xl border border-border/80 bg-white p-5 shadow-xs">
             {selectedNavId === "basics" || !activeSection ? (
               <BasicsForm
                 basics={review.document.basics}
@@ -492,23 +511,36 @@ export function ImportReviewClient({
           </section>
 
           {/* Right: Live Preview */}
-          <section className="max-h-[calc(100vh-16rem)] overflow-auto rounded-lg border bg-slate-100/90 p-4">
+          <section className="max-h-[calc(100vh-16rem)] overflow-auto rounded-2xl border border-border/70 bg-muted/45 p-4">
             <div className="mb-3 flex items-center justify-between gap-2">
               <span className="text-xs font-medium text-muted-foreground">
                 Preview template
               </span>
-              <select
-                aria-label="Preview template"
-                value={previewTemplateId}
-                onChange={(e) => setPreviewTemplateId(e.target.value)}
-                className="h-7 rounded-md border border-input bg-background px-2 text-xs"
-              >
-                {TEMPLATE_PRESETS.map((preset) => (
-                  <option key={preset.id} value={preset.id}>
-                    {preset.name}
-                  </option>
-                ))}
-              </select>
+              <div className="w-52">
+                <Select
+                  value={previewTemplateId}
+                  onValueChange={setPreviewTemplateId}
+                >
+                  <SelectTrigger
+                    size="sm"
+                    aria-label="Preview template"
+                    className="h-8 w-full rounded-xl bg-white text-xs font-medium"
+                  >
+                    <SelectValue placeholder="Choose template" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {TEMPLATE_PRESETS.map((preset) => (
+                      <SelectItem
+                        key={preset.id}
+                        value={preset.id}
+                        className="text-xs"
+                      >
+                        {preset.name}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
             </div>
             <CvPaginatedPreview
               document={review.document}
@@ -526,7 +558,7 @@ export function ImportReviewClient({
   // -------------------------------------------------------------------------
   return (
     <div className="space-y-6">
-      <Card>
+      <Card className="rounded-2xl border-border/80 bg-white shadow-xs">
         <CardHeader>
           <CardTitle className="text-lg">Import Existing Resume</CardTitle>
           <CardDescription>
@@ -539,16 +571,17 @@ export function ImportReviewClient({
           {errorMessage ? (
             <div
               role="alert"
-              className="rounded-md border border-destructive/40 bg-destructive/10 px-3 py-2 text-sm text-destructive"
+              className="rounded-xl border border-destructive/40 bg-destructive/10 px-3 py-2 text-sm text-destructive"
             >
               {errorMessage}
             </div>
           ) : null}
 
-          <div className="inline-flex rounded-md border bg-muted/40 p-0.5">
+          <div className="inline-flex rounded-xl border border-border/80 bg-muted/40 p-0.5">
             <Button
               type="button"
               size="sm"
+              className="rounded-lg"
               variant={inputTab === "upload" ? "default" : "ghost"}
               onClick={() => setInputTab("upload")}
             >
@@ -558,6 +591,7 @@ export function ImportReviewClient({
             <Button
               type="button"
               size="sm"
+              className="rounded-lg"
               variant={inputTab === "paste" ? "default" : "ghost"}
               onClick={() => setInputTab("paste")}
             >
@@ -574,10 +608,10 @@ export function ImportReviewClient({
               }}
               onDragLeave={() => setIsDragging(false)}
               onDrop={handleDrop}
-              className={`flex flex-col items-center justify-center gap-3 rounded-lg border-2 border-dashed p-10 text-center transition-colors ${
+              className={`flex flex-col items-center justify-center gap-3 rounded-2xl border-2 border-dashed p-10 text-center transition-colors ${
                 isDragging
                   ? "border-primary bg-primary/5"
-                  : "border-border bg-muted/20"
+                  : "border-border bg-muted/25"
               }`}
             >
               <FileUp className="h-8 w-8 text-muted-foreground" />
@@ -594,7 +628,7 @@ export function ImportReviewClient({
               </div>
               <Label
                 htmlFor="resume-file-upload"
-                className="cursor-pointer rounded-md border bg-background px-3 py-1.5 text-xs font-medium shadow-2xs hover:bg-muted"
+                className="cursor-pointer rounded-xl border bg-white px-3.5 py-2 text-xs font-medium shadow-2xs transition-colors hover:bg-muted"
               >
                 Choose file
               </Label>
@@ -613,7 +647,7 @@ export function ImportReviewClient({
           ) : (
             <div className="space-y-2">
               <Label htmlFor="resume-paste-textarea">Resume text</Label>
-              <textarea
+              <Textarea
                 id="resume-paste-textarea"
                 rows={12}
                 value={pastedText}
@@ -621,13 +655,18 @@ export function ImportReviewClient({
                 placeholder={
                   "Alex Rivera\nalex@example.com | +1 415 555 0100 | San Francisco, CA\n\nExperience\nSenior Software Engineer — Northwind Systems | 2022-03 - Present\n- Reduced checkout API latency by 38%..."
                 }
-                className="flex w-full rounded-md border border-input bg-transparent px-3 py-2 font-mono text-xs shadow-xs placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+                className="rounded-xl bg-white font-mono text-xs"
               />
             </div>
           )}
 
           <div className="flex justify-end">
-            <Button type="button" disabled={parsing} onClick={handleParse}>
+            <Button
+              type="button"
+              className="rounded-xl"
+              disabled={parsing}
+              onClick={handleParse}
+            >
               {parsing ? "Parsing resume..." : "Parse & Review"}
             </Button>
           </div>
@@ -636,7 +675,7 @@ export function ImportReviewClient({
 
       {/* Recent Import History */}
       {initialRecentImports.length > 0 ? (
-        <Card>
+        <Card className="rounded-2xl border-border/80 bg-white shadow-xs">
           <CardHeader>
             <CardTitle className="text-base">Recent Imports</CardTitle>
           </CardHeader>
@@ -657,13 +696,13 @@ export function ImportReviewClient({
                     </span>
                   </div>
                   <div className="flex items-center gap-2">
-                    <span className="rounded-full bg-muted px-2 py-0.5 font-medium">
+                    <Badge variant="secondary" className="text-[11px]">
                       {item.status}
-                    </span>
+                    </Badge>
                     {item.warningCount > 0 ? (
-                      <span className="text-amber-800">
+                      <Badge className="bg-amber-100 text-amber-900 text-[11px] hover:bg-amber-100">
                         {item.warningCount} warning(s)
-                      </span>
+                      </Badge>
                     ) : null}
                   </div>
                 </div>

@@ -1,7 +1,8 @@
 import { headers } from "next/headers";
 import { z } from "zod";
 import { auth } from "@/lib/auth";
-import { cvDocumentSchema } from "@/lib/cv/schema";
+import { cvDocumentSchema, cvStyleOverridesSchema } from "@/lib/cv/schema";
+import { getTemplateOrDefault } from "@/lib/cv/templates";
 import {
   RevisionConflictError,
   getMasterCvSnapshot,
@@ -13,9 +14,17 @@ export const dynamic = "force-dynamic";
 
 const putMasterCvSchema = z.object({
   document: cvDocumentSchema,
+  templateId: z.string().max(120).optional(),
+  styleOverrides: cvStyleOverridesSchema.nullable().optional(),
   expectedRevision: z.number().int().min(0).optional(),
   mode: z.enum(["replace", "merge"]).default("replace"),
 });
+
+function parseStoredStyleOverrides(raw: Record<string, unknown> | null) {
+  if (!raw) return null;
+  const parsed = cvStyleOverridesSchema.safeParse(raw);
+  return parsed.success ? parsed.data : null;
+}
 
 async function requireUserId(): Promise<string | null> {
   const session = await auth.api.getSession({ headers: await headers() });
@@ -32,6 +41,8 @@ export async function GET(): Promise<Response> {
   return Response.json({
     id: snapshot.id,
     document: snapshot.document,
+    templateId: snapshot.templateId,
+    styleOverrides: parseStoredStyleOverrides(snapshot.styleConfig),
     revision: snapshot.revision,
     updatedAt: snapshot.updatedAt?.toISOString() ?? null,
   });
@@ -58,16 +69,30 @@ export async function PUT(request: Request): Promise<Response> {
     );
   }
 
+  const normalizedTemplateId =
+    parsed.data.templateId !== undefined
+      ? getTemplateOrDefault(parsed.data.templateId).id
+      : undefined;
+
+  const normalizedStyleConfig =
+    parsed.data.styleOverrides !== undefined
+      ? ((parsed.data.styleOverrides as Record<string, unknown> | null) ?? null)
+      : undefined;
+
   try {
     const saved = await saveMasterCvDocument({
       userId,
       document: parsed.data.document,
       mode: parsed.data.mode,
       expectedRevision: parsed.data.expectedRevision,
+      templateId: normalizedTemplateId,
+      styleConfig: normalizedStyleConfig,
     });
     return Response.json({
       id: saved.id,
       document: saved.document,
+      templateId: saved.templateId,
+      styleOverrides: parseStoredStyleOverrides(saved.styleConfig),
       revision: saved.revision,
       created: saved.created,
       updatedAt: saved.updatedAt?.toISOString() ?? null,
@@ -81,6 +106,8 @@ export async function PUT(request: Request): Promise<Response> {
           message: error.message,
           currentRevision: latest.revision,
           document: latest.document,
+          templateId: latest.templateId,
+          styleOverrides: parseStoredStyleOverrides(latest.styleConfig),
         },
         { status: 409 },
       );

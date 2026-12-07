@@ -119,6 +119,7 @@ export interface CvPaginatedPreviewProps {
   styleOverrides?: CvStyleOverrides | null;
   scale?: number;
   onViewFinalPdf?: () => void;
+  onBeforeViewFinalPdf?: (event: React.MouseEvent<HTMLAnchorElement>) => void;
   finalPdfHref?: string;
 }
 
@@ -128,6 +129,7 @@ export function CvPaginatedPreview({
   styleOverrides,
   scale = 1,
   onViewFinalPdf,
+  onBeforeViewFinalPdf,
   finalPdfHref,
 }: CvPaginatedPreviewProps) {
   const { preset, style, dimensions, mainSections, secondarySections } =
@@ -319,7 +321,17 @@ export function CvPaginatedPreview({
           {pages.length === 1 ? "page" : "pages"} · {preset.name}
           {preset.atsCompatibility === "modern-only" ? " (Modern ATS only)" : ""}
         </span>
-        {onViewFinalPdf ? (
+        {finalPdfHref ? (
+          <a
+            href={finalPdfHref}
+            target="_blank"
+            rel="noopener noreferrer"
+            onClick={onBeforeViewFinalPdf}
+            className="rounded-md border border-slate-300 bg-white px-3 py-1 font-medium text-slate-800 shadow-2xs hover:bg-slate-50"
+          >
+            View final PDF
+          </a>
+        ) : onViewFinalPdf ? (
           <button
             type="button"
             onClick={onViewFinalPdf}
@@ -327,15 +339,6 @@ export function CvPaginatedPreview({
           >
             View final PDF
           </button>
-        ) : finalPdfHref ? (
-          <a
-            href={finalPdfHref}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="rounded-md border border-slate-300 bg-white px-3 py-1 font-medium text-slate-800 shadow-2xs hover:bg-slate-50"
-          >
-            View final PDF
-          </a>
         ) : null}
       </div>
 
@@ -363,7 +366,15 @@ export function CvPaginatedPreview({
         {preset.layout === "header-two-column" ? (
           <div>
             <div data-measure-key={headerBlock.key}>{headerBlock.node}</div>
-            <div className="grid grid-cols-[minmax(0,1.85fr)_minmax(0,1fr)] gap-6">
+            <div
+              className="grid gap-6"
+              style={{
+                gridTemplateColumns: getTwoColumnGridTemplate(
+                  preset.layout,
+                  style,
+                ),
+              }}
+            >
               <div>
                 {mainSectionBlocks.map((b) => (
                   <div key={b.key} data-measure-key={b.key}>
@@ -384,11 +395,13 @@ export function CvPaginatedPreview({
 
         {preset.layout === "sidebar-left" || preset.layout === "sidebar-right" ? (
           <div
-            className={
-              preset.layout === "sidebar-left"
-                ? "grid grid-cols-[minmax(0,0.95fr)_minmax(0,1.95fr)] gap-6"
-                : "grid grid-cols-[minmax(0,1.95fr)_minmax(0,0.95fr)] gap-6"
-            }
+            className="grid gap-6"
+            style={{
+              gridTemplateColumns: getTwoColumnGridTemplate(
+                preset.layout,
+                style,
+              ),
+            }}
           >
             <div
               className={

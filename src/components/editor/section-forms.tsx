@@ -5,7 +5,10 @@ import {
   ArrowDown,
   ArrowUp,
   Bold,
+  Calendar,
   Camera,
+  ChevronLeft,
+  ChevronRight,
   Eye,
   EyeOff,
   GripVertical,
@@ -19,7 +22,19 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { NativeSelect } from "@/components/ui/native-select";
+import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from "@/components/ui/popover";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import {
   LANGUAGE_PROFICIENCY_LEVELS,
@@ -30,6 +45,156 @@ import {
   type LanguageProficiency,
 } from "@/lib/cv/schema";
 import { createDefaultEntry, reorderItems } from "@/lib/cv/editor-helpers";
+
+const MONTH_LABELS = [
+  "Jan",
+  "Feb",
+  "Mar",
+  "Apr",
+  "May",
+  "Jun",
+  "Jul",
+  "Aug",
+  "Sep",
+  "Oct",
+  "Nov",
+  "Dec",
+] as const;
+
+function CvMonthYearInput({
+  value,
+  onChange,
+  placeholder,
+  disabled,
+}: {
+  value: string;
+  onChange: (next: string) => void;
+  placeholder?: string;
+  disabled?: boolean;
+}) {
+  const [open, setOpen] = useState(false);
+  const parsedMatch = /^(\d{4})(?:-(\d{2}))?$/.exec(value.trim());
+  const defaultYear = parsedMatch?.[1]
+    ? Number(parsedMatch[1])
+    : new Date().getFullYear();
+  const selectedMonth = parsedMatch?.[2] ? Number(parsedMatch[2]) : null;
+  const [pickerYear, setPickerYear] = useState<number>(defaultYear);
+
+  return (
+    <div className="relative flex flex-1 items-center">
+      <Input
+        disabled={disabled}
+        value={value}
+        onChange={(ev) => onChange(ev.target.value)}
+        placeholder={placeholder ?? "YYYY-MM"}
+        className="pr-9"
+      />
+      {!disabled ? (
+        <Popover
+          open={open}
+          onOpenChange={(nextOpen) => {
+            if (nextOpen) {
+              setPickerYear(defaultYear);
+            }
+            setOpen(nextOpen);
+          }}
+        >
+          <PopoverTrigger asChild>
+            <button
+              type="button"
+              aria-label="Pick month and year"
+              className="absolute right-1.5 flex size-6 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+            >
+              <Calendar className="size-3.5" />
+            </button>
+          </PopoverTrigger>
+          <PopoverContent align="end" className="w-60 space-y-3 p-3">
+            <div className="flex items-center justify-between">
+              <Button
+                type="button"
+                size="icon"
+                variant="ghost"
+                className="size-7 rounded-lg"
+                aria-label="Previous year"
+                onClick={() => setPickerYear((y) => y - 1)}
+              >
+                <ChevronLeft className="size-3.5" />
+              </Button>
+              <span className="text-xs font-semibold tabular-nums">
+                {pickerYear}
+              </span>
+              <Button
+                type="button"
+                size="icon"
+                variant="ghost"
+                className="size-7 rounded-lg"
+                aria-label="Next year"
+                onClick={() => setPickerYear((y) => y + 1)}
+              >
+                <ChevronRight className="size-3.5" />
+              </Button>
+            </div>
+            <div className="grid grid-cols-3 gap-1.5">
+              {MONTH_LABELS.map((month, idx) => {
+                const monthNum = idx + 1;
+                const isSelected =
+                  parsedMatch?.[1] === String(pickerYear) &&
+                  selectedMonth === monthNum;
+                return (
+                  <button
+                    key={month}
+                    type="button"
+                    onClick={() => {
+                      onChange(
+                        `${pickerYear}-${String(monthNum).padStart(2, "0")}`,
+                      );
+                      setOpen(false);
+                    }}
+                    className={`rounded-lg px-2 py-1.5 text-xs font-medium transition-colors ${
+                      isSelected
+                        ? "bg-primary text-primary-foreground"
+                        : "hover:bg-muted text-foreground"
+                    }`}
+                  >
+                    {month}
+                  </button>
+                );
+              })}
+            </div>
+            <div className="flex items-center justify-between border-t border-border/60 pt-2">
+              <Button
+                type="button"
+                size="sm"
+                variant="ghost"
+                className="h-7 rounded-lg px-2 text-xs text-muted-foreground"
+                onClick={() => {
+                  onChange(String(pickerYear));
+                  setOpen(false);
+                }}
+              >
+                Year only ({pickerYear})
+              </Button>
+              {value ? (
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="ghost"
+                  className="h-7 rounded-lg px-2 text-xs text-muted-foreground hover:text-destructive"
+                  onClick={() => {
+                    onChange("");
+                    setOpen(false);
+                  }}
+                >
+                  Clear
+                </Button>
+              ) : null}
+            </div>
+          </PopoverContent>
+        </Popover>
+      ) : null}
+    </div>
+  );
+}
 
 const QUICK_LINK_PRESETS = [
   { label: "LinkedIn", placeholder: "https://linkedin.com/in/username" },
@@ -650,39 +815,36 @@ export function SingleEntryFields({
               </div>
               <div className="space-y-1">
                 <Label className="text-xs">Start date</Label>
-                <Input
+                <CvMonthYearInput
                   value={e.startDate}
-                  onChange={(ev) =>
-                    updateEntry(index, { startDate: ev.target.value })
-                  }
+                  onChange={(val) => updateEntry(index, { startDate: val })}
                   placeholder="2022-03"
                 />
               </div>
               <div className="space-y-1">
                 <Label className="text-xs">End date</Label>
                 <div className="flex items-center gap-2">
-                  <Input
+                  <CvMonthYearInput
                     disabled={Boolean(e.isCurrent)}
                     value={e.isCurrent ? "Present" : (e.endDate ?? "")}
-                    onChange={(ev) =>
+                    onChange={(val) =>
                       updateEntry(index, {
-                        endDate: ev.target.value || undefined,
+                        endDate: val || undefined,
                       })
                     }
                     placeholder="2025-01"
                   />
-                  <label className="flex shrink-0 items-center gap-1 text-xs">
-                    <input
-                      type="checkbox"
+                  <label className="flex shrink-0 cursor-pointer items-center gap-1.5 text-xs text-muted-foreground">
+                    <Switch
                       checked={Boolean(e.isCurrent)}
-                      onChange={(ev) =>
+                      onCheckedChange={(checked) =>
                         updateEntry(index, {
-                          isCurrent: ev.target.checked,
-                          endDate: ev.target.checked ? undefined : e.endDate,
+                          isCurrent: checked,
+                          endDate: checked ? undefined : e.endDate,
                         })
                       }
                     />
-                    Current
+                    <span>Current</span>
                   </label>
                 </div>
               </div>
@@ -769,24 +931,20 @@ export function SingleEntryFields({
               </div>
               <div className="space-y-1">
                 <Label className="text-xs">Start date</Label>
-                <Input
+                <CvMonthYearInput
                   value={e.startDate ?? ""}
-                  onChange={(ev) =>
-                    updateEntry(index, {
-                      startDate: ev.target.value || undefined,
-                    })
+                  onChange={(val) =>
+                    updateEntry(index, { startDate: val || undefined })
                   }
                   placeholder="2016-09"
                 />
               </div>
               <div className="space-y-1">
                 <Label className="text-xs">End date</Label>
-                <Input
+                <CvMonthYearInput
                   value={e.endDate ?? ""}
-                  onChange={(ev) =>
-                    updateEntry(index, {
-                      endDate: ev.target.value || undefined,
-                    })
+                  onChange={(val) =>
+                    updateEntry(index, { endDate: val || undefined })
                   }
                   placeholder="2020-05"
                 />
@@ -898,24 +1056,20 @@ export function SingleEntryFields({
               </div>
               <div className="space-y-1">
                 <Label className="text-xs">Start date</Label>
-                <Input
+                <CvMonthYearInput
                   value={e.startDate ?? ""}
-                  onChange={(ev) =>
-                    updateEntry(index, {
-                      startDate: ev.target.value || undefined,
-                    })
+                  onChange={(val) =>
+                    updateEntry(index, { startDate: val || undefined })
                   }
                   placeholder="2025-01"
                 />
               </div>
               <div className="space-y-1">
                 <Label className="text-xs">End date</Label>
-                <Input
+                <CvMonthYearInput
                   value={e.endDate ?? ""}
-                  onChange={(ev) =>
-                    updateEntry(index, {
-                      endDate: ev.target.value || undefined,
-                    })
+                  onChange={(val) =>
+                    updateEntry(index, { endDate: val || undefined })
                   }
                   placeholder="2025-06"
                 />
@@ -980,12 +1134,10 @@ export function SingleEntryFields({
             </div>
             <div className="space-y-1">
               <Label className="text-xs">Issue date</Label>
-              <Input
+              <CvMonthYearInput
                 value={e.issueDate ?? ""}
-                onChange={(ev) =>
-                  updateEntry(index, {
-                    issueDate: ev.target.value || undefined,
-                  })
+                onChange={(val) =>
+                  updateEntry(index, { issueDate: val || undefined })
                 }
                 placeholder="2024-06"
               />
@@ -1033,10 +1185,10 @@ export function SingleEntryFields({
             </div>
             <div className="space-y-1">
               <Label className="text-xs">Date</Label>
-              <Input
+              <CvMonthYearInput
                 value={e.date ?? ""}
-                onChange={(ev) =>
-                  updateEntry(index, { date: ev.target.value || undefined })
+                onChange={(val) =>
+                  updateEntry(index, { date: val || undefined })
                 }
                 placeholder="2024-02"
               />
@@ -1064,20 +1216,40 @@ export function SingleEntryFields({
             </div>
             <div className="space-y-1">
               <Label className="text-xs">Proficiency</Label>
-              <NativeSelect
+              <Select
                 value={e.proficiency}
-                onChange={(ev) =>
+                onValueChange={(value) =>
                   updateEntry(index, {
-                    proficiency: ev.target.value as LanguageProficiency,
+                    proficiency: value as LanguageProficiency,
                   })
                 }
               >
-                {LANGUAGE_PROFICIENCY_LEVELS.map((level) => (
-                  <option key={level} value={level}>
-                    {level}
-                  </option>
-                ))}
-              </NativeSelect>
+                <SelectTrigger
+                  aria-label="Language proficiency"
+                  className="h-9 w-full rounded-xl bg-white text-xs"
+                >
+                  <SelectValue placeholder="Select proficiency" />
+                </SelectTrigger>
+                <SelectContent>
+                  {LANGUAGE_PROFICIENCY_LEVELS.map((level) => (
+                    <SelectItem key={level} value={level} className="text-xs">
+                      {level}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="space-y-1 sm:col-span-2">
+              <Label className="text-xs">Certification / Note (optional)</Label>
+              <Input
+                value={e.certification ?? ""}
+                onChange={(ev) =>
+                  updateEntry(index, {
+                    certification: ev.target.value || undefined,
+                  })
+                }
+                placeholder="e.g., IELTS 8.0, TOEFL 112, CEFR C2"
+              />
             </div>
           </div>
         );
@@ -1110,11 +1282,12 @@ export function SingleEntryFields({
             </div>
             <div className="space-y-1">
               <Label className="text-xs">Date</Label>
-              <Input
+              <CvMonthYearInput
                 value={e.date ?? ""}
-                onChange={(ev) =>
-                  updateEntry(index, { date: ev.target.value || undefined })
+                onChange={(val) =>
+                  updateEntry(index, { date: val || undefined })
                 }
+                placeholder="2024-05"
               />
             </div>
             <div className="space-y-1">
@@ -1158,24 +1331,49 @@ export function SingleEntryFields({
               </div>
               <div className="space-y-1">
                 <Label className="text-xs">Start date</Label>
-                <Input
+                <CvMonthYearInput
                   value={e.startDate ?? ""}
-                  onChange={(ev) =>
-                    updateEntry(index, {
-                      startDate: ev.target.value || undefined,
-                    })
+                  onChange={(val) =>
+                    updateEntry(index, { startDate: val || undefined })
                   }
+                  placeholder="2023-01"
                 />
               </div>
               <div className="space-y-1">
                 <Label className="text-xs">End date</Label>
+                <div className="flex items-center gap-2">
+                  <CvMonthYearInput
+                    disabled={Boolean(e.isCurrent)}
+                    value={e.isCurrent ? "Present" : (e.endDate ?? "")}
+                    onChange={(val) =>
+                      updateEntry(index, { endDate: val || undefined })
+                    }
+                    placeholder="2024-06"
+                  />
+                  <label className="flex shrink-0 cursor-pointer items-center gap-1.5 text-xs text-muted-foreground">
+                    <Switch
+                      checked={Boolean(e.isCurrent)}
+                      onCheckedChange={(checked) =>
+                        updateEntry(index, {
+                          isCurrent: checked,
+                          endDate: checked ? undefined : e.endDate,
+                        })
+                      }
+                    />
+                    <span>Current</span>
+                  </label>
+                </div>
+              </div>
+              <div className="space-y-1 sm:col-span-2">
+                <Label className="text-xs">Location (optional)</Label>
                 <Input
-                  value={e.endDate ?? ""}
+                  value={e.location ?? ""}
                   onChange={(ev) =>
                     updateEntry(index, {
-                      endDate: ev.target.value || undefined,
+                      location: ev.target.value || undefined,
                     })
                   }
+                  placeholder="City, Country (or Remote)"
                 />
               </div>
             </div>
@@ -1217,11 +1415,12 @@ export function SingleEntryFields({
               </div>
               <div className="space-y-1">
                 <Label className="text-xs">Date</Label>
-                <Input
+                <CvMonthYearInput
                   value={e.date ?? ""}
-                  onChange={(ev) =>
-                    updateEntry(index, { date: ev.target.value || undefined })
+                  onChange={(val) =>
+                    updateEntry(index, { date: val || undefined })
                   }
+                  placeholder="2025-04"
                 />
               </div>
               <div className="space-y-1">
@@ -1233,6 +1432,18 @@ export function SingleEntryFields({
                       location: ev.target.value || undefined,
                     })
                   }
+                />
+              </div>
+              <div className="space-y-1 sm:col-span-2">
+                <Label className="text-xs">Link URL (optional)</Label>
+                <Input
+                  value={e.url ?? ""}
+                  onChange={(ev) =>
+                    updateEntry(index, {
+                      url: ev.target.value.trim() || undefined,
+                    })
+                  }
+                  placeholder="https://example.com"
                 />
               </div>
             </div>

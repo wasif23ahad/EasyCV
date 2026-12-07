@@ -47,8 +47,9 @@ test.describe("Milestone 5 Master CV, three-pane editor, and guest draft", () =>
     expect(reordered[0]).toBe("sec-experience");
     expect(reordered[1]).toBe("sec-summary");
 
-    // Add a new section
-    await page.getByLabel("Section type to add").selectOption("projects");
+    // Add a new section via modern shadcn Select
+    await page.getByLabel("Section type to add").click();
+    await page.getByRole("option", { name: "Projects", exact: true }).click();
     await page.getByRole("button", { name: "Add section" }).click();
     await expect(page.getByLabel("Section heading")).toHaveValue("Projects");
 
@@ -56,7 +57,8 @@ test.describe("Milestone 5 Master CV, three-pane editor, and guest draft", () =>
     await page.getByRole("button", { name: "Design" }).click();
     await expect(page.getByTestId("customize-anchor-rail")).toBeVisible();
     await page.locator('[data-template-option="harbor-rail"]').click();
-    await page.getByLabel("Page format").selectOption("Letter");
+    await page.getByLabel("Page format").click();
+    await page.getByRole("option", { name: /US Letter/i }).click();
     await page.getByRole("radio", { name: "Right Dates" }).click();
     await expect(page.getByText(/Letter · .*Harbor Rail/i)).toBeVisible();
 
@@ -181,11 +183,36 @@ test.describe("Milestone 5 Master CV, three-pane editor, and guest draft", () =>
     await expect(page).toHaveURL(/\/master-cv$/);
     await expect(page.getByLabel("Full name")).toHaveValue("Priya Nair");
 
-    // 3. Edit Master CV headline -> autosave increments revision
+    // 3. Edit Master CV headline + switch template & page size -> persists on Dashboard, reload, PDF, and forked versions
     await page.getByLabel("Headline / Title").fill("Principal Engineer");
+    await page.getByRole("button", { name: "Design" }).click();
+    await page.locator('[data-template-option="harbor-rail"]').click();
+    await page.getByLabel("Page format").click();
+    await page.getByRole("option", { name: /US Letter/i }).click();
+    await page.getByRole("button", { name: "Save", exact: true }).click();
     await expect(page.getByTestId("editor-save-status")).toContainText(
       /Saved · rev [2-9]/i,
     );
+
+    // Navigate to Dashboard -> Master CV card must keep Harbor Rail (NOT reset to Academic Classic)
+    await page.getByRole("link", { name: "Dashboard", exact: true }).click();
+    await expect(page).toHaveURL(/\/dashboard$/);
+    const masterCard = page.getByTestId("dashboard-master-cv-card");
+    await expect(masterCard).toContainText("Harbor Rail");
+    await expect(
+      masterCard.locator('[data-cv-template="harbor-rail"]'),
+    ).toBeVisible();
+
+    // Return to /master-cv -> Harbor Rail + Letter are preserved across reload
+    await page.goto("/master-cv");
+    await expect(page.getByText(/Letter · .*Harbor Rail/i)).toBeVisible();
+
+    // Master CV PDF endpoint renders saved template & overrides cleanly
+    const masterPdfRes = await page.request.get(
+      "/api/v1/master-cv/pdf?download=1",
+    );
+    expect(masterPdfRes.status()).toBe(200);
+    expect(masterPdfRes.headers()["content-type"]).toContain("application/pdf");
 
     // 4. Verify optimistic revision conflict check returns 409 for stale expectedRevision
     const conflictRes = await page.request.put("/api/v1/master-cv", {
@@ -200,12 +227,13 @@ test.describe("Milestone 5 Master CV, three-pane editor, and guest draft", () =>
     });
     expect(conflictRes.status()).toBe(409);
 
-    // 5. Create "New version from Master CV" from dashboard -> edit -> check Diff vs Master
+    // 5. Create "New version from Master CV" from dashboard -> inherits Harbor Rail -> edit -> check Diff vs Master
     await page.goto("/dashboard");
     await page
       .getByRole("button", { name: /New version from Master CV/i })
       .click();
     await expect(page).toHaveURL(/\/versions\/[0-9a-f-]+$/);
+    await expect(page.getByText(/Letter · .*Harbor Rail/i)).toBeVisible();
 
     await page
       .getByLabel("Headline / Title")

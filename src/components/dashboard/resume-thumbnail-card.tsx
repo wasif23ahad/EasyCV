@@ -13,7 +13,18 @@ import {
   Type,
 } from "lucide-react";
 import { useRouter } from "next/navigation";
+import { toast } from "sonner";
 import { CvDocumentRenderer } from "@/components/cv/cv-document-renderer";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -133,6 +144,7 @@ export function ResumeThumbnailCard({
   const router = useRouter();
   const [busy, setBusy] = useState(false);
   const [renameOpen, setRenameOpen] = useState(false);
+  const [deleteOpen, setDeleteOpen] = useState(false);
   const [renameTitle, setRenameTitle] = useState(title);
 
   async function handleDelete() {
@@ -144,7 +156,11 @@ export function ResumeThumbnailCard({
         { method: "DELETE" },
       );
       if (response.ok) {
+        setDeleteOpen(false);
+        toast.success(`Deleted "${title}"`);
         router.refresh();
+      } else {
+        toast.error("Could not delete resume version.");
       }
     } finally {
       setBusy(false);
@@ -163,7 +179,10 @@ export function ResumeThumbnailCard({
         }),
       });
       if (response.ok) {
+        toast.success(`Duplicated "${title}"`);
         router.refresh();
+      } else {
+        toast.error("Could not duplicate resume version.");
       }
     } finally {
       setBusy(false);
@@ -190,7 +209,10 @@ export function ResumeThumbnailCard({
       );
       if (response.ok) {
         setRenameOpen(false);
+        toast.success("Resume title updated");
         router.refresh();
+      } else {
+        toast.error("Could not update resume title.");
       }
     } finally {
       setBusy(false);
@@ -332,7 +354,10 @@ export function ResumeThumbnailCard({
                 <DropdownMenuItem
                   className="text-destructive focus:text-destructive"
                   disabled={busy}
-                  onClick={() => void handleDelete()}
+                  onSelect={(e) => {
+                    e.preventDefault();
+                    setDeleteOpen(true);
+                  }}
                 >
                   <Trash2 className="mr-2 size-4" />
                   Delete version
@@ -344,41 +369,68 @@ export function ResumeThumbnailCard({
       </div>
 
       {versionIdForDelete ? (
-        <Dialog open={renameOpen} onOpenChange={setRenameOpen}>
-          <DialogContent className="max-w-md rounded-2xl bg-white">
-            <DialogHeader>
-              <DialogTitle>Edit Resume Title</DialogTitle>
-            </DialogHeader>
-            <form onSubmit={handleRenameSubmit} className="space-y-4">
-              <div className="space-y-1.5">
-                <Label htmlFor={`rename-${versionIdForDelete}`}>Title</Label>
-                <Input
-                  id={`rename-${versionIdForDelete}`}
-                  value={renameTitle}
-                  onChange={(e) => setRenameTitle(e.target.value)}
-                  autoFocus
-                />
-              </div>
-              <DialogFooter>
-                <Button
-                  type="button"
-                  variant="outline"
-                  className="rounded-xl"
-                  onClick={() => setRenameOpen(false)}
-                >
+        <>
+          <Dialog open={renameOpen} onOpenChange={setRenameOpen}>
+            <DialogContent className="max-w-md rounded-2xl bg-white">
+              <DialogHeader>
+                <DialogTitle>Edit Resume Title</DialogTitle>
+              </DialogHeader>
+              <form onSubmit={handleRenameSubmit} className="space-y-4">
+                <div className="space-y-1.5">
+                  <Label htmlFor={`rename-${versionIdForDelete}`}>Title</Label>
+                  <Input
+                    id={`rename-${versionIdForDelete}`}
+                    value={renameTitle}
+                    onChange={(e) => setRenameTitle(e.target.value)}
+                    autoFocus
+                  />
+                </div>
+                <DialogFooter>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    className="rounded-xl"
+                    onClick={() => setRenameOpen(false)}
+                  >
+                    Cancel
+                  </Button>
+                  <Button
+                    type="submit"
+                    className="rounded-xl"
+                    disabled={busy || !renameTitle.trim()}
+                  >
+                    Save title
+                  </Button>
+                </DialogFooter>
+              </form>
+            </DialogContent>
+          </Dialog>
+
+          <AlertDialog open={deleteOpen} onOpenChange={setDeleteOpen}>
+            <AlertDialogContent>
+              <AlertDialogHeader>
+                <AlertDialogTitle>Delete resume version?</AlertDialogTitle>
+                <AlertDialogDescription>
+                  This will permanently remove <strong>{title}</strong>. Your
+                  Master CV and other versions will remain untouched.
+                </AlertDialogDescription>
+              </AlertDialogHeader>
+              <AlertDialogFooter>
+                <AlertDialogCancel className="rounded-xl">
                   Cancel
-                </Button>
-                <Button
-                  type="submit"
+                </AlertDialogCancel>
+                <AlertDialogAction
+                  variant="destructive"
                   className="rounded-xl"
-                  disabled={busy || !renameTitle.trim()}
+                  disabled={busy}
+                  onClick={() => void handleDelete()}
                 >
-                  Save title
-                </Button>
-              </DialogFooter>
-            </form>
-          </DialogContent>
-        </Dialog>
+                  {busy ? "Deleting..." : "Delete version"}
+                </AlertDialogAction>
+              </AlertDialogFooter>
+            </AlertDialogContent>
+          </AlertDialog>
+        </>
       ) : null}
     </div>
   );

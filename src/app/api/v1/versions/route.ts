@@ -98,15 +98,21 @@ export async function POST(request: Request): Promise<Response> {
     ? cvDocumentSchema.safeParse(sourceVersion.document)
     : null;
 
+  const isFromMaster =
+    !(duplicatedDoc && duplicatedDoc.success) &&
+    (parsed.data.fromMaster || !parsed.data.document);
+
   const document =
     duplicatedDoc && duplicatedDoc.success
       ? structuredClone(duplicatedDoc.data)
-      : parsed.data.fromMaster || !parsed.data.document
+      : isFromMaster
         ? createVersionFromMasterDocument(master.document)
-        : parsed.data.document;
+        : parsed.data.document!;
 
   const templateId = getTemplateOrDefault(
-    parsed.data.templateId ?? sourceVersion?.templateId,
+    parsed.data.templateId ??
+      sourceVersion?.templateId ??
+      (isFromMaster ? master.templateId : undefined),
   ).id;
   const title =
     parsed.data.title ??
@@ -116,7 +122,8 @@ export async function POST(request: Request): Promise<Response> {
 
   const styleConfig =
     (parsed.data.styleOverrides as Record<string, unknown> | undefined) ??
-    (sourceVersion?.styleConfig ?? null);
+    sourceVersion?.styleConfig ??
+    (isFromMaster ? master.styleConfig : null);
 
   const validation = validateCv(document, { masterCv: master.document });
   const score = scoreCv(document, { templateId });

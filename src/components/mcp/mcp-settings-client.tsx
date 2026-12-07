@@ -2,6 +2,19 @@
 
 import { useMemo, useState } from "react";
 import { Check, Copy, KeyRound, RefreshCw, ShieldAlert, Trash2 } from "lucide-react";
+import { toast } from "sonner";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogTrigger,
+} from "@/components/ui/alert-dialog";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
   Card,
@@ -10,8 +23,16 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { MCP_SCOPES, type McpScope } from "@/lib/mcp/scopes";
 import {
   MCP_TOKEN_PLACEHOLDER,
@@ -104,6 +125,7 @@ export function McpSettingsClient({
     try {
       await navigator.clipboard.writeText(value);
       setCopiedId(id);
+      toast.success("Copied to clipboard");
       setTimeout(() => {
         setCopiedId((current) => (current === id ? null : current));
       }, 2000);
@@ -169,6 +191,7 @@ export function McpSettingsClient({
         ...prev,
       ]);
       setName("");
+      toast.success("MCP token created");
     } catch {
       setErrorMessage("Network error while creating token.");
     } finally {
@@ -197,6 +220,7 @@ export function McpSettingsClient({
           item.id === tokenId ? { ...item, revokedAt: revokedIso } : item,
         ),
       );
+      toast.success("MCP token revoked");
     } catch {
       setErrorMessage("Network error while revoking token.");
     } finally {
@@ -220,7 +244,7 @@ export function McpSettingsClient({
   return (
     <div className="space-y-8">
       {/* Create Token Card */}
-      <Card>
+      <Card className="rounded-2xl border-border/80 bg-white shadow-xs">
         <CardHeader>
           <CardTitle className="flex items-center gap-2 text-lg">
             <KeyRound className="h-4 w-4" />
@@ -296,17 +320,21 @@ export function McpSettingsClient({
               </div>
               <div className="space-y-1.5">
                 <Label htmlFor="mcp-token-expiry">Expiration</Label>
-                <select
-                  id="mcp-token-expiry"
-                  value={expiresInDays}
-                  onChange={(e) => setExpiresInDays(e.target.value)}
-                  className="flex h-9 w-full rounded-md border border-input bg-transparent px-3 py-1 text-sm shadow-xs focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
-                >
-                  <option value="30">30 days</option>
-                  <option value="90">90 days</option>
-                  <option value="365">1 year</option>
-                  <option value="never">No expiration</option>
-                </select>
+                <Select value={expiresInDays} onValueChange={setExpiresInDays}>
+                  <SelectTrigger
+                    id="mcp-token-expiry"
+                    aria-label="Expiration"
+                    className="h-9 w-full rounded-xl bg-white text-sm"
+                  >
+                    <SelectValue placeholder="Choose expiration" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="30">30 days</SelectItem>
+                    <SelectItem value="90">90 days</SelectItem>
+                    <SelectItem value="365">1 year</SelectItem>
+                    <SelectItem value="never">No expiration</SelectItem>
+                  </SelectContent>
+                </Select>
               </div>
             </div>
 
@@ -320,7 +348,7 @@ export function McpSettingsClient({
                       type="button"
                       variant="outline"
                       size="sm"
-                      className="h-7 text-xs"
+                      className="h-7 rounded-xl text-xs"
                       onClick={() => setSelectedScopes([...preset.scopes])}
                     >
                       {preset.label}
@@ -335,16 +363,15 @@ export function McpSettingsClient({
                   return (
                     <label
                       key={scope}
-                      className={`flex cursor-pointer items-start gap-2.5 rounded-md border p-2.5 text-xs transition-colors ${
+                      className={`flex cursor-pointer items-start gap-2.5 rounded-xl border p-2.5 text-xs transition-colors ${
                         checked
-                          ? "border-primary bg-primary/5"
-                          : "border-border hover:bg-muted/40"
+                          ? "border-indigo-600/60 bg-indigo-50/45"
+                          : "border-border/80 bg-white hover:bg-muted/40"
                       }`}
                     >
-                      <input
-                        type="checkbox"
+                      <Checkbox
                         checked={checked}
-                        onChange={() => toggleScope(scope)}
+                        onCheckedChange={() => toggleScope(scope)}
                         className="mt-0.5"
                       />
                       <span>
@@ -362,7 +389,7 @@ export function McpSettingsClient({
             </div>
 
             <div className="flex justify-end">
-              <Button type="submit" disabled={creating}>
+              <Button type="submit" className="rounded-xl" disabled={creating}>
                 {creating ? "Creating token..." : "Generate token"}
               </Button>
             </div>
@@ -371,7 +398,7 @@ export function McpSettingsClient({
       </Card>
 
       {/* Active & Revoked Tokens Card */}
-      <Card>
+      <Card className="rounded-2xl border-border/80 bg-white shadow-xs">
         <CardHeader>
           <CardTitle className="text-lg">Your MCP Tokens</CardTitle>
           <CardDescription>
@@ -431,33 +458,64 @@ export function McpSettingsClient({
                         </td>
                         <td className="py-3 pr-4 text-xs">
                           {isRevoked ? (
-                            <span className="rounded-full bg-slate-100 px-2 py-0.5 font-medium text-slate-600">
+                            <Badge variant="secondary" className="text-[11px]">
                               Revoked
-                            </span>
+                            </Badge>
                           ) : isExpired ? (
-                            <span className="rounded-full bg-amber-100 px-2 py-0.5 font-medium text-amber-800">
+                            <Badge className="bg-amber-100 text-amber-800 text-[11px] hover:bg-amber-100">
                               Expired
-                            </span>
+                            </Badge>
                           ) : (
-                            <span className="rounded-full bg-emerald-100 px-2 py-0.5 font-medium text-emerald-800">
+                            <Badge className="bg-emerald-100 text-emerald-800 text-[11px] hover:bg-emerald-100">
                               Active
-                            </span>
+                            </Badge>
                           )}
                         </td>
                         <td className="py-3 text-right">
                           {!isRevoked ? (
-                            <Button
-                              type="button"
-                              size="sm"
-                              variant="outline"
-                              disabled={revokingId === item.id}
-                              onClick={() => handleRevokeToken(item.id)}
-                            >
-                              <Trash2 className="mr-1.5 h-3.5 w-3.5" />
-                              {revokingId === item.id
-                                ? "Revoking..."
-                                : "Revoke"}
-                            </Button>
+                            <AlertDialog>
+                              <AlertDialogTrigger asChild>
+                                <Button
+                                  type="button"
+                                  size="sm"
+                                  variant="outline"
+                                  className="rounded-xl"
+                                  disabled={revokingId === item.id}
+                                >
+                                  <Trash2 className="mr-1.5 h-3.5 w-3.5" />
+                                  {revokingId === item.id
+                                    ? "Revoking..."
+                                    : "Revoke"}
+                                </Button>
+                              </AlertDialogTrigger>
+                              <AlertDialogContent>
+                                <AlertDialogHeader>
+                                  <AlertDialogTitle>
+                                    Revoke MCP token?
+                                  </AlertDialogTitle>
+                                  <AlertDialogDescription>
+                                    Any AI client using{" "}
+                                    <strong>{item.name}</strong> (
+                                    <code className="font-mono">
+                                      {item.tokenPrefix}...
+                                    </code>
+                                    ) will immediately lose access to EasyCV.
+                                  </AlertDialogDescription>
+                                </AlertDialogHeader>
+                                <AlertDialogFooter>
+                                  <AlertDialogCancel className="rounded-xl">
+                                    Cancel
+                                  </AlertDialogCancel>
+                                  <AlertDialogAction
+                                    variant="destructive"
+                                    className="rounded-xl"
+                                    onClick={() => void handleRevokeToken(item.id)}
+                                  >
+                                    Revoke token
+                                  </AlertDialogAction>
+                                </AlertDialogFooter>
+                              </AlertDialogContent>
+                            </AlertDialog>
                           ) : (
                             <span className="text-xs text-muted-foreground">
                               —
@@ -475,7 +533,7 @@ export function McpSettingsClient({
       </Card>
 
       {/* Client Snippets Card */}
-      <Card>
+      <Card className="rounded-2xl border-border/80 bg-white shadow-xs">
         <CardHeader>
           <CardTitle className="text-lg">Client Setup Snippets</CardTitle>
           <CardDescription>
@@ -535,7 +593,7 @@ export function McpSettingsClient({
       </Card>
 
       {/* Audit Log Card */}
-      <Card>
+      <Card className="rounded-2xl border-border/80 bg-white shadow-xs">
         <CardHeader className="flex flex-row items-center justify-between gap-4 space-y-0">
           <div>
             <CardTitle className="flex items-center gap-2 text-lg">

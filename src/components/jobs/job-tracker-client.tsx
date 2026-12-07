@@ -2,6 +2,7 @@
 
 import { useMemo, useState, type FormEvent } from "react";
 import Link from "next/link";
+import { toast } from "sonner";
 import {
   Briefcase,
   CheckSquare,
@@ -16,6 +17,16 @@ import {
   Trash2,
   X,
 } from "lucide-react";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
 import {
   Card,
@@ -24,9 +35,17 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { NativeSelect } from "@/components/ui/native-select";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { Textarea } from "@/components/ui/textarea";
 import {
   JOB_STATUSES,
   JOB_STATUS_META,
@@ -35,6 +54,14 @@ import {
   type JobStatus,
   type TrackedJobSummary,
 } from "@/lib/jobs/stats";
+
+const STATUS_DOT_CLASS: Record<JobStatus, string> = {
+  wishlist: "bg-slate-400",
+  applied: "bg-blue-500",
+  interviewing: "bg-indigo-500",
+  offer: "bg-emerald-500",
+  rejected: "bg-rose-500",
+};
 
 export interface JobTrackerClientProps {
   initialJobs: TrackedJobSummary[];
@@ -75,6 +102,10 @@ export function JobTrackerClient({
   const [linkClId, setLinkClId] = useState("");
   const [savingDetail, setSavingDetail] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [pendingDeleteJob, setPendingDeleteJob] = useState<{
+    id: string;
+    label: string;
+  } | null>(null);
 
   const cvTitleById = useMemo(
     () => new Map(cvVersions.map((v) => [v.id, v.title])),
@@ -195,6 +226,10 @@ export function JobTrackerClient({
       if (selectedJobId === jobId) {
         setSelectedJobId(null);
       }
+      setPendingDeleteJob(null);
+      toast.success("Tracked job removed");
+    } else {
+      toast.error("Could not delete job.");
     }
   }
 
@@ -343,22 +378,40 @@ export function JobTrackerClient({
             />
           </div>
 
-          <NativeSelect
-            aria-label="Filter by status"
-            wrapperClassName="w-40"
-            className="h-9 rounded-xl bg-white/90 text-xs font-medium"
-            value={statusFilter}
-            onChange={(e) =>
-              setStatusFilter(e.target.value as JobStatus | "all")
-            }
-          >
-            <option value="all">All statuses</option>
-            {JOB_STATUS_META.map((meta) => (
-              <option key={meta.id} value={meta.id}>
-                {meta.label}
-              </option>
-            ))}
-          </NativeSelect>
+          <div className="w-44">
+            <Select
+              value={statusFilter}
+              onValueChange={(value) =>
+                setStatusFilter(value as JobStatus | "all")
+              }
+            >
+              <SelectTrigger
+                aria-label="Filter by status"
+                className="h-9 w-full rounded-xl bg-white/95 text-xs font-medium"
+              >
+                <SelectValue placeholder="All statuses" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all" className="text-xs">
+                  All statuses
+                </SelectItem>
+                {JOB_STATUS_META.map((meta) => (
+                  <SelectItem
+                    key={meta.id}
+                    value={meta.id}
+                    className="text-xs"
+                  >
+                    <span className="inline-flex items-center gap-2">
+                      <span
+                        className={`size-2 rounded-full ${STATUS_DOT_CLASS[meta.id]}`}
+                      />
+                      <span>{meta.label}</span>
+                    </span>
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
         </div>
 
         <div className="flex items-center gap-2">
@@ -407,7 +460,7 @@ export function JobTrackerClient({
 
       {/* Add Job Form */}
       {showAddForm ? (
-        <Card>
+        <Card className="rounded-2xl border-border/80 bg-white shadow-xs">
           <CardHeader className="pb-3">
             <CardTitle className="text-base">Track a Job Application</CardTitle>
           </CardHeader>
@@ -442,18 +495,30 @@ export function JobTrackerClient({
                   <Label htmlFor="job-new-status" className="text-xs">
                     Status
                   </Label>
-                  <select
-                    id="job-new-status"
+                  <Select
                     value={newStatus}
-                    onChange={(e) => setNewStatus(e.target.value as JobStatus)}
-                    className="flex h-9 w-full rounded-md border border-input bg-transparent px-3 py-1 text-sm shadow-xs"
+                    onValueChange={(value) => setNewStatus(value as JobStatus)}
                   >
-                    {JOB_STATUS_META.map((meta) => (
-                      <option key={meta.id} value={meta.id}>
-                        {meta.label}
-                      </option>
-                    ))}
-                  </select>
+                    <SelectTrigger
+                      id="job-new-status"
+                      aria-label="Status"
+                      className="h-9 w-full rounded-xl bg-white text-sm"
+                    >
+                      <SelectValue placeholder="Choose status" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {JOB_STATUS_META.map((meta) => (
+                        <SelectItem key={meta.id} value={meta.id}>
+                          <span className="inline-flex items-center gap-2">
+                            <span
+                              className={`size-2 rounded-full ${STATUS_DOT_CLASS[meta.id]}`}
+                            />
+                            <span>{meta.label}</span>
+                          </span>
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
                 </div>
                 <div className="space-y-1">
                   <Label htmlFor="job-new-location" className="text-xs">
@@ -492,48 +557,67 @@ export function JobTrackerClient({
                   <Label htmlFor="job-new-cv" className="text-xs">
                     Link CV version (optional)
                   </Label>
-                  <select
-                    id="job-new-cv"
-                    value={newCvVersionId}
-                    onChange={(e) => setNewCvVersionId(e.target.value)}
-                    className="flex h-9 w-full rounded-md border border-input bg-transparent px-3 py-1 text-sm shadow-xs"
+                  <Select
+                    value={newCvVersionId || "__none__"}
+                    onValueChange={(value) =>
+                      setNewCvVersionId(value === "__none__" ? "" : value)
+                    }
                   >
-                    <option value="">None</option>
-                    {cvVersions.map((v) => (
-                      <option key={v.id} value={v.id}>
-                        {v.title}
-                      </option>
-                    ))}
-                  </select>
+                    <SelectTrigger
+                      id="job-new-cv"
+                      aria-label="Link CV version (optional)"
+                      className="h-9 w-full rounded-xl bg-white text-sm"
+                    >
+                      <SelectValue placeholder="None" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="__none__">None</SelectItem>
+                      {cvVersions.map((v) => (
+                        <SelectItem key={v.id} value={v.id}>
+                          {v.title}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
                 </div>
                 <div className="space-y-1">
                   <Label htmlFor="job-new-cl" className="text-xs">
                     Link cover letter (optional)
                   </Label>
-                  <select
-                    id="job-new-cl"
-                    value={newCoverLetterId}
-                    onChange={(e) => setNewCoverLetterId(e.target.value)}
-                    className="flex h-9 w-full rounded-md border border-input bg-transparent px-3 py-1 text-sm shadow-xs"
+                  <Select
+                    value={newCoverLetterId || "__none__"}
+                    onValueChange={(value) =>
+                      setNewCoverLetterId(value === "__none__" ? "" : value)
+                    }
                   >
-                    <option value="">None</option>
-                    {coverLetters.map((c) => (
-                      <option key={c.id} value={c.id}>
-                        {c.title}
-                      </option>
-                    ))}
-                  </select>
+                    <SelectTrigger
+                      id="job-new-cl"
+                      aria-label="Link cover letter (optional)"
+                      className="h-9 w-full rounded-xl bg-white text-sm"
+                    >
+                      <SelectValue placeholder="None" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="__none__">None</SelectItem>
+                      {coverLetters.map((c) => (
+                        <SelectItem key={c.id} value={c.id}>
+                          {c.title}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
                 </div>
               </div>
               <div className="flex justify-end gap-2">
                 <Button
                   type="button"
                   variant="outline"
+                  className="rounded-xl"
                   onClick={() => setShowAddForm(false)}
                 >
                   Cancel
                 </Button>
-                <Button type="submit" disabled={creating}>
+                <Button type="submit" className="rounded-xl" disabled={creating}>
                   {creating ? "Saving..." : "Save job"}
                 </Button>
               </div>
@@ -654,7 +738,10 @@ export function JobTrackerClient({
               })}
             </div>
           ) : (
-            <Card data-testid="job-table-view">
+            <Card
+              data-testid="job-table-view"
+              className="overflow-hidden rounded-2xl border-border/80 bg-white shadow-xs"
+            >
               <CardContent className="p-0">
                 <div className="overflow-x-auto">
                   <table className="w-full text-left text-sm">
@@ -706,22 +793,40 @@ export function JobTrackerClient({
                                 </button>
                               </td>
                               <td className="px-4 py-3">
-                                <select
-                                  aria-label={`Status for ${item.company}`}
-                                  value={item.status}
-                                  onChange={(e) =>
-                                    void handlePatchJob(item.id, {
-                                      status: e.target.value,
-                                    })
-                                  }
-                                  className="rounded border border-input bg-transparent px-2 py-1 text-xs"
-                                >
-                                  {JOB_STATUS_META.map((meta) => (
-                                    <option key={meta.id} value={meta.id}>
-                                      {meta.label}
-                                    </option>
-                                  ))}
-                                </select>
+                                <div className="w-36">
+                                  <Select
+                                    value={item.status}
+                                    onValueChange={(value) =>
+                                      void handlePatchJob(item.id, {
+                                        status: value,
+                                      })
+                                    }
+                                  >
+                                    <SelectTrigger
+                                      size="sm"
+                                      aria-label={`Status for ${item.company}`}
+                                      className="h-8 w-full rounded-xl bg-white text-xs"
+                                    >
+                                      <SelectValue />
+                                    </SelectTrigger>
+                                    <SelectContent>
+                                      {JOB_STATUS_META.map((meta) => (
+                                        <SelectItem
+                                          key={meta.id}
+                                          value={meta.id}
+                                          className="text-xs"
+                                        >
+                                          <span className="inline-flex items-center gap-2">
+                                            <span
+                                              className={`size-2 rounded-full ${STATUS_DOT_CLASS[meta.id]}`}
+                                            />
+                                            <span>{meta.label}</span>
+                                          </span>
+                                        </SelectItem>
+                                      ))}
+                                    </SelectContent>
+                                  </Select>
+                                </div>
                               </td>
                               <td className="px-4 py-3 text-xs text-muted-foreground">
                                 {item.linkedDocuments.length}
@@ -747,7 +852,12 @@ export function JobTrackerClient({
                                     size="icon"
                                     variant="ghost"
                                     aria-label="Delete job"
-                                    onClick={() => void handleDeleteJob(item.id)}
+                                    onClick={() =>
+                                      setPendingDeleteJob({
+                                        id: item.id,
+                                        label: `${item.role} @ ${item.company}`,
+                                      })
+                                    }
                                   >
                                     <Trash2 className="h-3.5 w-3.5 text-muted-foreground" />
                                   </Button>
@@ -767,7 +877,10 @@ export function JobTrackerClient({
 
         {/* Selected Job Details, Linked Documents & Tasks */}
         {selectedJob ? (
-          <Card data-testid="job-detail-panel" className="h-fit">
+          <Card
+            data-testid="job-detail-panel"
+            className="h-fit rounded-2xl border-border/80 bg-white shadow-xs"
+          >
             <CardHeader className="flex flex-row items-start justify-between gap-2 pb-3">
               <div>
                 <CardTitle className="flex items-center gap-1.5 text-base">
@@ -797,23 +910,37 @@ export function JobTrackerClient({
                   <Label htmlFor="detail-job-status" className="text-xs">
                     Stage
                   </Label>
-                  <select
-                    id="detail-job-status"
+                  <Select
                     value={selectedJob.status}
                     disabled={savingDetail}
-                    onChange={(e) =>
-                      void handlePatchJob(selectedJob.id, {
-                        status: e.target.value,
-                      })
+                    onValueChange={(value) =>
+                      void handlePatchJob(selectedJob.id, { status: value })
                     }
-                    className="flex h-8 w-full rounded-md border border-input bg-transparent px-2 text-xs"
                   >
-                    {JOB_STATUSES.map((st) => (
-                      <option key={st} value={st}>
-                        {JOB_STATUS_META.find((m) => m.id === st)?.label ?? st}
-                      </option>
-                    ))}
-                  </select>
+                    <SelectTrigger
+                      id="detail-job-status"
+                      size="sm"
+                      aria-label="Stage"
+                      className="h-8 w-full rounded-xl bg-white text-xs font-medium"
+                    >
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {JOB_STATUSES.map((st) => (
+                        <SelectItem key={st} value={st} className="text-xs">
+                          <span className="inline-flex items-center gap-2">
+                            <span
+                              className={`size-2 rounded-full ${STATUS_DOT_CLASS[st]}`}
+                            />
+                            <span>
+                              {JOB_STATUS_META.find((m) => m.id === st)?.label ??
+                                st}
+                            </span>
+                          </span>
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
                 </div>
 
                 <div className="space-y-1">
@@ -841,7 +968,7 @@ export function JobTrackerClient({
                 <Label htmlFor="detail-job-notes" className="text-xs">
                   Notes
                 </Label>
-                <textarea
+                <Textarea
                   id="detail-job-notes"
                   rows={3}
                   defaultValue={selectedJob.notes ?? ""}
@@ -854,7 +981,7 @@ export function JobTrackerClient({
                     }
                   }}
                   placeholder="Interview contacts, feedback, compensation notes..."
-                  className="flex w-full rounded-md border border-input bg-transparent px-2.5 py-1.5 text-xs shadow-xs"
+                  className="rounded-xl bg-white text-xs"
                 />
               </div>
 
@@ -869,7 +996,7 @@ export function JobTrackerClient({
                     {selectedJob.linkedDocuments.map((link) => (
                       <li
                         key={link.id}
-                        className="flex items-center justify-between gap-2 rounded border px-2 py-1.5"
+                        className="flex items-center justify-between gap-2 rounded-xl border border-border/80 px-2.5 py-2"
                       >
                         <div className="flex flex-col gap-0.5">
                           {link.cvVersionId ? (
@@ -914,36 +1041,59 @@ export function JobTrackerClient({
                 )}
 
                 <div className="grid gap-1.5 pt-1">
-                  <select
-                    aria-label="Select CV version to link"
-                    value={linkCvId}
-                    onChange={(e) => setLinkCvId(e.target.value)}
-                    className="flex h-8 w-full rounded-md border border-input bg-transparent px-2 text-xs"
+                  <Select
+                    value={linkCvId || "__none__"}
+                    onValueChange={(value) =>
+                      setLinkCvId(value === "__none__" ? "" : value)
+                    }
                   >
-                    <option value="">Choose CV version...</option>
-                    {cvVersions.map((v) => (
-                      <option key={v.id} value={v.id}>
-                        {v.title}
-                      </option>
-                    ))}
-                  </select>
-                  <select
-                    aria-label="Select cover letter to link"
-                    value={linkClId}
-                    onChange={(e) => setLinkClId(e.target.value)}
-                    className="flex h-8 w-full rounded-md border border-input bg-transparent px-2 text-xs"
+                    <SelectTrigger
+                      size="sm"
+                      aria-label="Select CV version to link"
+                      className="h-8 w-full rounded-xl bg-white text-xs"
+                    >
+                      <SelectValue placeholder="Choose CV version..." />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="__none__" className="text-xs">
+                        Choose CV version...
+                      </SelectItem>
+                      {cvVersions.map((v) => (
+                        <SelectItem key={v.id} value={v.id} className="text-xs">
+                          {v.title}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                  <Select
+                    value={linkClId || "__none__"}
+                    onValueChange={(value) =>
+                      setLinkClId(value === "__none__" ? "" : value)
+                    }
                   >
-                    <option value="">Choose cover letter...</option>
-                    {coverLetters.map((c) => (
-                      <option key={c.id} value={c.id}>
-                        {c.title}
-                      </option>
-                    ))}
-                  </select>
+                    <SelectTrigger
+                      size="sm"
+                      aria-label="Select cover letter to link"
+                      className="h-8 w-full rounded-xl bg-white text-xs"
+                    >
+                      <SelectValue placeholder="Choose cover letter..." />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="__none__" className="text-xs">
+                        Choose cover letter...
+                      </SelectItem>
+                      {coverLetters.map((c) => (
+                        <SelectItem key={c.id} value={c.id} className="text-xs">
+                          {c.title}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
                   <Button
                     type="button"
                     size="sm"
                     variant="outline"
+                    className="rounded-xl"
                     disabled={!linkCvId && !linkClId}
                     onClick={() => {
                       void handlePatchJob(selectedJob.id, {
@@ -952,6 +1102,7 @@ export function JobTrackerClient({
                       }).then(() => {
                         setLinkCvId("");
                         setLinkClId("");
+                        toast.success("Document linked to job");
                       });
                     }}
                   >
@@ -972,17 +1123,16 @@ export function JobTrackerClient({
                     {selectedJob.tasks.map((task) => (
                       <li
                         key={task.id}
-                        className="flex items-center justify-between gap-2 rounded border px-2 py-1.5"
+                        className="flex items-center justify-between gap-2 rounded-xl border border-border/80 px-2.5 py-2"
                       >
                         <label className="flex flex-1 cursor-pointer items-center gap-2">
-                          <input
-                            type="checkbox"
+                          <Checkbox
                             checked={task.completed}
-                            onChange={(e) =>
+                            onCheckedChange={(checked) =>
                               void handleToggleTask(
                                 selectedJob.id,
                                 task.id,
-                                e.target.checked,
+                                checked === true,
                               )
                             }
                           />
@@ -1024,20 +1174,20 @@ export function JobTrackerClient({
                     value={newTaskTitle}
                     onChange={(e) => setNewTaskTitle(e.target.value)}
                     placeholder="Add follow-up task..."
-                    className="h-8 text-xs"
+                    className="h-8 rounded-xl text-xs"
                   />
                   <Input
                     aria-label="New task due date"
                     type="date"
                     value={newTaskDue}
                     onChange={(e) => setNewTaskDue(e.target.value)}
-                    className="h-8 w-32 text-xs"
+                    className="h-8 w-32 rounded-xl text-xs"
                   />
                   <Button
                     type="button"
                     size="sm"
                     variant="outline"
-                    className="h-8 shrink-0"
+                    className="h-8 shrink-0 rounded-xl"
                     onClick={() => void handleAddTask(selectedJob.id)}
                   >
                     Add
@@ -1050,8 +1200,13 @@ export function JobTrackerClient({
                   type="button"
                   size="sm"
                   variant="ghost"
-                  className="text-destructive hover:text-destructive"
-                  onClick={() => void handleDeleteJob(selectedJob.id)}
+                  className="rounded-xl text-destructive hover:text-destructive"
+                  onClick={() =>
+                    setPendingDeleteJob({
+                      id: selectedJob.id,
+                      label: `${selectedJob.role} @ ${selectedJob.company}`,
+                    })
+                  }
                 >
                   <Trash2 className="mr-1.5 h-3.5 w-3.5" />
                   Delete job
@@ -1061,6 +1216,38 @@ export function JobTrackerClient({
           </Card>
         ) : null}
       </div>
+
+      <AlertDialog
+        open={Boolean(pendingDeleteJob)}
+        onOpenChange={(open) => {
+          if (!open) setPendingDeleteJob(null);
+        }}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Delete tracked job?</AlertDialogTitle>
+            <AlertDialogDescription>
+              This permanently removes{" "}
+              <strong>{pendingDeleteJob?.label}</strong> along with its tasks
+              and notes. Your CVs and cover letters stay intact.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel className="rounded-xl">Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              variant="destructive"
+              className="rounded-xl"
+              onClick={() => {
+                if (pendingDeleteJob) {
+                  void handleDeleteJob(pendingDeleteJob.id);
+                }
+              }}
+            >
+              Delete job
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }

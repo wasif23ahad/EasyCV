@@ -186,6 +186,8 @@ beforeEach(() => {
   queryMocks.getMasterCvSnapshot.mockResolvedValue({
     id: "33333333-3333-4333-8333-333333333333",
     document: masterDocument,
+    templateId: "classic-clean",
+    styleConfig: null,
     revision: 1,
     updatedAt: new Date(),
   });

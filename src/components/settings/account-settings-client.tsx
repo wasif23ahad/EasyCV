@@ -2,8 +2,10 @@
 
 import { useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
+import { toast } from "sonner";
 import { sendVerificationEmail, signOut } from "@/lib/auth/client";
 import type { AccountProfile, McpAccountSummary } from "@/lib/mcp/queries";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
   Card,
@@ -95,6 +97,7 @@ export function AccountSettingsClient({
       anchor.click();
       anchor.remove();
       URL.revokeObjectURL(url);
+      toast.success("Account JSON export downloaded");
     } catch {
       setExportError("Could not download your account export.");
     } finally {
@@ -146,7 +149,7 @@ export function AccountSettingsClient({
 
   return (
     <div className="space-y-6">
-      <Card>
+      <Card className="rounded-2xl border-border/80 bg-white shadow-xs">
         <CardHeader>
           <CardTitle>Profile &amp; Email Verification</CardTitle>
           <CardDescription>
@@ -168,13 +171,13 @@ export function AccountSettingsClient({
               <div className="mt-0.5 flex flex-wrap items-center gap-2">
                 <span className="font-medium">{profile.email}</span>
                 {profile.emailVerified ? (
-                  <span className="inline-flex items-center rounded-full border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-xs font-medium text-emerald-800">
+                  <Badge className="bg-emerald-50 text-emerald-800 ring-1 ring-emerald-200 hover:bg-emerald-50">
                     Verified
-                  </span>
+                  </Badge>
                 ) : (
-                  <span className="inline-flex items-center rounded-full border border-amber-200 bg-amber-50 px-2 py-0.5 text-xs font-medium text-amber-800">
+                  <Badge className="bg-amber-50 text-amber-800 ring-1 ring-amber-200 hover:bg-amber-50">
                     Unverified
-                  </span>
+                  </Badge>
                 )}
               </div>
             </div>
@@ -209,7 +212,7 @@ export function AccountSettingsClient({
         </CardContent>
       </Card>
 
-      <Card>
+      <Card className="rounded-2xl border-border/80 bg-white shadow-xs">
         <CardHeader>
           <CardTitle>Export Your Data</CardTitle>
           <CardDescription>
@@ -256,7 +259,7 @@ export function AccountSettingsClient({
         </CardContent>
       </Card>
 
-      <Card className="border-destructive/40">
+      <Card className="rounded-2xl border-destructive/40 bg-white shadow-xs">
         <CardHeader>
           <CardTitle className="text-destructive">Danger Zone</CardTitle>
           <CardDescription>
