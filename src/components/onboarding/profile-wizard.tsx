@@ -404,7 +404,7 @@ export function ProfileWizard({
     }
   }
 
-  const skipHref = isAuthenticated ? "/master-cv" : "/try";
+  const skipHref = isAuthenticated ? "/dashboard" : "/try";
 
   return (
     <div className="space-y-7">
@@ -451,7 +451,9 @@ export function ProfileWizard({
             </Button>
           ) : null}
           <Button size="sm" variant="ghost" className="rounded-xl text-xs" asChild>
-            <Link href={skipHref}>Skip to editor</Link>
+            <Link href={skipHref}>
+              {isAuthenticated ? "Skip to dashboard" : "Skip to editor"}
+            </Link>
           </Button>
         </div>
       </div>

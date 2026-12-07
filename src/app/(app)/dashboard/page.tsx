@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { headers } from "next/headers";
-import { Compass, FileUp, KeyRound, LayoutTemplate, PenLine } from "lucide-react";
+import { FileUp, KeyRound, LayoutTemplate, PenLine } from "lucide-react";
 import { auth } from "@/lib/auth";
 import {
   DashboardGalleryClient,
@@ -205,12 +205,6 @@ export default async function DashboardPage() {
             <Link href="/templates">
               <LayoutTemplate className="mr-2 size-4" />
               Templates
-            </Link>
-          </Button>
-          <Button variant="outline" className="rounded-xl bg-white/80" asChild>
-            <Link href="/onboarding">
-              <Compass className="mr-2 size-4" />
-              Guided Setup
             </Link>
           </Button>
           <Button variant="outline" className="rounded-xl bg-white/80" asChild>

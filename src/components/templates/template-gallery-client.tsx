@@ -7,7 +7,6 @@ import { toast } from "sonner";
 import {
   ArrowRight,
   CheckCircle2,
-  Compass,
   Eye,
   FilePlus2,
   PenLine,
@@ -240,47 +239,22 @@ export function TemplateGalleryClient({
 
   return (
     <div className="space-y-8">
-      {/* Page Hero + Guided Setup Callout */}
-      <section className="flex flex-col gap-5 lg:flex-row lg:items-end lg:justify-between">
-        <div className="max-w-2xl space-y-2.5">
-          <Badge
-            variant="secondary"
-            className="rounded-full bg-white px-3 py-1 text-xs font-medium shadow-2xs ring-1 ring-border/70"
-          >
-            {templates.length} Clean-Room Templates · Live Preview = Chromium PDF
-          </Badge>
-          <h1 className="text-3xl font-bold tracking-tight text-foreground sm:text-4xl">
-            Explore every resume template with real populated CVs
-          </h1>
-          <p className="text-sm leading-relaxed text-muted-foreground sm:text-base">
-            Preview how a complete multi-section resume renders across every
-            layout before signing up. Switch career personas below to inspect
-            engineering, academic, design, executive, or student resumes live.
-          </p>
-        </div>
-
-        <Card className="flex flex-col justify-between gap-3 rounded-2xl border-border/80 bg-white p-4 shadow-xs lg:max-w-sm">
-          <div className="flex items-start gap-3">
-            <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-[var(--studio-accent-soft)] text-[var(--studio-accent)]">
-              <Compass className="size-4.5" />
-            </span>
-            <div className="space-y-0.5">
-              <p className="text-sm font-semibold text-foreground">
-                Not sure which template fits your target country or role?
-              </p>
-              <p className="text-xs text-muted-foreground">
-                Answer 4 quick questions to get tailored template suggestions
-                and regional defaults (US Letter vs A4).
-              </p>
-            </div>
-          </div>
-          <Button size="sm" className="w-full rounded-xl font-semibold" asChild>
-            <Link href="/onboarding">
-              Start guided profile setup
-              <ArrowRight className="size-3.5" />
-            </Link>
-          </Button>
-        </Card>
+      {/* Page Hero */}
+      <section className="space-y-2.5">
+        <Badge
+          variant="secondary"
+          className="rounded-full bg-white px-3 py-1 text-xs font-medium shadow-2xs ring-1 ring-border/70"
+        >
+          {templates.length} Clean-Room Templates · Live Preview = Chromium PDF
+        </Badge>
+        <h1 className="text-3xl font-bold tracking-tight text-foreground sm:text-4xl">
+          Explore every resume template with real populated CVs
+        </h1>
+        <p className="max-w-2xl text-sm leading-relaxed text-muted-foreground sm:text-base">
+          Preview how a complete multi-section resume renders across every
+          layout before signing up. Switch career personas below to inspect
+          engineering, academic, design, executive, or student resumes live.
+        </p>
       </section>
 
       {/* Interactive Sample Persona Switcher + Filter Bar */}
@@ -657,7 +631,11 @@ export function TemplateGalleryClient({
           </span>
         </div>
         <Button size="sm" variant="outline" className="rounded-xl" asChild>
-          <Link href="/onboarding">Get personalized suggestions →</Link>
+          <Link href={isAuthenticated ? "/dashboard" : "/sign-up"}>
+            {isAuthenticated
+              ? "Back to dashboard →"
+              : "Create free account →"}
+          </Link>
         </Button>
       </section>
     </div>

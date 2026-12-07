@@ -73,6 +73,8 @@ test.describe("Milestone 1 foundation", () => {
     await page.getByLabel("Password").fill(password);
     await page.getByRole("button", { name: "Create account" }).click();
 
+    await expect(page).toHaveURL(/\/onboarding$/);
+    await page.getByRole("link", { name: "Skip to dashboard" }).first().click();
     await expect(page).toHaveURL(/\/dashboard$/);
     await expect(
       page.getByRole("heading", { name: "Dashboard" }),

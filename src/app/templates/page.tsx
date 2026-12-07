@@ -58,14 +58,6 @@ export default async function PublicTemplatesPage() {
                 className="rounded-xl text-xs"
                 asChild
               >
-                <Link href="/onboarding">Guided Setup</Link>
-              </Button>
-              <Button
-                variant="ghost"
-                size="sm"
-                className="rounded-xl text-xs"
-                asChild
-              >
                 <Link href="/try">Try Editor</Link>
               </Button>
             </nav>

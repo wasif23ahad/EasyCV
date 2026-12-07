@@ -28,9 +28,6 @@ export default function HomePage() {
                 <Link href="/templates">Templates</Link>
               </Button>
               <Button variant="ghost" size="sm" className="rounded-xl text-xs" asChild>
-                <Link href="/onboarding">Guided Setup</Link>
-              </Button>
-              <Button variant="ghost" size="sm" className="rounded-xl text-xs" asChild>
                 <Link href="/try">Try Editor</Link>
               </Button>
             </nav>
@@ -67,14 +64,6 @@ export default function HomePage() {
               asChild
             >
               <Link href="/templates">Browse 18 templates</Link>
-            </Button>
-            <Button
-              size="lg"
-              variant="outline"
-              className="rounded-xl bg-white"
-              asChild
-            >
-              <Link href="/onboarding">Guided profile setup</Link>
             </Button>
             <Button size="lg" variant="ghost" className="rounded-xl" asChild>
               <Link href="/sign-up">Get started</Link>

@@ -68,6 +68,8 @@ test.describe("Milestone 6 resume import and review screen", () => {
     await page.getByLabel("Email").fill(uniqueEmail);
     await page.getByLabel("Password").fill("EasyCV-Import-Pass-2026!");
     await page.getByRole("button", { name: "Create account" }).click();
+    await expect(page).toHaveURL(/\/onboarding$/);
+    await page.getByRole("link", { name: "Skip to dashboard" }).first().click();
     await expect(page).toHaveURL(/\/dashboard$/);
 
     await page.getByRole("link", { name: "Import", exact: true }).click();
@@ -142,6 +144,8 @@ test.describe("Milestone 6 resume import and review screen", () => {
     await page.getByLabel("Email").fill(uniqueEmail);
     await page.getByLabel("Password").fill("EasyCV-Pdf-Pass-2026!");
     await page.getByRole("button", { name: "Create account" }).click();
+    await expect(page).toHaveURL(/\/onboarding$/);
+    await page.getByRole("link", { name: "Skip to dashboard" }).first().click();
     await expect(page).toHaveURL(/\/dashboard$/);
 
     await page.getByRole("link", { name: "Import", exact: true }).click();

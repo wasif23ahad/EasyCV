@@ -87,7 +87,13 @@ export function AuthForm({ mode }: AuthFormProps) {
       }
 
       const migrated = await migrateGuestDraftIfPresent();
-      router.push(migrated ? "/master-cv" : "/dashboard");
+      if (migrated) {
+        router.push("/master-cv");
+      } else if (isSignUp) {
+        router.push("/onboarding");
+      } else {
+        router.push("/dashboard");
+      }
       router.refresh();
     } catch {
       setErrorMessage("Could not reach the authentication server.");

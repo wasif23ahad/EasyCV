@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { ArrowRight, Compass } from "lucide-react";
+import { ArrowRight } from "lucide-react";
 import { ScaledCvThumbnail } from "@/components/cv/scaled-cv-thumbnail";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -44,12 +44,6 @@ export function LandingTemplateStrip() {
         </div>
 
         <div className="flex flex-wrap gap-2">
-          <Button size="sm" variant="outline" className="rounded-xl" asChild>
-            <Link href="/onboarding">
-              <Compass className="size-3.5" />
-              Guided setup
-            </Link>
-          </Button>
           <Button size="sm" className="rounded-xl font-semibold" asChild>
             <Link href="/templates">
               Explore all 18 templates

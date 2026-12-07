@@ -39,14 +39,6 @@ export default async function TryEditorPage({
               >
                 <Link href="/templates">Templates</Link>
               </Button>
-              <Button
-                size="sm"
-                variant="ghost"
-                className="h-8 rounded-xl text-xs"
-                asChild
-              >
-                <Link href="/onboarding">Guided Setup</Link>
-              </Button>
             </nav>
           </div>
           <div className="flex items-center gap-2">

@@ -44,6 +44,8 @@ test.describe("Milestone 8 job tracker, linked documents, tasks, and stats", () 
     await page.getByLabel("Email").fill(uniqueEmail);
     await page.getByLabel("Password").fill("EasyCV-Jobs-Pass-2026!");
     await page.getByRole("button", { name: "Create account" }).click();
+    await expect(page).toHaveURL(/\/onboarding$/);
+    await page.getByRole("link", { name: "Skip to dashboard" }).first().click();
     await expect(page).toHaveURL(/\/dashboard$/);
 
     await page.getByRole("link", { name: "Jobs" }).click();

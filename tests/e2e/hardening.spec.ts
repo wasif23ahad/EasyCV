@@ -87,6 +87,8 @@ test.describe("Milestone 9 hardening: security headers, auth recovery, and accou
     await page.getByLabel("Email").fill(uniqueEmail);
     await page.getByLabel("Password").fill("EasyCV-Hardening-2026!");
     await page.getByRole("button", { name: "Create account" }).click();
+    await expect(page).toHaveURL(/\/onboarding$/);
+    await page.getByRole("link", { name: "Skip to dashboard" }).first().click();
     await expect(page).toHaveURL(/\/dashboard$/);
 
     await page.getByRole("link", { name: "Account" }).click();

@@ -140,6 +140,8 @@ test.describe("Milestone 7 cover letters, shared templates, and PDF export", () 
     await page.getByLabel("Email").fill(uniqueEmail);
     await page.getByLabel("Password").fill("EasyCV-CoverLetter-2026!");
     await page.getByRole("button", { name: "Create account" }).click();
+    await expect(page).toHaveURL(/\/onboarding$/);
+    await page.getByRole("link", { name: "Skip to dashboard" }).first().click();
     await expect(page).toHaveURL(/\/dashboard$/);
 
     await page.getByRole("link", { name: "Cover Letters" }).click();
