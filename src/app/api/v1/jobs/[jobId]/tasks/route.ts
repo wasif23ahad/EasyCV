@@ -1,3 +1,4 @@
+import { withRequestLimits } from "@/lib/security/request";
 import { headers } from "next/headers";
 import { z } from "zod";
 import { auth } from "@/lib/auth";
@@ -35,7 +36,7 @@ function parseOptionalDate(raw: string | null | undefined): Date | null | undefi
   return Number.isNaN(parsed.getTime()) ? null : parsed;
 }
 
-export async function POST(
+async function POSTHandler(
   request: Request,
   { params }: { params: Promise<{ jobId: string }> },
 ): Promise<Response> {
@@ -88,7 +89,7 @@ export async function POST(
   );
 }
 
-export async function PATCH(
+async function PATCHHandler(
   request: Request,
   { params }: { params: Promise<{ jobId: string }> },
 ): Promise<Response> {
@@ -140,7 +141,7 @@ export async function PATCH(
   });
 }
 
-export async function DELETE(
+async function DELETEHandler(
   request: Request,
   { params }: { params: Promise<{ jobId: string }> },
 ): Promise<Response> {
@@ -162,3 +163,7 @@ export async function DELETE(
   }
   return Response.json({ deleted: true });
 }
+
+export const POST = withRequestLimits(POSTHandler);
+export const PATCH = withRequestLimits(PATCHHandler);
+export const DELETE = withRequestLimits(DELETEHandler);

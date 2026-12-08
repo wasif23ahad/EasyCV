@@ -13,6 +13,7 @@ const eslintConfig = [
   {
     ignores: [
       ".next/**",
+      ".worker/**",
       "node_modules/**",
       "research/**",
       "drizzle/**",

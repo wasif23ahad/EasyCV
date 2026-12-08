@@ -1,3 +1,4 @@
+import { withRequestLimits } from "@/lib/security/request";
 import { toNextJsHandler } from "better-auth/next-js";
 import { auth } from "@/lib/auth";
 import {
@@ -10,7 +11,7 @@ const handlers = toNextJsHandler(auth.handler);
 
 export const GET = handlers.GET;
 
-export async function POST(request: Request): Promise<Response> {
+async function POSTHandler(request: Request): Promise<Response> {
   const decision = checkHttpRateLimit({
     namespace: "auth",
     key: getClientIp(request),
@@ -25,3 +26,5 @@ export async function POST(request: Request): Promise<Response> {
   }
   return handlers.POST(request);
 }
+
+export const POST = withRequestLimits(POSTHandler);

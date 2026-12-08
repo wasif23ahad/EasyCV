@@ -1,4 +1,5 @@
 import type { ImportWarning } from "./heuristics";
+import { MAX_EXTRACTED_CHARS } from "./limits";
 import { extractDocxText } from "./docx";
 import { extractPdfText } from "./pdf";
 import { parseResumeText, type ResumeParseResult } from "./text";
@@ -48,6 +49,7 @@ export async function parseResumeFile(
     extractorWarnings.push(...pdf.warnings);
   }
 
+  if (extractedText.length > MAX_EXTRACTED_CHARS) throw new Error("Document text exceeds 200,000 characters");
   const parsed = parseResumeText(extractedText, { nameHint, lineLinks });
   const combinedWarnings: ImportWarning[] = [...extractorWarnings];
   const seenCodes = new Set(extractorWarnings.map((w) => w.code));

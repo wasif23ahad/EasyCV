@@ -1,3 +1,4 @@
+import { withRequestLimits } from "@/lib/security/request";
 import { headers } from "next/headers";
 import { NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
@@ -13,7 +14,7 @@ export const dynamic = "force-dynamic";
 const EXPORT_WINDOW_MS = 60_000;
 const EXPORT_MAX_REQUESTS = 10;
 
-export async function GET() {
+async function GETHandler() {
   const session = await auth.api.getSession({ headers: await headers() });
   if (!session?.user?.id) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
@@ -51,3 +52,5 @@ export async function GET() {
     },
   });
 }
+
+export const GET = withRequestLimits(GETHandler);

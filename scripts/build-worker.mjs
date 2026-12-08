@@ -1,0 +1,2 @@
+import { build } from "esbuild";
+await build({ entryPoints: ["src/worker/server.ts", "src/worker/job.ts"], outdir: ".worker", outExtension: { ".js": ".mjs" }, bundle: true, platform: "node", format: "esm", target: "node24", external: ["pdfjs-dist", "playwright"], banner: { js: 'import { createRequire } from "node:module"; const require = createRequire(import.meta.url);' }, tsconfig: "tsconfig.json" });

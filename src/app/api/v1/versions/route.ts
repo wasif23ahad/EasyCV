@@ -1,3 +1,4 @@
+import { withRequestLimits } from "@/lib/security/request";
 import { headers } from "next/headers";
 import { z } from "zod";
 import { auth } from "@/lib/auth";
@@ -32,7 +33,7 @@ async function requireUserId(): Promise<string | null> {
   return session?.user?.id ?? null;
 }
 
-export async function GET(): Promise<Response> {
+async function GETHandler(): Promise<Response> {
   const userId = await requireUserId();
   if (!userId) {
     return Response.json({ error: "unauthorized" }, { status: 401 });
@@ -57,7 +58,7 @@ export async function GET(): Promise<Response> {
   });
 }
 
-export async function POST(request: Request): Promise<Response> {
+async function POSTHandler(request: Request): Promise<Response> {
   const userId = await requireUserId();
   if (!userId) {
     return Response.json({ error: "unauthorized" }, { status: 401 });
@@ -162,3 +163,6 @@ export async function POST(request: Request): Promise<Response> {
     { status: 201 },
   );
 }
+
+export const GET = withRequestLimits(GETHandler);
+export const POST = withRequestLimits(POSTHandler);

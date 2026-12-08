@@ -1,6 +1,6 @@
 # EasyCV Deployment Notes
 
-EasyCV is a self-hosted Next.js + PostgreSQL + headless Chromium monolith designed to run on a single VPS with Docker Compose behind a TLS reverse proxy. EasyCV has **no AI of its own** and makes no outbound LLM API calls.
+EasyCV runs Next.js, PostgreSQL and one private document worker on a single VPS with Docker Compose behind a TLS reverse proxy. EasyCV has **no AI of its own** and makes no outbound LLM API calls.
 
 ---
 
@@ -10,7 +10,7 @@ EasyCV is a self-hosted Next.js + PostgreSQL + headless Chromium monolith design
 - **Disk:** 10 GB+ free space (Docker images + Playwright Chromium ~1.2 GB + PostgreSQL data + cached PDFs in `/app/storage`).
 - **Docker:** Docker Engine 24+ with BuildKit (`DOCKER_BUILDKIT=1`, default in modern Docker) and Docker Compose v2.
 
-The `app` service sets `init: true` (for reaping Chromium child processes cleanly) and `shm_size: "256mb"` (Chromium stability in containers). PDF rendering enforces an internal concurrency limit of **2 concurrent Chromium renders**.
+The private worker has a 512 MiB memory limit, one CPU and no database credentials or application authentication secret. It has no published ports and shares only an internal network with the app. Each document runs in a fresh process (128 MiB Node heap); import/PDF deadlines are 15/35 seconds, and failed process groups are terminated. The app admits **one active job, eight queued jobs, two queued jobs per account**, with a 30-second waiting deadline and cancellation. Queue saturation returns 429; missing workers return 503. Run one app replica per VPS with this in-memory queue.
 
 ---
 
@@ -27,12 +27,15 @@ openssl rand -hex 32   # paste into BETTER_AUTH_SECRET
 | --- | --- | --- |
 | `POSTGRES_USER` / `POSTGRES_PASSWORD` / `POSTGRES_DB` | Yes | Strong random password for PostgreSQL |
 | `BETTER_AUTH_SECRET` | Yes | At least 32 random chars (`openssl rand -hex 32`) |
+| `WORKER_AUTH_SECRET` | Yes | Separate random credential of at least 32 characters; never reuse the auth secret |
+| `EASYCV_DEPLOYMENT_MODE` | Yes | `production` on the VPS; explicitly `development` only for local HTTP Docker use |
+| `TRUST_PROXY` | Yes | `true` only when a trusted proxy overwrites IP headers and app host ports remain loopback bound |
 | `BETTER_AUTH_URL` | Yes | Public HTTPS origin, e.g. `https://cv.example.com` |
 | `NEXT_PUBLIC_APP_URL` | Yes | Same public HTTPS origin (`https://cv.example.com`) |
 | `EASYCV_STORAGE_DIR` | No | `/app/storage` inside Docker (persisted via `easycv_storage` volume) |
 | `REQUIRE_EMAIL_VERIFICATION` | No | Set `"true"` once `EMAIL_WEBHOOK_URL` is configured |
 | `EMAIL_FROM` | No | Sender address, e.g. `EasyCV <no-reply@example.com>` |
-| `EMAIL_WEBHOOK_URL` | No | HTTPS endpoint accepting `{ from, to, subject, text, html }` JSON POSTs to relay verification & password-reset emails |
+| `EMAIL_WEBHOOK_URL` | Yes | HTTPS endpoint accepting `{ from, to, subject, text, html }` JSON POSTs; failures/timeouts are reported, never acknowledged as delivery |
 | `MCP_RATE_LIMIT_MAX` | No | Requests per minute per MCP token (default `120`) |
 
 > **Security note:** Never expose PostgreSQL port `5432` publicly in production. Bind `POSTGRES_PORT` to `127.0.0.1:5432` or remove the `ports:` entry on the `postgres` service.
@@ -98,7 +101,7 @@ server {
     listen 443 ssl http2;
     server_name cv.example.com;
 
-    client_max_body_size 15m;
+    client_max_body_size 6m;
 
     location /mcp {
         proxy_pass http://127.0.0.1:3000;
@@ -134,6 +137,9 @@ server {
   - PDF export endpoints (`/api/v1/master-cv/pdf`, `/api/versions/*/pdf`, `/api/v1/cover-letters/*/pdf`): 30 requests / min / user.
   - Account export (`/api/v1/account/export`): 10 requests / min / user; account deletion (`/api/v1/account`): 5 requests / min / user.
   - MCP endpoint (`POST /mcp`): 120 requests / min / bearer token hash (configurable via `MCP_RATE_LIMIT_MAX`).
+  - MCP authentication: 240 requests / min / trusted IP before database lookup. Invalid tokens do not allocate token buckets. Both limiter maps stop at 10,000 entries.
+  - PDF limits share the account bucket between REST and MCP.
+- **Upload limits:** Streaming caps before parsing: JSON 5 MiB, multipart 6 MiB, files 5 MiB. DOCX expansion is verified against a 20 MiB total/2,000-entry cap; extracted text is capped at 200,000 characters.
 - **Account Portability & Deletion:** Signed-in users can download a full JSON export (excluding passwords, session tokens, and MCP token hashes) or permanently delete their account and cached PDFs from `/settings/account`.
 - **Internal Render Routes:** `/render/cv/*` and `/render/cover-letter/*` require a short-lived HMAC-SHA256 signed token derived from `BETTER_AUTH_SECRET` and return `404` for unsigned requests.
 

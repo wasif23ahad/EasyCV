@@ -1,3 +1,4 @@
+import { withRequestLimits } from "@/lib/security/request";
 import { headers } from "next/headers";
 import { z } from "zod";
 import { auth } from "@/lib/auth";
@@ -29,7 +30,7 @@ async function requireUserId(): Promise<string | null> {
   return session?.user?.id ?? null;
 }
 
-export async function GET(
+async function GETHandler(
   _request: Request,
   { params }: { params: Promise<{ versionId: string }> },
 ): Promise<Response> {
@@ -69,7 +70,7 @@ export async function GET(
   });
 }
 
-export async function PUT(
+async function PUTHandler(
   request: Request,
   { params }: { params: Promise<{ versionId: string }> },
 ): Promise<Response> {
@@ -174,7 +175,7 @@ export async function PUT(
   }
 }
 
-export async function DELETE(
+async function DELETEHandler(
   _request: Request,
   { params }: { params: Promise<{ versionId: string }> },
 ): Promise<Response> {
@@ -194,3 +195,7 @@ export async function DELETE(
   }
   return Response.json({ deleted: true });
 }
+
+export const GET = withRequestLimits(GETHandler);
+export const PUT = withRequestLimits(PUTHandler);
+export const DELETE = withRequestLimits(DELETEHandler);

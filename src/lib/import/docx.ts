@@ -5,6 +5,7 @@
  */
 
 import mammoth from "mammoth";
+import { MAX_EXTRACTED_CHARS, validateDocxArchive } from "./limits";
 import type { ImportWarning } from "./heuristics";
 
 export const DOCX_MAX_BYTES = 5 * 1024 * 1024;
@@ -29,7 +30,9 @@ export async function extractDocxText(bytes: Uint8Array): Promise<ExtractedDocxT
   }
 
   try {
+    validateDocxArchive(bytes);
     const result = await mammoth.extractRawText({ buffer: Buffer.from(bytes) });
+    if (result.value.length > MAX_EXTRACTED_CHARS) throw new Error("Document text exceeds 200,000 characters");
     // Mammoth joins paragraphs with newlines and list items with newlines too;
     // normalize to one paragraph per block so bullets and headings stand alone.
     const text = result.value

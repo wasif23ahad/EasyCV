@@ -1,4 +1,4 @@
-import { NextRequest } from "next/server";
+import { withRequestLimits } from "@/lib/security/request";
 import { headers } from "next/headers";
 import { existsSync, readFileSync } from "node:fs";
 import { auth } from "@/lib/auth";
@@ -15,8 +15,8 @@ export const dynamic = "force-dynamic";
  * Session-protected: the user's browser holds the session, so MCP tool
  * results can safely contain this URL (no token ever goes in a URL).
  */
-export async function GET(
-  _request: NextRequest,
+async function GETHandler(
+  _request: Request,
   { params }: { params: Promise<{ cacheKey: string }> },
 ): Promise<Response> {
   const session = await auth.api.getSession({ headers: await headers() });
@@ -52,3 +52,5 @@ export async function GET(
     },
   });
 }
+
+export const GET = withRequestLimits(GETHandler);

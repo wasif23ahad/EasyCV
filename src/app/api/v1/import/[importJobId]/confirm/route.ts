@@ -1,3 +1,4 @@
+import { withRequestLimits } from "@/lib/security/request";
 import { headers } from "next/headers";
 import { z } from "zod";
 import { auth } from "@/lib/auth";
@@ -18,7 +19,7 @@ const confirmImportSchema = z.object({
   templateId: z.string().max(120).optional(),
 });
 
-export async function POST(
+async function POSTHandler(
   request: Request,
   { params }: { params: Promise<{ importJobId: string }> },
 ): Promise<Response> {
@@ -82,3 +83,5 @@ export async function POST(
     },
   });
 }
+
+export const POST = withRequestLimits(POSTHandler);

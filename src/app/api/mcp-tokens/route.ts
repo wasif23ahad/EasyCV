@@ -1,4 +1,4 @@
-import { NextRequest } from "next/server";
+import { withRequestLimits } from "@/lib/security/request";
 import { headers } from "next/headers";
 import { z } from "zod";
 import { auth } from "@/lib/auth";
@@ -19,7 +19,7 @@ async function requireSessionUserId(): Promise<string | null> {
   return session?.user?.id ?? null;
 }
 
-export async function GET(): Promise<Response> {
+async function GETHandler(): Promise<Response> {
   const userId = await requireSessionUserId();
   if (!userId) {
     return Response.json({ error: "unauthorized" }, { status: 401 });
@@ -28,7 +28,7 @@ export async function GET(): Promise<Response> {
   return Response.json({ tokens });
 }
 
-export async function POST(request: NextRequest): Promise<Response> {
+async function POSTHandler(request: Request): Promise<Response> {
   const sessionUserId = await requireSessionUserId();
   if (!sessionUserId) {
     return Response.json({ error: "unauthorized" }, { status: 401 });
@@ -88,7 +88,7 @@ export async function POST(request: NextRequest): Promise<Response> {
   );
 }
 
-export async function DELETE(request: NextRequest): Promise<Response> {
+async function DELETEHandler(request: Request): Promise<Response> {
   const userId = await requireSessionUserId();
   if (!userId) {
     return Response.json({ error: "unauthorized" }, { status: 401 });
@@ -106,3 +106,7 @@ export async function DELETE(request: NextRequest): Promise<Response> {
   }
   return Response.json({ revoked: true });
 }
+
+export const GET = withRequestLimits(GETHandler);
+export const POST = withRequestLimits(POSTHandler);
+export const DELETE = withRequestLimits(DELETEHandler);

@@ -23,19 +23,19 @@ This file is the live handoff log shared across all coding agents (**ZAI / ZCode
 
 | Field | Value |
 |---|---|
-| **Last Updated** | `2026-12-08 21:30 +06:00` |
+| **Last Updated** | `2026-12-09 +06:00` |
 | **Last Active Agent** | Codex |
 | **Branch** | `development` |
-| **HEAD Commit** | Milestone 10: modernize UI and add regional CV templates (see `git log -1` for this milestone commit) |
-| **Uncommitted Changes** | None after the milestone commit; no unrelated application changes |
-| **Active Milestone** | Milestones 0–10 done; refreshed application running in Docker at `http://localhost:3000` |
-| **Verification Status** | `npm run check` PASS (41 files / 161 tests); `npm run build` PASS; `npm run test:e2e -- --workers=2` 33/33 PASS (0 skipped), including 144 sample/template combinations; Docker build PASS, app/PostgreSQL healthy; live visual audit: 15 route/viewport combinations, 0 console/page errors, 0px horizontal overflow |
+| **HEAD Commit** | 9a68078 deployment checkpoint; see git log for subsequent verified checkpoints |
+| **Uncommitted Changes** | Milestone 11.2 resource isolation checkpoint; no unrelated changes |
+| **Active Milestone** | 11: public VPS security and reliability remediation |
+| **Verification Status** | Check PASS 44 files / 171 tests; build PASS; resource checkpoint E2E result recorded below. Running Docker still uses Milestone 10 until final rebuild. |
 
 ---
 
 ## Active Work & Local State
 
-- **Current session:** Milestone 11.1 complete: loopback bindings, trusted proxy overwrite/validated IP, fail-closed production startup, timed truthful mail, patched PDF.js/Vitest/PostCSS/esbuild. No secrets needed during image builds. PostgreSQL backup at ignored storage/backups/before-milestone11.dump (64,501 bytes); no application schema migrations yet. E2E now uses isolated easycv_test database and storage/e2e. Check PASS 42 files/165 tests; build PASS; E2E PASS 33/33 including 144 samples; npm audit reports zero vulnerabilities. Sandbox check initially failed because Chromium was outside sandbox; rerun with browser access passed. Next: 11.2 bounded streaming requests and private document worker, then integrity/lifecycle. Current checkpoint files are ready for commit/push; no unrelated changes.
+- **Current session:** 11.1 pushed as 9a68078. 11.2 implemented: bounded streaming wrappers on REST/MCP, 10,000-entry maps, pre-lookup MCP IP throttling, shared account PDF limits, private credential-only worker (no DB/auth secret), one active/eight queued/two per owner, cancellation and wait/execution deadlines, DOCX real expansion and extracted-text limits. Check PASS 44 files/171 tests; production build PASS. Full E2E first run 32/33: old invalid-token assertion expected per-token allocation; updated to test the new IP throttle. Full 34-test suite (new worker authentication/failure recovery) currently running. npm audit zero. Worker Docker smoke pending final release gate. PostgreSQL backup remains ignored storage/backups/before-milestone11.dump; test DB/storage isolated. Next: finish 11.2 E2E and commit/push; then integrity fixes (11.3), lifecycle/security (11.4).
 - **Completed:**
   - **Phase 0 (`Study FlowCV with REA`)**: Done (`docs/research/flowcv-spec.md`, `docs/research/decisions.md`).
   - **Milestone 1 (`Foundation`)**: Done (`9964218`).
@@ -59,19 +59,26 @@ This file is the live handoff log shared across all coding agents (**ZAI / ZCode
 
 ## Blockers & Open Decisions
 
-- No blockers for the requested UI/templates work.
+- No implementation blockers. VPS firewall/TLS verification, external penetration testing and base-image scanning are deployment validation tasks.
 - Release remains a separate reviewed merge from `development` to `main`; no merge was performed.
 
 ---
 
 ## Next Actions
 
-1. Review the refreshed UI at `http://localhost:3000` and regional collection at `/templates`; continue with the user's next requested refinement.
-2. Review and merge `development` into `main` when ready to release.
+1. Finish and push 11.2, then implement 11.3 integrity and 11.4 PDF/security lifecycle.
+2. Run complete release gates and Docker verification; leave development ready for review. Do not merge main or claim VPS launch validation.
 
 ---
 
 ## Session Log (Newest First)
+
+### 2026-12-09 — Codex: resource isolation checkpoint
+
+- **Completed:** 11.1 pushed as 9a68078; 11.2 private worker, process/queue/upload/parser/limiter bounds and isolated fixtures implemented.
+- **Checks:** npm run check PASS (44 files / 171 tests), production build PASS, full E2E PASS (34/34, zero skipped), including all 144 sample/template combinations and worker failure recovery. npm audit zero vulnerabilities. Updated startup-secret tests separately PASS after tightening worker-secret placeholders.
+- **Uncommitted:** Resource checkpoint files only, being committed/pushed together. Worker container build/scan awaits final release gate.
+- **Next:** 11.3 concurrency, version policy parity and draft safety; then 11.4 lifecycle/security and 11.5 final validation.
 
 ### 2026-12-08 21:30 +06:00 — Codex
 

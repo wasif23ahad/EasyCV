@@ -7,6 +7,7 @@
  */
 
 import path from "node:path";
+import { MAX_EXTRACTED_CHARS } from "./limits";
 import { pathToFileURL } from "node:url";
 import type { ImportWarning } from "./heuristics";
 import {
@@ -625,6 +626,7 @@ export async function extractPdfText(
       const page = await pdfDoc.getPage(pageNumber);
       const viewport = page.getViewport({ scale: 1 });
       const textContent = await page.getTextContent();
+      if (textContent.items.length > 20_000) throw new Error("PDF text item limit exceeded");
 
       const positioned: PositionedTextItem[] = [];
       for (const rawItem of textContent.items) {
@@ -715,6 +717,7 @@ export async function extractPdfText(
         .trim();
       if (pageText) {
         pageBlocks.push(pageText);
+        if (pageBlocks.reduce((n, block) => n + block.length, 0) > MAX_EXTRACTED_CHARS) throw new Error("PDF text limit exceeded");
       }
     }
 

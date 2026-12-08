@@ -1,3 +1,4 @@
+import { withRequestLimits } from "@/lib/security/request";
 import { authenticateMcpRequest, getMcpHttpHandler } from "@/lib/mcp/server";
 
 export const runtime = "nodejs";
@@ -13,7 +14,7 @@ const handler = getMcpHttpHandler();
  * single exchange. 2025-era clients are served by the SDK's stateless legacy
  * fallback, 2026-07-28 clients by the modern path.
  */
-export async function POST(request: Request): Promise<Response> {
+async function POSTHandler(request: Request): Promise<Response> {
   const auth = await authenticateMcpRequest(request);
   if (auth instanceof Response) {
     return auth;
@@ -21,7 +22,7 @@ export async function POST(request: Request): Promise<Response> {
   return handler.fetch(request, { authInfo: auth });
 }
 
-export async function GET(): Promise<Response> {
+async function GETHandler(): Promise<Response> {
   return new Response(
     JSON.stringify({
       error: "method_not_allowed",
@@ -34,6 +35,10 @@ export async function GET(): Promise<Response> {
   );
 }
 
-export async function DELETE(): Promise<Response> {
-  return GET();
+async function DELETEHandler(): Promise<Response> {
+  return GETHandler();
 }
+
+export const POST = withRequestLimits(POSTHandler);
+export const GET = withRequestLimits(GETHandler);
+export const DELETE = withRequestLimits(DELETEHandler);

@@ -1,3 +1,5 @@
+import { checkHttpRateLimit, getClientIp, rateLimitExceededResponse } from "@/lib/security/rate-limit";
+import { ServiceError } from "@/lib/security/request";
 /**
  * MCP server assembly and HTTP endpoint glue.
  *
@@ -98,12 +100,23 @@ function unauthorizedResponse(): Response {
 export async function authenticateMcpRequest(
   request: Request,
 ): Promise<AuthInfo | Response> {
+  const ipLimit = checkHttpRateLimit({ namespace: "mcp-auth", key: getClientIp(request), maxRequests: 240, windowMs: 60_000 });
+  if (!ipLimit.allowed) return rateLimitExceededResponse(ipLimit);
   const bearerToken = extractBearerToken(request.headers.get("authorization"));
   if (!bearerToken) {
     return unauthorizedResponse();
   }
 
   const tokenHash = hashMcpToken(bearerToken);
+  const record = await findMcpTokenByHash(tokenHash);
+  if (!record) {
+    return unauthorizedResponse();
+  }
+  if (record.expiresAt && record.expiresAt.getTime() <= Date.now()) {
+    return unauthorizedResponse();
+  }
+
+
   const decision = checkRateLimit(tokenHash);
   if (!decision.allowed) {
     return new Response(
@@ -120,14 +133,6 @@ export async function authenticateMcpRequest(
         },
       },
     );
-  }
-
-  const record = await findMcpTokenByHash(tokenHash);
-  if (!record) {
-    return unauthorizedResponse();
-  }
-  if (record.expiresAt && record.expiresAt.getTime() <= Date.now()) {
-    return unauthorizedResponse();
   }
 
   return authInfoFromToken(bearerToken, record);
@@ -202,7 +207,7 @@ async function buildMcpServerForAuthInfo(authInfo: AuthInfo): Promise<McpServer>
           return outcomeToToolResult(outcome);
         } catch (error) {
           const message =
-            error instanceof Error ? error.message : "Unexpected server error.";
+            error instanceof ServiceError ? error.message : "Unexpected server error. Please retry.";
           console.error(`[mcp] tool ${tool.name} failed:`, message);
           await writeMcpAuditLog({
             userId: context.userId,
@@ -213,6 +218,7 @@ async function buildMcpServerForAuthInfo(authInfo: AuthInfo): Promise<McpServer>
             durationMs: Date.now() - startedAt,
           });
           return {
+            structuredContent: { error: error instanceof ServiceError ? error.code : "internal_error", status: error instanceof ServiceError ? error.status : 500 },
             content: [
               {
                 type: "text",

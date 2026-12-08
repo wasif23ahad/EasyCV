@@ -1,8 +1,9 @@
+import { withRequestLimits } from "@/lib/security/request";
 import { NextResponse } from "next/server";
 import { sql } from "drizzle-orm";
 import { db } from "@/lib/db";
 
-export async function GET(): Promise<NextResponse> {
+async function GETHandler(): Promise<NextResponse> {
   let database: "connected" | "unavailable" = "unavailable";
 
   try {
@@ -18,3 +19,5 @@ export async function GET(): Promise<NextResponse> {
     database,
   });
 }
+
+export const GET = withRequestLimits(GETHandler);

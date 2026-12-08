@@ -15,5 +15,7 @@ export function validateDeploymentEnvironment(env) {
   if (!env.DATABASE_URL || /postgres(?:ql)?:\/\/easycv:easycv@/.test(env.DATABASE_URL)) {
     throw new Error("Production requires DATABASE_URL with non-default database credentials");
   }
+  if (!env.WORKER_AUTH_SECRET || env.WORKER_AUTH_SECRET.length < 32 || /^(dev-only-|replace-with-|change-me)/i.test(env.WORKER_AUTH_SECRET) || env.WORKER_AUTH_SECRET === secret) throw new Error("Production requires a separate WORKER_AUTH_SECRET of at least 32 characters");
+  if (!env.DOCUMENT_WORKER_URL) throw new Error("Production requires DOCUMENT_WORKER_URL");
   return mode;
 }

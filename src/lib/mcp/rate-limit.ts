@@ -41,7 +41,10 @@ function getBuckets(): Map<string, { windowStart: number; count: number }> {
 /** Count one request against `key` and decide whether it may proceed. */
 export function checkRateLimit(key: string, now = Date.now()): RateLimitDecision {
   const buckets = getBuckets();
+  const capacity = { allowed: false, limit: MCP_RATE_LIMIT_MAX, remaining: 0, resetAt: now + MCP_RATE_LIMIT_WINDOW_MS, retryAfterSeconds: 60 };
   const existing = buckets.get(key);
+  if (buckets.size >= 10_000) { for (const [k,v] of buckets) if (now - v.windowStart >= MCP_RATE_LIMIT_WINDOW_MS) buckets.delete(k); }
+  if (!existing && buckets.size >= 10_000) return { ...capacity, allowed: false, remaining: 0 };
   const windowStart = existing && now - existing.windowStart < MCP_RATE_LIMIT_WINDOW_MS
     ? existing.windowStart
     : now;

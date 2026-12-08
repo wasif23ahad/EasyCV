@@ -12,6 +12,8 @@ if (!process.env.EASYCV_TEST_DATABASE_URL) testDbUrl.pathname = "/easycv_test";
 if (!/^[a-zA-Z0-9_]+_test$/.test(testDbUrl.pathname.slice(1))) throw new Error("E2E database must end in _test");
 process.env.DATABASE_URL = testDbUrl.href;
 process.env.EASYCV_STORAGE_DIR = path.join(__dirname, "storage", "e2e");
+process.env.DOCUMENT_WORKER_URL = "http://127.0.0.1:3201";
+process.env.WORKER_AUTH_SECRET = "isolated-e2e-worker-credential-32-characters";
 
 export default defineConfig({
   testDir: "./tests/e2e",
@@ -30,7 +32,12 @@ export default defineConfig({
       use: { ...devices["Desktop Chrome"] },
     },
   ],
-  webServer: {
+  webServer: [{
+    command: "node .worker/server.mjs",
+    url: "http://127.0.0.1:3201/health",
+    reuseExistingServer: false,
+    env: { NODE_ENV: "test", WORKER_PORT: "3201", WORKER_HOST: "127.0.0.1", WORKER_APP_ORIGIN: baseURL, WORKER_AUTH_SECRET: process.env.WORKER_AUTH_SECRET },
+  }, {
     command: `node node_modules/next/dist/bin/next ${nextSubcommand} --hostname 127.0.0.1 --port ${port}`,
     url: `${baseURL}/api/health`,
     reuseExistingServer: !process.env.CI,
@@ -43,5 +50,5 @@ export default defineConfig({
       BETTER_AUTH_URL: baseURL,
       NEXT_PUBLIC_APP_URL: baseURL,
     },
-  },
+  }],
 });

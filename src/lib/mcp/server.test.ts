@@ -40,6 +40,7 @@ import {
   getMcpHttpHandler,
 } from "@/lib/mcp/server";
 import { generateMcpToken, hashMcpToken } from "@/lib/mcp/tokens";
+import { resetHttpRateLimits } from "@/lib/security/rate-limit";
 
 const TOKEN = generateMcpToken().token;
 
@@ -105,6 +106,7 @@ async function json<T>(response: Response): Promise<T> {
 beforeEach(() => {
   vi.clearAllMocks();
   resetRateLimits();
+  resetHttpRateLimits();
   queryMocks.findMcpTokenByHash.mockResolvedValue(tokenRecord());
   queryMocks.getAccountSummary.mockResolvedValue({
     hasMasterCv: true,
@@ -145,7 +147,15 @@ describe("MCP bearer gate", () => {
     const response = await call({ jsonrpc: "2.0", id: 1, method: "ping" });
     expect(response.status).toBe(429);
     expect(Number(response.headers.get("retry-after"))).toBeGreaterThanOrEqual(1);
-    expect(queryMocks.findMcpTokenByHash).not.toHaveBeenCalled();
+    expect(queryMocks.findMcpTokenByHash).toHaveBeenCalledTimes(1);
+  });
+  it("throttles invalid tokens by IP before lookup without allocating token buckets", async () => {
+    queryMocks.findMcpTokenByHash.mockResolvedValue(null);
+    for (let i = 0; i < 240; i++) await call({ jsonrpc: "2.0", id: i, method: "ping" }, `invalid-${i}`);
+    expect((await call({ jsonrpc: "2.0", id: 241, method: "ping" }, "another-invalid")).status).toBe(429);
+    expect(queryMocks.findMcpTokenByHash).toHaveBeenCalledTimes(240);
+    const state = globalThis as typeof globalThis & { easycvMcpRateLimitBuckets?: Map<string, unknown> };
+    expect(state.easycvMcpRateLimitBuckets?.size ?? 0).toBe(0);
   });
 });
 

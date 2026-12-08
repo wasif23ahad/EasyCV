@@ -9,6 +9,7 @@
 
 # production
 /build
+/.worker/
 
 # testing
 /coverage

@@ -1,5 +1,7 @@
 import { randomUUID } from "node:crypto";
-import { chromium, type Browser } from "playwright";
+import { checkHttpRateLimit } from "@/lib/security/rate-limit";
+import { ServiceError } from "@/lib/security/request";
+import { executeWorkerJob, getDocumentQueue } from "@/lib/worker/client";
 import {
   coverLetterContentSchema,
   type CoverLetterContent,
@@ -31,10 +33,7 @@ import {
   writeCachedPdf,
 } from "./cache";
 import { inspectPdf } from "./inspect";
-import {
-  DEFAULT_PDF_CONCURRENCY,
-  createConcurrencyLimiter,
-} from "./queue";
+
 import { signRenderToken } from "./token";
 
 export interface RenderPdfInput {
@@ -46,6 +45,7 @@ export interface RenderPdfInput {
   baseUrl?: string;
   storageDir?: string;
   bypassCache?: boolean;
+  signal?: AbortSignal;
 }
 
 export interface RenderPdfResult {
@@ -57,47 +57,11 @@ export interface RenderPdfResult {
   fromCache: boolean;
 }
 
-type GlobalPdfRuntime = {
-  easycvBrowserPromise?: Promise<Browser>;
-  easycvPdfLimiter?: ReturnType<typeof createConcurrencyLimiter>;
-};
+export async function closeSharedChromiumBrowser(): Promise<void> {}
 
-const globalPdf = globalThis as unknown as GlobalPdfRuntime;
-
-function getLimiter() {
-  if (!globalPdf.easycvPdfLimiter) {
-    globalPdf.easycvPdfLimiter = createConcurrencyLimiter(
-      DEFAULT_PDF_CONCURRENCY,
-    );
-  }
-  return globalPdf.easycvPdfLimiter;
-}
-
-export async function getSharedChromiumBrowser(): Promise<Browser> {
-  if (globalPdf.easycvBrowserPromise) {
-    const existing = await globalPdf.easycvBrowserPromise;
-    if (existing.isConnected()) {
-      return existing;
-    }
-  }
-
-  globalPdf.easycvBrowserPromise = chromium.launch({
-    headless: true,
-    args: ["--no-sandbox", "--disable-setuid-sandbox", "--font-render-hinting=none"],
-  });
-
-  return globalPdf.easycvBrowserPromise;
-}
-
-export async function closeSharedChromiumBrowser(): Promise<void> {
-  if (!globalPdf.easycvBrowserPromise) return;
-  const promise = globalPdf.easycvBrowserPromise;
-  globalPdf.easycvBrowserPromise = undefined;
-  try {
-    const browser = await promise;
-    await browser.close();
-  } catch {
-    // Ignore close errors
+function checkPdfLimit(userId?: string) {
+  if (userId && !checkHttpRateLimit({ namespace: "pdf", key: userId, maxRequests: 30, windowMs: 60_000 }).allowed) {
+    throw new ServiceError(429, "rate_limited", "Too many PDF requests. Please retry shortly.");
   }
 }
 
@@ -173,6 +137,7 @@ export function resolveInternalRenderBaseUrl(requestUrl?: string): string {
 export async function renderPdf(
   input: RenderPdfInput,
 ): Promise<RenderPdfResult> {
+  checkPdfLimit(input.userId);
   const parsedDoc = cvDocumentSchema.parse(input.document);
   const parsedOverrides = input.styleOverrides
     ? cvStyleOverridesSchema.parse(input.styleOverrides)
@@ -216,6 +181,7 @@ export async function renderPdf(
   ).replace(/\/+$/, "");
   const renderId = randomUUID();
 
+  return getDocumentQueue().run(async () => {
   pruneExpiredRenderJobs(Date.now(), storageDir);
   saveEphemeralRenderJob(
     {
@@ -231,50 +197,8 @@ export async function renderPdf(
   const targetUrl = `${baseUrl}/render/cv/${encodeURIComponent(renderId)}?token=${encodeURIComponent(token)}`;
 
   try {
-    const pdfBytes = await getLimiter().run(async () => {
-      const browser = await getSharedChromiumBrowser();
-      const context = await browser.newContext({
-        colorScheme: "light",
-        deviceScaleFactor: 1,
-      });
-
-      try {
-        const page = await context.newPage();
-        const response = await page.goto(targetUrl, {
-          waitUntil: "networkidle",
-          timeout: 30_000,
-        });
-
-        if (!response || !response.ok()) {
-          throw new Error(
-            `Render route failed with status ${response?.status() ?? "unknown"} for ${renderId}`,
-          );
-        }
-
-        await page.locator('[data-cv-render-ready="true"]').waitFor({
-          state: "visible",
-          timeout: 15_000,
-        });
-
-        await page.evaluate(async () => {
-          if ("fonts" in document) {
-            await document.fonts.ready;
-          }
-        });
-
-        await page.emulateMedia({ media: "print" });
-
-        const rawPdf = await page.pdf({
-          format: style.pageSize,
-          printBackground: true,
-          preferCSSPageSize: true,
-        });
-
-        return new Uint8Array(rawPdf);
-      } finally {
-        await context.close();
-      }
-    });
+    const result = await executeWorkerJob({ kind: "pdf", url: targetUrl, pageSize: style.pageSize }, input.signal) as { pdf: string };
+    const pdfBytes = new Uint8Array(Buffer.from(result.pdf, "base64"));
 
     const inspection = inspectPdf(pdfBytes);
     const pageCount = Math.max(1, inspection.pageCount);
@@ -308,6 +232,7 @@ export async function renderPdf(
   } finally {
     deleteEphemeralRenderJob(renderId, storageDir);
   }
+  }, { owner: input.userId, signal: input.signal });
 }
 
 export interface RenderCoverLetterPdfInput {
@@ -319,11 +244,13 @@ export interface RenderCoverLetterPdfInput {
   baseUrl?: string;
   storageDir?: string;
   bypassCache?: boolean;
+  signal?: AbortSignal;
 }
 
 export async function renderCoverLetterPdf(
   input: RenderCoverLetterPdfInput,
 ): Promise<RenderPdfResult> {
+  checkPdfLimit(input.userId);
   const parsedContent = coverLetterContentSchema.parse(input.content);
   const parsedOverrides = input.styleOverrides
     ? cvStyleOverridesSchema.parse(input.styleOverrides)
@@ -368,6 +295,7 @@ export async function renderCoverLetterPdf(
   ).replace(/\/+$/, "");
   const renderId = randomUUID();
 
+  return getDocumentQueue().run(async () => {
   pruneExpiredRenderJobs(Date.now(), storageDir);
   saveEphemeralCoverLetterJob(
     {
@@ -383,50 +311,8 @@ export async function renderCoverLetterPdf(
   const targetUrl = `${baseUrl}/render/cover-letter/${encodeURIComponent(renderId)}?token=${encodeURIComponent(token)}`;
 
   try {
-    const pdfBytes = await getLimiter().run(async () => {
-      const browser = await getSharedChromiumBrowser();
-      const context = await browser.newContext({
-        colorScheme: "light",
-        deviceScaleFactor: 1,
-      });
-
-      try {
-        const page = await context.newPage();
-        const response = await page.goto(targetUrl, {
-          waitUntil: "networkidle",
-          timeout: 30_000,
-        });
-
-        if (!response || !response.ok()) {
-          throw new Error(
-            `Cover letter render route failed with status ${response?.status() ?? "unknown"} for ${renderId}`,
-          );
-        }
-
-        await page.locator('[data-cv-render-ready="true"]').waitFor({
-          state: "visible",
-          timeout: 15_000,
-        });
-
-        await page.evaluate(async () => {
-          if ("fonts" in document) {
-            await document.fonts.ready;
-          }
-        });
-
-        await page.emulateMedia({ media: "print" });
-
-        const rawPdf = await page.pdf({
-          format: style.pageSize,
-          printBackground: true,
-          preferCSSPageSize: true,
-        });
-
-        return new Uint8Array(rawPdf);
-      } finally {
-        await context.close();
-      }
-    });
+    const result = await executeWorkerJob({ kind: "pdf", url: targetUrl, pageSize: style.pageSize }, input.signal) as { pdf: string };
+    const pdfBytes = new Uint8Array(Buffer.from(result.pdf, "base64"));
 
     const inspection = inspectPdf(pdfBytes);
     const pageCount = Math.max(1, inspection.pageCount);
@@ -461,4 +347,5 @@ export async function renderCoverLetterPdf(
   } finally {
     deleteEphemeralCoverLetterJob(renderId, storageDir);
   }
+  }, { owner: input.userId, signal: input.signal });
 }

@@ -1,10 +1,11 @@
+import { withRequestLimits } from "@/lib/security/request";
+import { importUsingWorker } from "@/lib/worker/client";
 import { headers } from "next/headers";
 import { z } from "zod";
 import { auth } from "@/lib/auth";
 import {
   DOCX_MAX_BYTES,
   PDF_MAX_BYTES,
-  parseResumeFile,
   type ImportSourceType,
 } from "@/lib/import";
 import { insertImportJob, listRecentImportJobs } from "@/lib/mcp/queries";
@@ -48,7 +49,7 @@ function detectFileSourceType(file: File): ImportSourceType | null {
   return null;
 }
 
-export async function GET(): Promise<Response> {
+async function GETHandler(): Promise<Response> {
   const userId = await requireUserId();
   if (!userId) {
     return Response.json({ error: "unauthorized" }, { status: 401 });
@@ -77,7 +78,7 @@ export async function GET(): Promise<Response> {
   });
 }
 
-export async function POST(request: Request): Promise<Response> {
+async function POSTHandler(request: Request): Promise<Response> {
   const userId = await requireUserId();
   if (!userId) {
     return Response.json({ error: "unauthorized" }, { status: 401 });
@@ -182,12 +183,12 @@ export async function POST(request: Request): Promise<Response> {
     fileName = parsedBody.data.fileName ?? null;
   }
 
-  const parsed = await parseResumeFile({
+  const parsed = await importUsingWorker({
     sourceType,
     bytes,
     text,
     fileName,
-  });
+  }, { owner: userId, signal: request.signal });
 
   const hasReadableContent = parsed.extractedText.trim().length > 0;
   const status = hasReadableContent ? "ready" : "failed";
@@ -219,3 +220,6 @@ export async function POST(request: Request): Promise<Response> {
     { status: 201 },
   );
 }
+
+export const GET = withRequestLimits(GETHandler);
+export const POST = withRequestLimits(POSTHandler);

@@ -21,13 +21,6 @@ ENV HOSTNAME=0.0.0.0
 ENV EASYCV_STORAGE_DIR=/app/storage
 ENV PLAYWRIGHT_BROWSERS_PATH=/ms-playwright
 
-# Install Playwright's headless Chromium and OS runtime dependencies in a shared
-# directory readable by the non-root `nextjs` user.
-RUN --mount=from=deps,source=/app/node_modules,target=/tmp/deps_node_modules \
-    NODE_PATH=/tmp/deps_node_modules node /tmp/deps_node_modules/playwright/cli.js install chromium --with-deps \
- && chmod -R a+rX /ms-playwright \
- && rm -rf /var/lib/apt/lists/*
-
 RUN addgroup --system --gid 1001 nodejs \
  && adduser --system --uid 1001 nextjs \
  && mkdir -p /app/storage/pdfs /app/storage/render-jobs \
@@ -57,3 +50,19 @@ HEALTHCHECK --interval=30s --timeout=5s --start-period=25s --retries=3 \
 
 ENV EASYCV_STANDALONE=1
 CMD ["node", "scripts/start-production.mjs"]
+
+FROM base AS document-worker
+ENV NODE_ENV=production
+ENV PLAYWRIGHT_BROWSERS_PATH=/ms-playwright
+RUN --mount=from=deps,source=/app/node_modules,target=/tmp/deps_node_modules \
+    NODE_PATH=/tmp/deps_node_modules node /tmp/deps_node_modules/playwright/cli.js install chromium --with-deps \
+ && chmod -R a+rX /ms-playwright \
+ && rm -rf /var/lib/apt/lists/*
+COPY --from=builder /app/.worker ./.worker
+COPY --from=deps /app/node_modules/playwright ./node_modules/playwright
+COPY --from=deps /app/node_modules/playwright-core ./node_modules/playwright-core
+COPY --from=deps /app/node_modules/pdfjs-dist ./node_modules/pdfjs-dist
+USER node
+HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \
+  CMD node -e "fetch('http://127.0.0.1:3200/health',{headers:{authorization:'Bearer '+process.env.WORKER_AUTH_SECRET}}).then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"
+CMD ["node", ".worker/server.mjs"]

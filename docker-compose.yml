@@ -15,15 +15,19 @@ services:
       interval: 5s
       timeout: 5s
       retries: 10
+    networks: [backend]
 
   app:
     build:
       context: .
       dockerfile: Dockerfile
+      target: runner
     restart: unless-stopped
     init: true
     depends_on:
       postgres:
+        condition: service_healthy
+      document-worker:
         condition: service_healthy
     ports:
       - "127.0.0.1:${APP_PORT:-3000}:3000"
@@ -40,9 +44,37 @@ services:
       EMAIL_FROM: ${EMAIL_FROM:-EasyCV <no-reply@easycv.local>}
       EMAIL_WEBHOOK_URL: ${EMAIL_WEBHOOK_URL:-}
       MCP_RATE_LIMIT_MAX: ${MCP_RATE_LIMIT_MAX:-120}
+      DOCUMENT_WORKER_URL: http://document-worker:3200
+      WORKER_AUTH_SECRET: ${WORKER_AUTH_SECRET:?Set a separate random WORKER_AUTH_SECRET}
+      INTERNAL_APP_URL: http://app:3000
     volumes:
       - easycv_storage:/app/storage
     shm_size: "256mb"
+    networks: [backend, documents]
+
+  document-worker:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      target: document-worker
+    restart: unless-stopped
+    init: true
+    mem_limit: 512m
+    cpus: 1
+    pids_limit: 128
+    shm_size: "64mb"
+    read_only: true
+    tmpfs:
+      - /tmp:size=128m,mode=1777
+    environment:
+      WORKER_AUTH_SECRET: ${WORKER_AUTH_SECRET:?Set a separate random WORKER_AUTH_SECRET}
+      WORKER_APP_ORIGIN: http://app:3000
+    networks: [documents]
+
+networks:
+  backend:
+  documents:
+    internal: true
 
 volumes:
   easycv_pgdata:

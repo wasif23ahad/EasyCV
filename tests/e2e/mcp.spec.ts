@@ -289,10 +289,10 @@ test.describe("Milestone 4 MCP server and UI", () => {
     await page.goto("/settings/mcp");
     await expect(page.getByText("create_cv_version").first()).toBeVisible();
 
-    // 7. Verify rate limiting responds with 429 on excessive burst with a dedicated unknown/valid token
+    // 7. Invalid tokens share an IP limit before database lookup; they allocate no token buckets.
     const burstToken = `ecv_rate_limit_probe_${Date.now()}`;
     let saw429 = false;
-    for (let i = 0; i < 125; i += 1) {
+    for (let i = 0; i < 245; i += 1) {
       const res = await request.post("/mcp", {
         headers: {
           Authorization: `Bearer ${burstToken}`,

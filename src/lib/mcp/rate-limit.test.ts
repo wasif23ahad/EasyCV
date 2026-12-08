@@ -7,6 +7,14 @@ import {
 } from "@/lib/mcp/rate-limit";
 
 describe("MCP rate limiter", () => {
+  it("never allocates beyond 10,000 buckets and recovers after expiry", () => {
+    resetRateLimits();
+    for (let i = 0; i < 12_000; i++) checkRateLimit(`capacity-${i}`, 1000);
+    const state = globalThis as typeof globalThis & { easycvMcpRateLimitBuckets: Map<string, unknown> };
+    expect(state.easycvMcpRateLimitBuckets.size).toBe(10_000);
+    expect(checkRateLimit("extra", 1001).allowed).toBe(false);
+    expect(checkRateLimit("extra", 1001 + MCP_RATE_LIMIT_WINDOW_MS).allowed).toBe(true);
+  });
   afterEach(() => {
     resetRateLimits();
   });

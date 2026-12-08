@@ -1,31 +1,20 @@
+import { withRequestLimits } from "@/lib/security/request";
 import { headers } from "next/headers";
 import { auth } from "@/lib/auth";
 import { cvStyleOverridesSchema } from "@/lib/cv/schema";
 import { getMasterCvSnapshot } from "@/lib/mcp/queries";
 import { renderPdf, resolveInternalRenderBaseUrl } from "@/lib/pdf";
-import {
-  checkHttpRateLimit,
-  rateLimitExceededResponse,
-} from "@/lib/security/rate-limit";
+
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-export async function GET(request: Request): Promise<Response> {
+async function GETHandler(request: Request): Promise<Response> {
   const session = await auth.api.getSession({ headers: await headers() });
   if (!session?.user?.id) {
     return Response.json({ error: "unauthorized" }, { status: 401 });
   }
 
-  const rateDecision = checkHttpRateLimit({
-    namespace: "pdf",
-    key: session.user.id,
-    maxRequests: 30,
-    windowMs: 60_000,
-  });
-  if (!rateDecision.allowed) {
-    return rateLimitExceededResponse(rateDecision);
-  }
 
   const snapshot = await getMasterCvSnapshot(session.user.id);
   const url = new URL(request.url);
@@ -45,6 +34,7 @@ export async function GET(request: Request): Promise<Response> {
     userId: session.user.id,
     sourceId: snapshot.id ?? undefined,
     baseUrl: resolveInternalRenderBaseUrl(request.url),
+    signal: request.signal,
   });
 
   const nameSlug =
@@ -63,3 +53,5 @@ export async function GET(request: Request): Promise<Response> {
     },
   });
 }
+
+export const GET = withRequestLimits(GETHandler);

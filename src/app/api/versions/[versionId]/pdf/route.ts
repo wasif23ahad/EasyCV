@@ -1,3 +1,4 @@
+import { withRequestLimits } from "@/lib/security/request";
 import { headers } from "next/headers";
 import { z } from "zod";
 import { auth } from "@/lib/auth";
@@ -8,15 +9,12 @@ import {
 } from "@/lib/cv/schema";
 import { getCvVersionRow } from "@/lib/mcp/queries";
 import { renderPdf, resolveInternalRenderBaseUrl } from "@/lib/pdf";
-import {
-  checkHttpRateLimit,
-  rateLimitExceededResponse,
-} from "@/lib/security/rate-limit";
+
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-export async function GET(
+async function GETHandler(
   request: Request,
   { params }: { params: Promise<{ versionId: string }> },
 ): Promise<Response> {
@@ -25,15 +23,6 @@ export async function GET(
     return Response.json({ error: "unauthorized" }, { status: 401 });
   }
 
-  const rateDecision = checkHttpRateLimit({
-    namespace: "pdf",
-    key: session.user.id,
-    maxRequests: 30,
-    windowMs: 60_000,
-  });
-  if (!rateDecision.allowed) {
-    return rateLimitExceededResponse(rateDecision);
-  }
 
   const { versionId } = await params;
   if (!z.uuid().safeParse(versionId).success) {
@@ -65,6 +54,7 @@ export async function GET(
     userId: session.user.id,
     sourceId: row.id,
     baseUrl: resolveInternalRenderBaseUrl(request.url),
+    signal: request.signal,
   });
 
   const safeFileBase =
@@ -85,3 +75,5 @@ export async function GET(
     },
   });
 }
+
+export const GET = withRequestLimits(GETHandler);

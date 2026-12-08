@@ -5,8 +5,26 @@ import {
 } from "./queue";
 
 describe("PDF concurrency limiter", () => {
+  it("bounds global and per-owner waiting and removes expired/cancelled jobs", async () => {
+    const limiter = createConcurrencyLimiter();
+    let release!: () => void;
+    const active = limiter.run(() => new Promise<void>((r) => { release = r; }));
+    const first = limiter.run(async () => 1, { owner: "a" });
+    const second = limiter.run(async () => 2, { owner: "a" });
+    await expect(limiter.run(async () => 3, { owner: "a" })).rejects.toMatchObject({ status: 429 });
+    const abort = new AbortController();
+    const cancelled = limiter.run(async () => 4, { owner: "b", signal: abort.signal });
+    const cancelledCheck = expect(cancelled).rejects.toMatchObject({ code: "cancelled" });
+    abort.abort(); await cancelledCheck;
+    await expect(limiter.run(async () => 5, { owner: "b", waitMs: 1 })).rejects.toMatchObject({ code: "queue_expired" });
+    const others = Array.from({ length: 6 }, (_, i) => limiter.run(async () => i, { owner: `u${i}` }));
+    expect(limiter.pendingCount()).toBe(8);
+    await expect(limiter.run(async () => 9, { owner: "last" })).rejects.toMatchObject({ status: 429 });
+    release(); await Promise.all([active, first, second, ...others]);
+    expect(limiter.pendingCount()).toBe(0);
+  });
   it("caps parallel work to concurrency=2 and runs queued tasks in FIFO order", async () => {
-    expect(DEFAULT_PDF_CONCURRENCY).toBe(2);
+    expect(DEFAULT_PDF_CONCURRENCY).toBe(1);
     const limiter = createConcurrencyLimiter(2);
 
     let peakActive = 0;
@@ -26,7 +44,7 @@ describe("PDF concurrency limiter", () => {
         peakActive = Math.max(peakActive, limiter.activeCount());
         await gate.promise;
         return idx * 10;
-      }),
+      }, { owner: String(idx) }),
     );
 
     await Promise.resolve();

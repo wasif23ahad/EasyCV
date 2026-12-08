@@ -1,3 +1,4 @@
+import { withRequestLimits } from "@/lib/security/request";
 import { headers } from "next/headers";
 import { NextResponse } from "next/server";
 import { z } from "zod";
@@ -18,7 +19,7 @@ const deleteAccountSchema = z.object({
   confirmation: z.literal("DELETE MY ACCOUNT"),
 });
 
-export async function DELETE(request: Request) {
+async function DELETEHandler(request: Request) {
   const requestHeaders = await headers();
   const session = await auth.api.getSession({ headers: requestHeaders });
   if (!session?.user?.id) {
@@ -87,3 +88,5 @@ export async function DELETE(request: Request) {
   response.cookies.delete("__Secure-better-auth.session_token");
   return response;
 }
+
+export const DELETE = withRequestLimits(DELETEHandler);

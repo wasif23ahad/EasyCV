@@ -11,7 +11,8 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "check": "npm run typecheck && npm run lint && npm run test",
-    "test:e2e": "node scripts/prepare-test-db.mjs && playwright test",
+    "test:e2e": "node scripts/build-worker.mjs && node scripts/prepare-test-db.mjs && playwright test",
+    "worker": "node scripts/build-worker.mjs && node .worker/server.mjs",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "drizzle-kit migrate"
   },
@@ -56,6 +57,7 @@
     "@types/react-dom": "^19.1.0",
     "drizzle-kit": "^0.31.4",
     "eslint": "^9.35.0",
+    "esbuild": "^0.28.2",
     "eslint-config-next": "^15.5.0",
     "tailwindcss": "^4.1.13",
     "tsx": "^4.20.5",
