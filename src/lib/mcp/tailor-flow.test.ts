@@ -212,7 +212,7 @@ beforeEach(() => {
         ...input,
       };
       savedVersions.set(id, row);
-      return row;
+      return { ...row, created: true };
     },
   );
 });

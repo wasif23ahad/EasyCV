@@ -1,5 +1,5 @@
 export class ServiceError extends Error {
-  constructor(public readonly status: number, public readonly code: string, message: string) {
+  constructor(public readonly status: number, public readonly code: string, message: string, public readonly details?: Record<string, unknown>) {
     super(message);
   }
 }
@@ -44,7 +44,7 @@ export async function readBoundedBody(request: Request, limit: number, timeoutMs
 }
 
 export function serviceErrorResponse(error: ServiceError): Response {
-  return Response.json({ error: error.code, message: error.message }, {
+  return Response.json({ error: error.code, message: error.message, ...error.details }, {
     status: error.status,
     headers: { "Cache-Control": "no-store", ...(error.status === 429 ? { "Retry-After": "30" } : {}) },
   });

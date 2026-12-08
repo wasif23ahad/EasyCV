@@ -27,7 +27,7 @@ Approved 2026-12-09 after a read-only audit of `f588e47`. Keep one VPS; no paid 
 
 - [x] 11.1 Deployment: loopback ports, sanitized trusted proxy IPs, fail-closed runtime configuration, truthful/time-bounded email, patched dependencies.
 - [x] 11.2 Resource limits: streaming 5 MiB JSON / 6 MiB multipart limits; 5 MiB files; bounded rate-limit maps and authenticated MCP/account PDF limits; isolated private document worker (1 active / 8 queued / 2 queued per user, 512 MiB).
-- [ ] 11.3 Data integrity: title-only revision-checked rename, atomic MCP revisions/import confirmation/idempotent creation, shared version validation, reliable draft persistence/navigation, job patch/date semantics.
+- [x] 11.3 Data integrity: title-only revision-checked rename, atomic MCP revisions/import confirmation/idempotent creation, shared version validation, reliable draft persistence/navigation, job patch/date semantics.
 - [ ] 11.4 PDF/security lifecycle: tenant cache ownership, dispatch-time tokens, cancellation/deadlines, 24-hour / 1 GiB retention, deletion fencing, readiness, origin checks, nonce CSP, no-store and redacted errors.
 - [ ] 11.5 Release gates: isolated DB/storage regression fixtures, dependency/container scans, check/build/full E2E and 144 sample previews, Docker smoke/visual verification; commit/push verified steps on development.
 

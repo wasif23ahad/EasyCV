@@ -1,4 +1,5 @@
 "use client";
+import { useDraftNavigation } from "@/lib/editor/use-draft-navigation";
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
@@ -172,7 +173,7 @@ export function CoverLetterBuilder({
       }
 
       if (inFlightPromiseRef.current && !forceOverwrite) {
-        await inFlightPromiseRef.current;
+        if (!(await inFlightPromiseRef.current)) return false;
         if (changeSeqRef.current <= savedSeqRef.current) {
           return true;
         }
@@ -197,9 +198,7 @@ export function CoverLetterBuilder({
                 templateId: snapshot.templateId,
                 styleOverrides: snapshot.styleOverrides ?? null,
                 cvVersionId: snapshot.cvVersionId,
-                ...(forceOverwrite
-                  ? {}
-                  : { expectedRevision: revisionRef.current }),
+                expectedRevision: revisionRef.current,
               }),
             },
           );
@@ -258,9 +257,14 @@ export function CoverLetterBuilder({
     [coverLetterId],
   );
 
+  useDraftNavigation(
+    () => changeSeqRef.current > savedSeqRef.current || Boolean(inFlightPromiseRef.current),
+    () => persistNow(latestSnapshotRef.current, false),
+  );
+
   useEffect(() => {
     if (changeSeqRef.current <= savedSeqRef.current) return;
-    if (saveStatus === "conflict" || saveStatus === "saving") return;
+    if (saveStatus === "conflict" || saveStatus === "saving" || saveStatus === "error") return;
     if (inFlightPromiseRef.current) return;
     if (timerRef.current) clearTimeout(timerRef.current);
     timerRef.current = setTimeout(() => {
@@ -304,7 +308,7 @@ export function CoverLetterBuilder({
         changeSeqRef.current > savedSeqRef.current ||
         inFlightPromiseRef.current
       ) {
-        await persistNow(latestSnapshotRef.current, false);
+        if (!(await persistNow(latestSnapshotRef.current, false))) return;
       }
       router.push(targetHref);
       router.refresh();

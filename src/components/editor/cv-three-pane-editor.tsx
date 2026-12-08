@@ -116,6 +116,7 @@ import type { CvOmittedMasterEntry } from "@/lib/cv/diff";
 import { scoreCv } from "@/lib/cv/score";
 import { DEFAULT_TEMPLATE_ID } from "@/lib/cv/templates";
 import { loadGuestDraft, saveGuestDraft } from "@/lib/editor/guest-draft";
+import { useDraftNavigation } from "@/lib/editor/use-draft-navigation";
 import { cn } from "@/lib/utils";
 import { AddContentDialog } from "./add-content-dialog";
 import { DesignPanel } from "./design-panel";
@@ -306,20 +307,30 @@ export function CvThreePaneEditor({
           styleOverrides: { ...stored.styleOverrides, ...overrideStyleOverrides },
         }),
       );
+      let storageOk = true;
       if (overrideStyleOverrides || (overrideTemplateId && overrideTemplateId !== stored.templateId)) {
-        saveGuestDraft({
+        storageOk = saveGuestDraft({
           document: stored.document,
           templateId: nextTemplateId,
           styleOverrides: { ...stored.styleOverrides, ...overrideStyleOverrides },
-        });
+        }).success;
       }
-      setSaveStatus("saved");
+      setSaveStatus(storageOk ? "saved" : "error");
+      if (!storageOk) {
+        changeSeqRef.current += 1;
+        setSaveError("Browser storage is unavailable. Keep this page open to preserve your draft.");
+      }
     } else {
-      saveGuestDraft({
+      const stored = saveGuestDraft({
         document: history.present.document,
         templateId: overrideTemplateId ?? history.present.templateId,
         styleOverrides: history.present.styleOverrides,
       });
+      if (!stored.success) {
+        changeSeqRef.current += 1;
+        setSaveStatus("error");
+        setSaveError("Browser storage is unavailable. Keep this page open to preserve your draft.");
+      }
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [mode, overrideTemplateId]);
@@ -415,18 +426,23 @@ export function CvThreePaneEditor({
       const snapshot = snapshotOverride ?? latestSnapshotRef.current;
 
       if (mode === "guest") {
-        saveGuestDraft({
+        const stored = saveGuestDraft({
           document: snapshot.document,
           templateId: snapshot.templateId,
           styleOverrides: snapshot.styleOverrides,
         });
+        if (!stored.success) {
+          setSaveStatus("error");
+          setSaveError("Browser storage is unavailable. Keep this page open to preserve your draft.");
+          return false;
+        }
         savedSeqRef.current = changeSeqRef.current;
         setSaveStatus("saved");
         return true;
       }
 
       if (inFlightPromiseRef.current && !forceOverwrite) {
-        await inFlightPromiseRef.current;
+        if (!(await inFlightPromiseRef.current)) return false;
         if (changeSeqRef.current <= savedSeqRef.current) {
           return true;
         }
@@ -448,9 +464,7 @@ export function CvThreePaneEditor({
                 templateId: snapshot.templateId,
                 styleOverrides: snapshot.styleOverrides ?? null,
                 mode: "replace",
-                ...(forceOverwrite
-                  ? {}
-                  : { expectedRevision: revisionRef.current }),
+                expectedRevision: revisionRef.current,
               }),
             });
 
@@ -507,9 +521,7 @@ export function CvThreePaneEditor({
                   document: snapshot.document,
                   templateId: snapshot.templateId,
                   styleOverrides: snapshot.styleOverrides ?? null,
-                  ...(forceOverwrite
-                    ? {}
-                    : { expectedRevision: revisionRef.current }),
+                  expectedRevision: revisionRef.current,
                 }),
               },
             );
@@ -583,10 +595,15 @@ export function CvThreePaneEditor({
     [mode, versionId],
   );
 
+  useDraftNavigation(
+    () => changeSeqRef.current > savedSeqRef.current || Boolean(inFlightPromiseRef.current),
+    () => persistNow(latestSnapshotRef.current, false),
+  );
+
   // Debounced autosave effect
   useEffect(() => {
     if (changeSeqRef.current <= savedSeqRef.current) return;
-    if (saveStatus === "conflict" || saveStatus === "saving") return;
+    if (saveStatus === "conflict" || saveStatus === "saving" || saveStatus === "error") return;
     if (inFlightPromiseRef.current) return;
 
     if (autosaveTimerRef.current) {
@@ -608,7 +625,6 @@ export function CvThreePaneEditor({
 
   // Warn before closing tab if unsaved changes exist on persisted docs
   useEffect(() => {
-    if (mode === "guest") return;
     const handleBeforeUnload = (event: BeforeUnloadEvent) => {
       if (
         changeSeqRef.current > savedSeqRef.current ||
@@ -625,7 +641,6 @@ export function CvThreePaneEditor({
   const flushBeforeNavigate = useCallback(
     async (event: React.MouseEvent, targetHref: string) => {
       if (
-        mode === "guest" ||
         event.metaKey ||
         event.ctrlKey ||
         event.shiftKey ||
@@ -639,12 +654,12 @@ export function CvThreePaneEditor({
         changeSeqRef.current > savedSeqRef.current ||
         inFlightPromiseRef.current
       ) {
-        await persistNow(latestSnapshotRef.current, false);
+        if (!(await persistNow(latestSnapshotRef.current, false))) return;
       }
       router.push(targetHref);
       router.refresh();
     },
-    [mode, persistNow, router],
+    [persistNow, router],
   );
 
   const flushBeforePdfAction = useCallback(
@@ -1237,12 +1252,7 @@ export function CvThreePaneEditor({
                 size="sm"
                 className="h-9 rounded-xl px-4 font-semibold shadow-xs"
                 onClick={() => {
-                  saveGuestDraft({
-                    document: current.document,
-                    templateId: current.templateId,
-                    styleOverrides: current.styleOverrides,
-                  });
-                  setGuestPromptOpen(true);
+                  void persistNow(current).then((saved) => { if (saved) setGuestPromptOpen(true); });
                 }}
               >
                 <UserPlus className="size-3.5" />

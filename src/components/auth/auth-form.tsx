@@ -48,6 +48,7 @@ export function AuthForm({ mode }: AuthFormProps) {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
+          expectedRevision: 0,
           document: draft.document,
           templateId: draft.templateId,
           styleOverrides: draft.styleOverrides ?? null,

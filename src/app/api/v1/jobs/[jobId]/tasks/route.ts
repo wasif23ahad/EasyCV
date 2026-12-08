@@ -1,6 +1,7 @@
 import { withRequestLimits } from "@/lib/security/request";
 import { headers } from "next/headers";
 import { z } from "zod";
+import { optionalTaskDateSchema } from "@/lib/jobs/date";
 import { auth } from "@/lib/auth";
 import {
   deleteJobTask,
@@ -14,13 +15,13 @@ export const dynamic = "force-dynamic";
 
 const createTaskSchema = z.object({
   title: z.string().trim().min(1).max(200),
-  dueAt: z.string().trim().optional().nullable(),
+  dueAt: optionalTaskDateSchema,
 });
 
 const patchTaskSchema = z.object({
   taskId: z.uuid(),
   title: z.string().trim().min(1).max(200).optional(),
-  dueAt: z.string().trim().optional().nullable(),
+  dueAt: optionalTaskDateSchema,
   completed: z.boolean().optional(),
 });
 

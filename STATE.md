@@ -73,6 +73,20 @@ This file is the live handoff log shared across all coding agents (**ZAI / ZCode
 
 ## Session Log (Newest First)
 
+### 2026-12-09 — Codex: integrity checkpoint verified
+
+- **Completed:** 11.3 concurrency, policy/scoring parity, provenance preservation, idempotency, draft-save/navigation and job/date fixes. Concurrent initial creation and edits return 409; stale rename/import leave newer content intact; policy errors return 422 through REST and MCP. Guest storage failures retain the live draft and block navigation.
+- **Checks:** npm run check PASS 47 files/175 tests; full E2E PASS 37/37 (zero skipped), including isolated PostgreSQL races and denied-storage/failed-save browser regressions. Production build PASS; final rebuild will include subsequent canonical idempotency-response tweaks, which typecheck/unit tests cover.
+- **Uncommitted:** Integrity checkpoint files being committed/pushed. No schema migration needed; pre-change PostgreSQL backup remains ignored.
+- **Next:** 11.4 tenant PDF lifecycle/deletion fences/retention and HTTP hardening, then full build/E2E/Docker/scan release gates.
+
+### 2026-12-09 — Codex: data integrity work
+
+- **Branch / HEAD:** development at 24477a0 (resource checkpoint pushed).
+- **Implemented, uncommitted:** Title-only rename with revision; atomic MCP update revision; optional MCP Master revision; import confirmation revision; first creation and idempotency conflict handling; shared persistence policy/scoring and provenance preservation; explicit guest-storage results; failed save/navigation guards and retry suppression; job status/date semantics. First-party onboarding/guest migration now supplies revisions.
+- **Checks:** Initial integrity check PASS 47 files/175 tests, initial production build PASS. Additional concurrent PostgreSQL and browser failure cases added; latest full check and 37-test E2E running. Latest canonical idempotency response tweaks typecheck PASS; final production rebuild still required.
+- **Next:** Finish integrity regressions, update 11.3 and push; implement tenant PDF cache/deletion fencing/retention/readiness/origin/nonce headers and final Docker/release gates.
+
 ### 2026-12-09 — Codex: resource isolation checkpoint
 
 - **Completed:** 11.1 pushed as 9a68078; 11.2 private worker, process/queue/upload/parser/limiter bounds and isolated fixtures implemented.

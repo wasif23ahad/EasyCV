@@ -36,7 +36,7 @@ import {
   resolveInternalRenderBaseUrl,
 } from "@/lib/pdf";
 import * as queries from "@/lib/mcp/queries";
-import { computeJobTrackerStats } from "@/lib/jobs/stats";
+import { computeJobTrackerStats, isJobStatus } from "@/lib/jobs/stats";
 import {
   analyzeJobDescriptionArgsSchema,
   createCvVersionArgsSchema,
@@ -279,6 +279,7 @@ export const MCP_TOOLS: readonly McpToolDefinition[] = [
         userId: ctx.userId,
         document: args.document,
         mode: args.mode,
+        expectedRevision: args.expectedRevision,
       });
       return {
         text: `Master CV ${saved.created ? "created" : "updated"} (mode: ${args.mode}, revision ${saved.revision}). ${renderCvToMarkdown(saved.document)}`,
@@ -506,7 +507,7 @@ export const MCP_TOOLS: readonly McpToolDefinition[] = [
         return {
           text: `${validationSummaryText(validation)}\n\nFix the blocking errors and call create_cv_version again. Warnings do not block saving.`,
           isError: true,
-          structured: { validation },
+          structured: { validation, error: "validation_failed", status: 422 },
         };
       }
 
@@ -527,10 +528,12 @@ export const MCP_TOOLS: readonly McpToolDefinition[] = [
         targetJobTitle: args.targetJobTitle ?? null,
         targetCompany: args.targetCompany ?? null,
         clientRequestId: args.clientRequestId ?? null,
+        jobDescription: args.jobDescription,
       });
 
-      const markdown = renderCvToMarkdown(document);
-      const plainText = renderCvToPlainText(document);
+      const savedDocument = parseStoredDocument(inserted.document, `CV version ${inserted.id}`);
+      const markdown = renderCvToMarkdown(savedDocument);
+      const plainText = renderCvToPlainText(savedDocument);
       return {
         text: [
           `Saved tailored CV version "${args.title}" (id: ${inserted.id}).`,
@@ -546,7 +549,7 @@ export const MCP_TOOLS: readonly McpToolDefinition[] = [
         structured: {
           versionId: inserted.id,
           title: inserted.title,
-          created: true,
+          created: inserted.created,
           policyVersion: validation.policyVersion,
           validation: { errors: validation.errors, warnings: validation.warnings },
           score: insertScore(inserted.scoreSnapshot),
@@ -577,6 +580,7 @@ export const MCP_TOOLS: readonly McpToolDefinition[] = [
         return {
           text: `Revision mismatch: stored revision is ${row.revision}, you sent ${args.expectedRevision}. Re-read the version and retry with the current revision.`,
           isError: true,
+          structured: { error: "revision_conflict", status: 409, currentRevision: row.revision },
         };
       }
 
@@ -597,7 +601,7 @@ export const MCP_TOOLS: readonly McpToolDefinition[] = [
           return {
             text: `${validationSummaryText(validation)}\n\nFix the blocking errors and call update_cv_version again.`,
             isError: true,
-            structured: { validation },
+            structured: { validation, error: "validation_failed", status: 422 },
           };
         }
       }
@@ -612,7 +616,7 @@ export const MCP_TOOLS: readonly McpToolDefinition[] = [
         ...(validation
           ? { validationWarnings: validation.warnings, scoreSnapshot: scoreSnapshot(document!, { templateId: args.templateId ?? row.templateId }) }
           : {}),
-      });
+      }, args.expectedRevision ?? row.revision);
 
       const finalDocument = document ?? parseStoredDocument(updated.document, `CV version ${updated.id}`);
       const markdown = renderCvToMarkdown(finalDocument);
@@ -780,8 +784,9 @@ export const MCP_TOOLS: readonly McpToolDefinition[] = [
         clientRequestId: args.clientRequestId ?? null,
       });
 
-      const markdown = renderCoverLetterToMarkdown(content);
-      const plainText = renderCoverLetterToPlainText(content);
+      const savedContent = normalizeCoverLetterContent(row.content);
+      const markdown = renderCoverLetterToMarkdown(savedContent);
+      const plainText = renderCoverLetterToPlainText(savedContent);
       return {
         text: [
           `Saved cover letter "${args.title}" (id: ${row.id}).`,
@@ -793,8 +798,8 @@ export const MCP_TOOLS: readonly McpToolDefinition[] = [
           coverLetterId: row.id,
           title: row.title,
           templateId: row.templateId,
-          created: true,
-          cvVersionId: args.cvVersionId ?? null,
+          created: row.created,
+          cvVersionId: row.cvVersionId,
           markdown,
           plainText,
           editorUrl: `${ctx.appUrl}/cover-letters/${row.id}`,
@@ -1041,20 +1046,22 @@ export const MCP_TOOLS: readonly McpToolDefinition[] = [
 
       let jobId: string;
       let created: boolean;
+      let status = args.status ?? "wishlist";
       if (args.jobId) {
         const existing = await queries.getJobRow(ctx.userId, args.jobId);
         if (!existing) {
           return { text: `No job with id ${args.jobId}.`, isError: true };
         }
+        status = args.status ?? (isJobStatus(existing.status) ? existing.status : "wishlist");
         const updated = await queries.updateJobRow(ctx.userId, args.jobId, {
           company: args.company,
           role: args.role,
-          status: args.status,
-          location: args.location ?? existing.location,
-          url: args.url ?? existing.url,
-          salaryRange: args.salaryRange ?? existing.salaryRange,
-          description: args.description ?? existing.description,
-          notes: args.notes ?? existing.notes,
+          status,
+          ...(args.location !== undefined ? { location: args.location } : {}),
+          ...(args.url !== undefined ? { url: args.url } : {}),
+          ...(args.salaryRange !== undefined ? { salaryRange: args.salaryRange } : {}),
+          ...(args.description !== undefined ? { description: args.description } : {}),
+          ...(args.notes !== undefined ? { notes: args.notes } : {}),
         });
         jobId = updated.id;
         created = false;
@@ -1063,13 +1070,13 @@ export const MCP_TOOLS: readonly McpToolDefinition[] = [
           userId: ctx.userId,
           company: args.company,
           role: args.role,
-          status: args.status,
+          status,
           location: args.location ?? null,
           url: args.url ?? null,
           salaryRange: args.salaryRange ?? null,
           description: args.description ?? null,
           notes: args.notes ?? null,
-          appliedAt: args.status === "wishlist" ? null : new Date(),
+          appliedAt: status === "wishlist" ? null : new Date(),
         });
         jobId = inserted.id;
         created = true;
@@ -1084,11 +1091,11 @@ export const MCP_TOOLS: readonly McpToolDefinition[] = [
       }
 
       return {
-        text: `${created ? "Created" : "Updated"} job "${args.role} at ${args.company}" (status: ${args.status}, id: ${jobId}).\nOpen in EasyCV: ${ctx.appUrl}/jobs?selected=${jobId}`,
+        text: `${created ? "Created" : "Updated"} job "${args.role} at ${args.company}" (status: ${status}, id: ${jobId}).\nOpen in EasyCV: ${ctx.appUrl}/jobs?selected=${jobId}`,
         structured: {
           jobId,
           created,
-          status: args.status,
+          status,
           cvVersionId: args.cvVersionId ?? null,
           coverLetterId: args.coverLetterId ?? null,
           jobUrl: `${ctx.appUrl}/jobs?selected=${jobId}`,
@@ -1176,9 +1183,7 @@ export const MCP_TOOLS: readonly McpToolDefinition[] = [
       }
 
       const parsedDue =
-        args.dueAt && !Number.isNaN(Date.parse(args.dueAt))
-          ? new Date(args.dueAt)
-          : null;
+        args.dueAt ? new Date(args.dueAt) : null;
 
       if (args.taskId) {
         const updated = await queries.updateJobTask(

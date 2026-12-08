@@ -40,8 +40,8 @@ export function saveGuestDraft(input: {
   document: CvDocument;
   templateId: string;
   styleOverrides?: CvStyleOverrides;
-}): void {
-  if (typeof window === "undefined") return;
+}): { success: boolean } {
+  if (typeof window === "undefined") return { success: false };
   try {
     const payload: GuestDraft = {
       document: input.document,
@@ -53,8 +53,9 @@ export function saveGuestDraft(input: {
       GUEST_DRAFT_STORAGE_KEY,
       JSON.stringify(payload),
     );
+    return { success: true };
   } catch {
-    // Ignore quota/storage errors in private browsing modes
+    return { success: false };
   }
 }
 

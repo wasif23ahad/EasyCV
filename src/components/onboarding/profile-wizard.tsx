@@ -447,6 +447,7 @@ export function ProfileWizard({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           document: starterDoc,
+          expectedRevision: 0,
           templateId: preset.id,
           styleOverrides: effectiveOverrides,
           mode: "replace",

@@ -50,6 +50,7 @@ export interface ResumeThumbnailCardProps {
   href: string;
   pdfHref: string;
   title: string;
+  revision: number;
   subtitle?: string | null;
   metaLine: string;
   document: CvDocument;
@@ -67,6 +68,7 @@ export function ResumeThumbnailCard({
   href,
   pdfHref,
   title,
+  revision,
   subtitle,
   metaLine,
   document,
@@ -147,9 +149,7 @@ export function ResumeThumbnailCard({
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
             title: renameTitle.trim(),
-            document,
-            templateId: templateId ?? undefined,
-            styleOverrides: styleOverrides ?? null,
+            expectedRevision: revision,
           }),
         },
       );
@@ -158,7 +158,7 @@ export function ResumeThumbnailCard({
         toast.success("Resume title updated");
         router.refresh();
       } else {
-        toast.error("Could not update resume title.");
+        toast.error(response.status === 409 ? "This resume changed. Refresh and try renaming again." : "Could not update resume title.");
       }
     } finally {
       setBusy(false);

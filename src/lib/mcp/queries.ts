@@ -7,6 +7,9 @@
  */
 
 import { and, asc, desc, eq, inArray, isNull, sql } from "drizzle-orm";
+import { versionPolicy } from "@/lib/documents/version-policy";
+import { preserveSourceEntryIds } from "@/lib/cv/provenance";
+import { ServiceError } from "@/lib/security/request";
 import { db } from "@/lib/db";
 import {
   coverLetter,
@@ -275,12 +278,10 @@ export async function getMasterCvSnapshot(
   };
 }
 
-export class RevisionConflictError extends Error {
+export class RevisionConflictError extends ServiceError {
   readonly currentRevision: number;
   constructor(currentRevision: number, expectedRevision: number) {
-    super(
-      `Revision conflict: current revision is ${currentRevision}, expected ${expectedRevision}.`,
-    );
+    super(409, "revision_conflict", `Revision conflict: current revision is ${currentRevision}, expected ${expectedRevision}.`, { currentRevision });
     this.name = "RevisionConflictError";
     this.currentRevision = currentRevision;
   }
@@ -302,6 +303,7 @@ export async function saveMasterCvDocument(input: {
   templateId?: string;
   styleConfig?: Record<string, unknown> | null;
 }): Promise<SavedMasterCv> {
+  input.document = cvDocumentSchema.parse(input.document);
   const existing = await getMasterCvSnapshot(input.userId);
   if (
     input.expectedRevision !== undefined &&
@@ -363,10 +365,12 @@ export async function saveMasterCvDocument(input: {
       templateId: input.templateId ?? DEFAULT_TEMPLATE_ID,
       styleConfig: input.styleConfig ?? null,
     })
+    .onConflictDoNothing({ target: masterCv.userId })
     .returning();
   const row = rows[0];
   if (!row) {
-    throw new Error("Failed to create Master CV: insert returned no row.");
+    const latest = await getMasterCvSnapshot(input.userId);
+    throw new RevisionConflictError(latest.revision, input.expectedRevision ?? 0);
   }
   return {
     id: row.id,
@@ -487,7 +491,9 @@ export async function insertCvVersion(input: {
   targetJobTitle: string | null;
   targetCompany: string | null;
   clientRequestId: string | null;
-}): Promise<CvVersionRow> {
+  jobDescription?: string;
+}): Promise<CvVersionRow & { created: boolean }> {
+  const policy = versionPolicy(input.document, (await getMasterCvSnapshot(input.userId)).document, input.templateId, input.jobDescription);
   const rows = await db
     .insert(cvVersion)
     .values({
@@ -497,19 +503,22 @@ export async function insertCvVersion(input: {
       templateId: input.templateId,
       styleConfig: input.styleConfig ?? null,
       origin: input.origin,
-      policyVersion: input.policyVersion,
-      validationWarnings: input.validationWarnings,
-      scoreSnapshot: input.scoreSnapshot,
+      ...policy,
       targetJobTitle: input.targetJobTitle,
       targetCompany: input.targetCompany,
       clientRequestId: input.clientRequestId,
     })
+    .onConflictDoNothing({ target: [cvVersion.userId, cvVersion.clientRequestId] })
     .returning();
   const row = rows[0];
   if (!row) {
+    if (input.clientRequestId) {
+      const existing = await findCvVersionByClientRequestId(input.userId, input.clientRequestId);
+      if (existing) return { ...existing, created: false };
+    }
     throw new Error("Failed to create CV version: insert returned no row.");
   }
-  return row;
+  return { ...row, created: true };
 }
 
 export async function listCvVersions(
@@ -559,6 +568,11 @@ export async function updateCvVersionRow(
     throw new RevisionConflictError(current.revision, expectedRevision);
   }
 
+  if (patch.document) patch.document = preserveSourceEntryIds(cvDocumentSchema.parse(current.document), cvDocumentSchema.parse(patch.document));
+  const policy = patch.document !== undefined || patch.templateId !== undefined
+    ? versionPolicy(patch.document ?? cvDocumentSchema.parse(current.document), (await getMasterCvSnapshot(userId)).document, patch.templateId ?? current.templateId)
+    : {};
+
   const rows = await db
     .update(cvVersion)
     .set({
@@ -574,6 +588,7 @@ export async function updateCvVersionRow(
       ...(patch.scoreSnapshot !== undefined
         ? { scoreSnapshot: patch.scoreSnapshot }
         : {}),
+      ...policy,
       revision: current.revision + 1,
       updatedAt: new Date(),
     })
@@ -639,7 +654,7 @@ export async function insertCoverLetter(input: {
   cvVersionId: string | null;
   origin: "user" | "ai";
   clientRequestId: string | null;
-}): Promise<CoverLetterRow> {
+}): Promise<CoverLetterRow & { created: boolean }> {
   const rows = await db
     .insert(coverLetter)
     .values({
@@ -652,12 +667,17 @@ export async function insertCoverLetter(input: {
       origin: input.origin,
       clientRequestId: input.clientRequestId,
     })
+    .onConflictDoNothing({ target: [coverLetter.userId, coverLetter.clientRequestId] })
     .returning();
   const row = rows[0];
   if (!row) {
+    if (input.clientRequestId) {
+      const existing = await findCoverLetterByClientRequestId(input.userId, input.clientRequestId);
+      if (existing) return { ...existing, created: false };
+    }
     throw new Error("Failed to create cover letter: insert returned no row.");
   }
-  return row;
+  return { ...row, created: true };
 }
 
 export async function listCoverLetters(

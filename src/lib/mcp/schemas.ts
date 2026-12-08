@@ -9,6 +9,7 @@
  */
 
 import { z } from "zod";
+import { optionalTaskDateSchema } from "@/lib/jobs/date";
 import { cvDocumentSchema, cvStyleOverridesSchema } from "@/lib/cv/schema";
 
 const uuidSchema = z.uuid();
@@ -18,6 +19,7 @@ export const emptyArgsSchema = z.looseObject({});
 export const upsertMasterCvArgsSchema = z.object({
   document: cvDocumentSchema,
   mode: z.enum(["replace", "merge"]).default("replace"),
+  expectedRevision: z.number().int().min(0).optional(),
 });
 
 export const analyzeJobDescriptionArgsSchema = z.object({
@@ -139,7 +141,7 @@ export const upsertJobArgsSchema = z.object({
   jobId: uuidSchema.optional(),
   company: z.string().min(1).max(160),
   role: z.string().min(1).max(160),
-  status: z.enum(JOB_STATUSES).default("wishlist"),
+  status: z.enum(JOB_STATUSES).optional(),
   location: z.string().max(160).optional(),
   url: z.string().max(2048).optional(),
   salaryRange: z.string().max(160).optional(),
@@ -162,6 +164,6 @@ export const upsertJobTaskArgsSchema = z.object({
   jobId: uuidSchema,
   taskId: uuidSchema.optional(),
   title: z.string().trim().min(1).max(200),
-  dueAt: z.string().max(40).optional(),
+  dueAt: optionalTaskDateSchema,
   completed: z.boolean().optional(),
 });

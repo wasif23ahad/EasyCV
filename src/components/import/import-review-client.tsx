@@ -74,11 +74,13 @@ interface ParsedSession {
 
 export interface ImportReviewClientProps {
   hasExistingMasterCv: boolean;
+  initialMasterRevision: number;
   initialRecentImports: RecentImportItem[];
 }
 
 export function ImportReviewClient({
   hasExistingMasterCv,
+  initialMasterRevision,
   initialRecentImports,
 }: ImportReviewClientProps) {
   const router = useRouter();
@@ -220,6 +222,7 @@ export function ImportReviewClient({
             document: review.document,
             mode: saveMode,
             templateId: previewTemplateId,
+            expectedRevision: initialMasterRevision,
           }),
         },
       );

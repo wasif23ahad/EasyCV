@@ -29,6 +29,7 @@ export default async function ImportPage() {
 
       <ImportReviewClient
         hasExistingMasterCv={Boolean(master.id)}
+        initialMasterRevision={master.revision}
         initialRecentImports={recentJobs.map((row) => ({
           id: row.id,
           sourceType: row.sourceType,

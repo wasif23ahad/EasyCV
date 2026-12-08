@@ -17,6 +17,7 @@ const confirmImportSchema = z.object({
   document: cvDocumentSchema,
   mode: z.enum(["merge", "replace"]).default("merge"),
   templateId: z.string().max(120).optional(),
+  expectedRevision: z.number().int().min(0).optional(),
 });
 
 async function POSTHandler(
@@ -62,6 +63,7 @@ async function POSTHandler(
     document: parsed.data.document,
     mode: parsed.data.mode,
     templateId: normalizedTemplateId,
+    expectedRevision: parsed.data.expectedRevision,
   });
 
   await markImportJobApplied(

@@ -218,7 +218,7 @@ async function buildMcpServerForAuthInfo(authInfo: AuthInfo): Promise<McpServer>
             durationMs: Date.now() - startedAt,
           });
           return {
-            structuredContent: { error: error instanceof ServiceError ? error.code : "internal_error", status: error instanceof ServiceError ? error.status : 500 },
+            structuredContent: { error: error instanceof ServiceError ? error.code : "internal_error", status: error instanceof ServiceError ? error.status : 500, ...(error instanceof ServiceError ? error.details : {}) },
             content: [
               {
                 type: "text",
