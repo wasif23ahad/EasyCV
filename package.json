@@ -4,14 +4,14 @@
   "private": true,
   "scripts": {
     "dev": "next dev",
-    "build": "next build",
-    "start": "next start",
+    "build": "node scripts/build.mjs",
+    "start": "node scripts/start-production.mjs",
     "typecheck": "tsc --noEmit",
     "lint": "eslint .",
     "test": "vitest run",
     "test:watch": "vitest",
     "check": "npm run typecheck && npm run lint && npm run test",
-    "test:e2e": "playwright test",
+    "test:e2e": "node scripts/prepare-test-db.mjs && playwright test",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "drizzle-kit migrate"
   },
@@ -35,7 +35,7 @@
     "lucide-react": "^0.545.0",
     "mammoth": "^1.13.1",
     "next": "^15.5.0",
-    "pdfjs-dist": "5.7.284",
+    "pdfjs-dist": "6.5.438",
     "pg": "^8.16.3",
     "playwright": "^1.65.2",
     "radix-ui": "^1.8.2",
@@ -60,6 +60,10 @@
     "tailwindcss": "^4.1.13",
     "tsx": "^4.20.5",
     "typescript": "^5.9.2",
-    "vitest": "^3.2.4"
+    "vitest": "4.1.12"
+  },
+  "overrides": {
+    "postcss": "^8.5.23",
+    "esbuild": "^0.28.2"
   }
 }

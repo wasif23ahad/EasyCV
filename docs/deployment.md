@@ -76,7 +76,7 @@ docker compose exec app node scripts/migrate.mjs
 
 Terminate TLS at Caddy or Nginx in front of `127.0.0.1:3000`. Two requirements matter:
 
-1. **Forward client IP headers** (`X-Forwarded-For`, `X-Forwarded-Proto`) so rate limiting on `/api/auth/*` keys by real client IP and Better Auth issues `Secure` cookies.
+1. Bind app/PostgreSQL host ports to loopback. Set `TRUST_PROXY=true` only behind your own proxy, which must **overwrite** incoming IP headers. The app reads only a validated `X-Real-IP`; never append untrusted forwarded values. Set `EASYCV_DEPLOYMENT_MODE=production`, strong database/authentication secrets, HTTPS public origins and an HTTPS email relay. Production startup rejects unsafe/missing configuration; image builds need no deployment secrets. For local Docker use explicitly set `EASYCV_DEPLOYMENT_MODE=development`.
 2. **Disable proxy response buffering on `/mcp`** so MCP Streamable HTTP / SSE responses flush immediately.
 
 ### Caddy example (`Caddyfile`)
@@ -84,6 +84,8 @@ Terminate TLS at Caddy or Nginx in front of `127.0.0.1:3000`. Two requirements m
 ```caddyfile
 cv.example.com {
     reverse_proxy 127.0.0.1:3000 {
+        header_up X-Real-IP {remote_host}
+        header_up X-Forwarded-For {remote_host}
         flush_interval -1
     }
 }
@@ -102,7 +104,8 @@ server {
         proxy_pass http://127.0.0.1:3000;
         proxy_http_version 1.1;
         proxy_set_header Host $host;
-        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-For $remote_addr;
+        proxy_set_header X-Real-IP $remote_addr;
         proxy_set_header X-Forwarded-Proto $scheme;
         proxy_buffering off;
         proxy_cache off;
@@ -113,7 +116,8 @@ server {
         proxy_pass http://127.0.0.1:3000;
         proxy_http_version 1.1;
         proxy_set_header Host $host;
-        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-For $remote_addr;
+        proxy_set_header X-Real-IP $remote_addr;
         proxy_set_header X-Forwarded-Proto $scheme;
     }
 }

@@ -35,6 +35,7 @@ export async function sendTransactionalEmail(
   if (webhookUrl) {
     const response = await fetchImpl(webhookUrl, {
       method: "POST",
+      signal: AbortSignal.timeout(10_000),
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         from,
@@ -53,17 +54,15 @@ export async function sendTransactionalEmail(
   }
 
   // Local/dev fallback: print action link so developers can complete verification/reset locally
-  if (process.env.NODE_ENV !== "production") {
+  if (process.env.NODE_ENV !== "production" || process.env.EASYCV_DEPLOYMENT_MODE === "development" || process.env.EASYCV_DEPLOYMENT_MODE === "test") {
     console.info(
       `[easycv-email] to=${message.to} subject="${message.subject}"\n${message.text}`,
     );
   } else {
-    console.warn(
-      `[easycv-email] EMAIL_WEBHOOK_URL is not configured; skipped sending "${message.subject}".`,
-    );
+    throw new Error("Email transport is unavailable. Please try again later.");
   }
 
-  return { delivered: true, transport: "console" };
+  return { delivered: false, transport: "console" };
 }
 
 export async function sendVerificationEmailMessage(input: {

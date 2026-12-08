@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { validateDeploymentEnvironment } from "../../scripts/deployment-config.mjs";
 
 const serverEnvSchema = z.object({
   DATABASE_URL: z
@@ -31,6 +32,7 @@ export function getServerEnv(): ServerEnv {
   if (cachedEnv) {
     return cachedEnv;
   }
+  validateDeploymentEnvironment(process.env);
 
   const runtimePublicUrl =
     process.env["NEXT_PUBLIC_APP_URL"] ||

@@ -35,7 +35,7 @@ This file is the live handoff log shared across all coding agents (**ZAI / ZCode
 
 ## Active Work & Local State
 
-- **Current session:** Milestone 10 complete: six original regional presets (24 total), six fictional sample personas including a Dhaka professional, destination filters/guidance, Bangladesh-first onboarding, A4/Letter handoff to guest editing, teal/navy public/workspace refresh and simplified dashboard cards. Sample-only curation/fitting shows complete balanced one-page previews without trimming saved user CVs. Fixed guest reload persistence after manual design changes. Final check, production build, E2E and live Docker visual audit all pass; no application work remains.
+- **Current session:** Milestone 11.1 complete: loopback bindings, trusted proxy overwrite/validated IP, fail-closed production startup, timed truthful mail, patched PDF.js/Vitest/PostCSS/esbuild. No secrets needed during image builds. PostgreSQL backup at ignored storage/backups/before-milestone11.dump (64,501 bytes); no application schema migrations yet. E2E now uses isolated easycv_test database and storage/e2e. Check PASS 42 files/165 tests; build PASS; E2E PASS 33/33 including 144 samples; npm audit reports zero vulnerabilities. Sandbox check initially failed because Chromium was outside sandbox; rerun with browser access passed. Next: 11.2 bounded streaming requests and private document worker, then integrity/lifecycle. Current checkpoint files are ready for commit/push; no unrelated changes.
 - **Completed:**
   - **Phase 0 (`Study FlowCV with REA`)**: Done (`docs/research/flowcv-spec.md`, `docs/research/decisions.md`).
   - **Milestone 1 (`Foundation`)**: Done (`9964218`).

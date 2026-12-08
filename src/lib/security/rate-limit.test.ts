@@ -1,12 +1,14 @@
-import { beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   checkHttpRateLimit,
   getClientIp,
   rateLimitExceededResponse,
   resetHttpRateLimits,
+  MAX_TRACKED_BUCKETS,
 } from "./rate-limit";
 
 describe("shared HTTP rate limiter", () => {
+  afterEach(() => vi.unstubAllEnvs());
   beforeEach(() => {
     resetHttpRateLimits();
   });
@@ -65,11 +67,16 @@ describe("shared HTTP rate limiter", () => {
     expect(afterReset.remaining).toBe(1);
   });
 
-  it("extracts first x-forwarded-for IP and builds standard 429 response headers", () => {
+  it("ignores untrusted forwarded values and accepts only a sanitized trusted-proxy IP", () => {
     const req = new Request("http://localhost:3000/api/auth/sign-in", {
       headers: { "x-forwarded-for": "198.51.100.42, 10.0.0.1" },
     });
-    expect(getClientIp(req)).toBe("198.51.100.42");
+    vi.stubEnv("TRUST_PROXY", "false");
+    expect(getClientIp(req)).toBe("direct");
+    vi.stubEnv("TRUST_PROXY", "true");
+    expect(getClientIp(req)).toBe("unknown");
+    expect(getClientIp(new Request("http://localhost", { headers: { "x-real-ip": "198.51.100.42" } }))).toBe("198.51.100.42");
+    expect(getClientIp(new Request("http://localhost", { headers: { "x-real-ip": "spoof, 127.0.0.1" } }))).toBe("unknown");
 
     const decision = {
       allowed: false,
@@ -82,5 +89,12 @@ describe("shared HTTP rate limiter", () => {
     expect(res.status).toBe(429);
     expect(res.headers.get("retry-after")).toBe("45");
     expect(res.headers.get("x-ratelimit-limit")).toBe("10");
+  });
+  it("fails closed at capacity without resetting existing clients and recovers after expiry", () => {
+    const now = Date.now();
+    for (let i = 0; i < MAX_TRACKED_BUCKETS; i++) checkHttpRateLimit({ namespace: "cap", key: String(i), maxRequests: 2, windowMs: 1000, now });
+    expect(checkHttpRateLimit({ namespace: "cap", key: "new", maxRequests: 2, windowMs: 1000, now }).allowed).toBe(false);
+    expect(checkHttpRateLimit({ namespace: "cap", key: "0", maxRequests: 2, windowMs: 1000, now }).remaining).toBe(0);
+    expect(checkHttpRateLimit({ namespace: "cap", key: "new", maxRequests: 2, windowMs: 1000, now: now + 1001 }).allowed).toBe(true);
   });
 });

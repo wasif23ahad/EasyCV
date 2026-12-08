@@ -7,7 +7,7 @@ services:
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-easycv}
       POSTGRES_DB: ${POSTGRES_DB:-easycv}
     ports:
-      - "${POSTGRES_PORT:-5432}:5432"
+      - "127.0.0.1:${POSTGRES_PORT:-5432}:5432"
     volumes:
       - easycv_pgdata:/var/lib/postgresql/data
     healthcheck:
@@ -26,9 +26,11 @@ services:
       postgres:
         condition: service_healthy
     ports:
-      - "${APP_PORT:-3000}:3000"
+      - "127.0.0.1:${APP_PORT:-3000}:3000"
     environment:
       NODE_ENV: production
+      EASYCV_DEPLOYMENT_MODE: ${EASYCV_DEPLOYMENT_MODE:-production}
+      TRUST_PROXY: ${TRUST_PROXY:-false}
       DATABASE_URL: postgresql://${POSTGRES_USER:-easycv}:${POSTGRES_PASSWORD:-easycv}@postgres:5432/${POSTGRES_DB:-easycv}
       BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET:?Set BETTER_AUTH_SECRET to at least 32 random characters}
       BETTER_AUTH_URL: ${BETTER_AUTH_URL:-http://localhost:3000}

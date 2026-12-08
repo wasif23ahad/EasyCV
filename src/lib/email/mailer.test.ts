@@ -1,4 +1,5 @@
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import * as serverEnv from "@/lib/env";
 import {
   sendPasswordResetEmailMessage,
   sendTransactionalEmail,
@@ -6,6 +7,14 @@ import {
 } from "./mailer";
 
 describe("transactional email helper", () => {
+  afterEach(() => vi.unstubAllEnvs());
+  it("never claims delivery when production mail is unavailable", async () => {
+    const local = serverEnv.getServerEnv();
+    vi.spyOn(serverEnv, "getServerEnv").mockReturnValue({ ...local, EMAIL_WEBHOOK_URL: undefined });
+    vi.stubEnv("NODE_ENV", "production");
+    vi.stubEnv("EASYCV_DEPLOYMENT_MODE", "production");
+    await expect(sendTransactionalEmail({ to: "audit@example.invalid", subject: "test", text: "test", html: "test" })).rejects.toThrow("Email transport is unavailable");
+  });
   it("posts JSON payload when EMAIL_WEBHOOK_URL is provided", async () => {
     const fetchMock = vi
       .fn<typeof fetch>()

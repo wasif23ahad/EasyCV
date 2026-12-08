@@ -7,6 +7,11 @@ const port = Number(process.env.PLAYWRIGHT_PORT ?? 3100);
 const baseURL = process.env.PLAYWRIGHT_BASE_URL ?? `http://127.0.0.1:${port}`;
 const hasProdBuild = existsSync(path.join(__dirname, ".next", "BUILD_ID"));
 const nextSubcommand = hasProdBuild ? "start" : "dev";
+const testDbUrl = new URL(process.env.EASYCV_TEST_DATABASE_URL ?? process.env.DATABASE_URL ?? "postgresql://easycv:easycv@localhost:5432/easycv");
+if (!process.env.EASYCV_TEST_DATABASE_URL) testDbUrl.pathname = "/easycv_test";
+if (!/^[a-zA-Z0-9_]+_test$/.test(testDbUrl.pathname.slice(1))) throw new Error("E2E database must end in _test");
+process.env.DATABASE_URL = testDbUrl.href;
+process.env.EASYCV_STORAGE_DIR = path.join(__dirname, "storage", "e2e");
 
 export default defineConfig({
   testDir: "./tests/e2e",
@@ -34,6 +39,7 @@ export default defineConfig({
     timeout: 120_000,
     env: {
       ...process.env,
+      EASYCV_DEPLOYMENT_MODE: "test",
       BETTER_AUTH_URL: baseURL,
       NEXT_PUBLIC_APP_URL: baseURL,
     },

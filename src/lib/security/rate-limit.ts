@@ -1,3 +1,5 @@
+import { isIP } from "node:net";
+
 /**
  * Reusable in-memory fixed-window HTTP rate limiter.
  *
@@ -31,7 +33,7 @@ type GlobalHttpRateLimitState = {
   easycvHttpRateLimitBuckets?: Map<string, BucketEntry>;
 };
 
-const MAX_TRACKED_BUCKETS = 10_000;
+export const MAX_TRACKED_BUCKETS = 10_000;
 const globalLimiter = globalThis as unknown as GlobalHttpRateLimitState;
 
 function getBuckets(): Map<string, BucketEntry> {
@@ -59,6 +61,9 @@ export function checkHttpRateLimit(
 
   const compositeKey = `${options.namespace}:${options.key}`;
   const existing = buckets.get(compositeKey);
+  if (!existing && buckets.size >= MAX_TRACKED_BUCKETS) {
+    return { allowed: false, limit: options.maxRequests, remaining: 0, resetAt: now + options.windowMs, retryAfterSeconds: Math.max(1, Math.ceil(options.windowMs / 1000)) };
+  }
   const withinWindow =
     existing !== undefined && now - existing.windowStart < options.windowMs;
   const windowStart = withinWindow ? existing.windowStart : now;
@@ -82,14 +87,10 @@ export function checkHttpRateLimit(
 }
 
 export function getClientIp(request: Request): string {
-  const forwarded = request.headers.get("x-forwarded-for");
-  if (forwarded) {
-    const first = forwarded.split(",")[0]?.trim();
-    if (first) return first;
-  }
+  // Only a loopback-bound app behind a proxy that overwrites X-Real-IP may opt in.
+  if (process.env.TRUST_PROXY !== "true") return "direct";
   const realIp = request.headers.get("x-real-ip")?.trim();
-  if (realIp) return realIp;
-  return "local";
+  return realIp && isIP(realIp) ? realIp : "unknown";
 }
 
 export function rateLimitExceededResponse(

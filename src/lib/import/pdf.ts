@@ -718,7 +718,7 @@ export async function extractPdfText(
       }
     }
 
-    await pdfDoc.destroy();
+    await loadingTask.destroy();
 
     const text = pageBlocks.join("\n\n").trim();
     if (!text) {
