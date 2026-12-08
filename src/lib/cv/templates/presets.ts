@@ -1,5 +1,6 @@
 import { SECTION_TYPES } from "../schema";
 import type { CvTemplatePreset } from "./types";
+import { REGIONAL_TEMPLATE_PRESETS } from "./regional";
 
 export const DEFAULT_TEMPLATE_ID = "classic-clean" as const;
 
@@ -21,6 +22,7 @@ const TWO_COLUMN_SECONDARY_SECTIONS = [
 ] as const;
 
 export const TEMPLATE_PRESETS: readonly CvTemplatePreset[] = [
+  ...REGIONAL_TEMPLATE_PRESETS,
   // -------------------------------------------------------------------------
   // 1–7: Strict-ATS Single-Column International Market Standards
   // -------------------------------------------------------------------------

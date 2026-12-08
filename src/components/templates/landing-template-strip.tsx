@@ -12,27 +12,27 @@ import { getTemplateOrDefault } from "@/lib/cv/templates";
 import { cn } from "@/lib/utils";
 
 const LANDING_SHOWCASE_IDS = [
-  "classic-clean",
-  "classic-academic",
-  "keystone-grid",
-  "harbor-rail",
+  "dhaka-professional",
+  "us-focus",
+  "dublin-essential",
+  "remote-portfolio",
 ] as const;
 
 export function LandingTemplateStrip() {
   const [personaId, setPersonaId] =
-    useState<SampleProfileId>("engineering-ai");
+    useState<SampleProfileId>("bangladesh");
   const activeProfile = getSampleProfile(personaId);
   const presets = LANDING_SHOWCASE_IDS.map((id) => getTemplateOrDefault(id));
 
   return (
     <section
       aria-label="Live template showcase"
-      className="space-y-6 rounded-3xl border border-border/80 bg-white/95 p-5 shadow-xs sm:p-8"
+      className="space-y-6 border-t border-border pt-10"
     >
       <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div className="space-y-1.5">
           <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-            Recruiter-Tested Templates
+            A FORMAT FOR YOUR NEXT MOVE
           </p>
           <h2 className="font-display text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
             Choose a layout built for your target market
@@ -47,7 +47,7 @@ export function LandingTemplateStrip() {
         <div className="flex flex-wrap gap-2">
           <Button size="sm" className="rounded-xl font-semibold" asChild>
             <Link href="/templates">
-              Explore all 18 templates
+              Explore all 24 templates
               <ArrowRight className="size-3.5" />
             </Link>
           </Button>
@@ -80,6 +80,8 @@ export function LandingTemplateStrip() {
           >
             <ScaledCvThumbnail
               document={activeProfile.document}
+              fitSampleToPage
+              className="rounded-sm"
               templateId={preset.id}
               showBottomFade={false}
               initialScale={0.28}

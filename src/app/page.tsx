@@ -5,10 +5,12 @@ import {
   FileCheck2,
   Layers,
   ShieldCheck,
+  ArrowRight,
 } from "lucide-react";
 import { EasyCvBrandMark } from "@/components/shell/brand-mark";
 import { LandingHeroPreview } from "@/components/templates/landing-hero-preview";
 import { LandingTemplateStrip } from "@/components/templates/landing-template-strip";
+import { ApplicationDestinations } from "@/components/templates/application-destinations";
 import { Button } from "@/components/ui/button";
 import {
   Card,
@@ -22,12 +24,12 @@ const FAQ_ITEMS = [
   {
     question: "Are EasyCV resume templates ATS-friendly?",
     answer:
-      "Yes. All 18 templates are built with clean reading order, standard section headings, selectable real text, and zero hidden tables or graphics. Strict ATS templates use single-column or full-width header structures trusted by Workday, Greenhouse, Lever, and Taleo across North America, Europe, and Asia-Pacific.",
+      "Our simple templates use one column, conventional headings and selectable text to help application systems read your experience. Two-column layouts are also available for direct sharing and modern workflows. ATS systems vary: always follow the employer's format requirements, and no template can guarantee a screening result.",
   },
   {
     question: "Can I build and test a resume without creating an account?",
     answer:
-      "Yes. Open the editor immediately via Try Editor to write your resume, switch between all 18 templates, adjust alignment and typography, and inspect your live ATS readiness score. If you later create an account, your draft migrates automatically.",
+      "Yes. Open the editor immediately via Try Editor to write your resume, switch between all 24 templates, adjust alignment and typography, and inspect your live ATS readiness score. If you later create an account, your draft migrates automatically.",
   },
   {
     question: "How does one Master CV help when applying to different jobs?",
@@ -55,7 +57,7 @@ const STRUCTURED_DATA = {
         priceCurrency: "USD",
       },
       description:
-        "Free ATS-friendly resume and academic CV builder with 18 international templates, live ATS readiness checks, and pixel-exact PDF export.",
+        "Free ATS-friendly resume and academic CV builder with 24 international templates, live ATS readiness checks, and pixel-exact PDF export.",
     },
     {
       "@type": "FAQPage",
@@ -131,19 +133,19 @@ export default function HomePage() {
         {/* Editorial 2-Column Hero */}
         <section className="grid grid-cols-1 items-center gap-10 lg:grid-cols-[minmax(0,1.08fr)_minmax(340px,0.92fr)] lg:gap-12">
           <div className="min-w-0 space-y-6">
-            <div className="inline-flex items-center gap-2 rounded-full border border-border/80 bg-white px-3 py-1 text-xs font-medium text-foreground/85 shadow-2xs">
+            <div className="inline-flex items-center gap-2 rounded-full border border-primary/15 bg-secondary px-3 py-1.5 text-xs font-medium text-primary">
               <CheckCircle2 className="size-3.5 text-emerald-700" />
-              <span>18 recruiter-tested ATS templates · Free PDF export</span>
+              <span>Made for Bangladesh. Ready for the world.</span>
             </div>
 
-            <h1 className="font-display text-4xl leading-[1.08] font-bold tracking-tight text-foreground sm:text-5xl lg:text-[3.25rem]">
-              Build an ATS-ready resume that lands interviews.
+            <h1 className="max-w-xl font-display text-[2.7rem] leading-[1.06] font-bold tracking-tight text-foreground sm:text-6xl lg:text-[4.1rem]">
+              Your next chapter<br />starts with a<br /><span className="text-primary">better CV.</span>
             </h1>
 
             <p className="max-w-xl text-base leading-relaxed text-muted-foreground sm:text-lg">
-              Write your career history once, tailor focused versions for every
-              role in minutes, and export clean PDFs formatted for international
-              hiring teams.
+              Turn your experience into a clear, confident application.
+              Build a professional CV for Bangladesh, international opportunities
+              and remote teams — all in one workspace.
             </p>
 
             <div className="flex flex-wrap items-center gap-3 pt-1">
@@ -152,7 +154,7 @@ export default function HomePage() {
                 className="h-11 rounded-xl px-6 font-semibold shadow-xs"
                 asChild
               >
-                <Link href="/try">Try editor without signing up</Link>
+                <Link href="/try?template=dhaka-professional">Build my CV <ArrowRight className="size-4" /></Link>
               </Button>
               <Button
                 size="lg"
@@ -160,21 +162,23 @@ export default function HomePage() {
                 className="h-11 rounded-xl bg-white px-5 font-semibold"
                 asChild
               >
-                <Link href="/templates">Browse 18 templates</Link>
+                <Link href="/templates">Explore templates</Link>
               </Button>
             </div>
 
             <div className="flex flex-wrap items-center gap-x-5 gap-y-2 pt-1 text-xs text-muted-foreground">
-              <span>No account required to start</span>
+              <span className="inline-flex items-center gap-1.5"><CheckCircle2 className="size-3.5 text-primary" />Free to start</span>
               <span aria-hidden="true">·</span>
-              <span>US Letter &amp; A4 layouts</span>
+              <span className="inline-flex items-center gap-1.5"><CheckCircle2 className="size-3.5 text-primary" />A4 &amp; US Letter</span>
               <span aria-hidden="true">·</span>
-              <span>Zero watermarks</span>
+              <span className="inline-flex items-center gap-1.5"><CheckCircle2 className="size-3.5 text-primary" />No watermarks</span>
             </div>
           </div>
 
           <LandingHeroPreview />
         </section>
+
+        <ApplicationDestinations />
 
         {/* Live 1-Page Template Showcase */}
         <LandingTemplateStrip />
@@ -223,12 +227,11 @@ export default function HomePage() {
                   <ShieldCheck className="size-4" />
                 </span>
                 <CardTitle className="font-display text-base">
-                  Built to pass international ATS screening
+                  A clear structure, wherever you apply
                 </CardTitle>
                 <CardDescription className="text-sm leading-relaxed">
-                  Restrained typography, clear section hierarchy, and real
-                  selectable text designed for Workday, Greenhouse, Lever, and
-                  global hiring boards.
+                  Conventional headings, readable typography and selectable text
+                  help hiring teams and application systems find your experience.
                 </CardDescription>
               </CardHeader>
               <CardContent className="text-xs text-muted-foreground">

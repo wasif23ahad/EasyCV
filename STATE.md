@@ -23,18 +23,19 @@ This file is the live handoff log shared across all coding agents (**ZAI / ZCode
 
 | Field | Value |
 |---|---|
-| **Last Updated** | `2026-12-07 20:03 +06:00` |
-| **Last Active Agent** | Gemini Antigravity (`Gemini 4 Neon`) |
+| **Last Updated** | `2026-12-08 21:30 +06:00` |
+| **Last Active Agent** | Codex |
 | **Branch** | `development` |
-| **HEAD Commit** | Premium craft, international ATS curation, balanced 1-page templates, universal 4-way text alignment, Live ATS popover & SEO foundation (see `git log -n 1`) |
-| **Uncommitted Changes** | None (working tree clean after commit/push) |
-| **Active Milestone** | **All v1 Milestones (0–9), Premium Craft, International ATS Curation, Universal Text Alignment, Side-by-Side Compare, Live ATS Popover & Complete SEO Foundation are `done` and verified live against Docker PostgreSQL** |
-| **Verification Status** | `npm run check` (`tsc` + `eslint` + 40 test files / 158 Vitest tests, incl. `no-ai.test.ts` & `boundaries.test.ts`): PASS; `npm run build`: PASS; `npm run test:e2e`: **30/30 PASS (0 skipped)**; Live Playwright visual, SEO & column-fill audit (`1440px`, `1280px`, `390px`): **0 React `#418` hydration errors, 0 console/page errors, 0px horizontal overflow, 83%–92% balanced column fill across all 11 double-column/sidebar templates** |
+| **HEAD Commit** | Milestone 10: modernize UI and add regional CV templates (see `git log -1` for this milestone commit) |
+| **Uncommitted Changes** | None after the milestone commit; no unrelated application changes |
+| **Active Milestone** | Milestones 0–10 done; refreshed application running in Docker at `http://localhost:3000` |
+| **Verification Status** | `npm run check` PASS (41 files / 161 tests); `npm run build` PASS; `npm run test:e2e -- --workers=2` 33/33 PASS (0 skipped), including 144 sample/template combinations; Docker build PASS, app/PostgreSQL healthy; live visual audit: 15 route/viewport combinations, 0 console/page errors, 0px horizontal overflow |
 
 ---
 
 ## Active Work & Local State
 
+- **Current session:** Milestone 10 complete: six original regional presets (24 total), six fictional sample personas including a Dhaka professional, destination filters/guidance, Bangladesh-first onboarding, A4/Letter handoff to guest editing, teal/navy public/workspace refresh and simplified dashboard cards. Sample-only curation/fitting shows complete balanced one-page previews without trimming saved user CVs. Fixed guest reload persistence after manual design changes. Final check, production build, E2E and live Docker visual audit all pass; no application work remains.
 - **Completed:**
   - **Phase 0 (`Study FlowCV with REA`)**: Done (`docs/research/flowcv-spec.md`, `docs/research/decisions.md`).
   - **Milestone 1 (`Foundation`)**: Done (`9964218`).
@@ -58,18 +59,43 @@ This file is the live handoff log shared across all coding agents (**ZAI / ZCode
 
 ## Blockers & Open Decisions
 
-1. **Release / Sync to `main`:**
-   - All v1 milestones (0–9), live-DB E2E suites (26/26), and Docker container build + migrations are verified and passing on `development`. Review and merge `development` into `main` when ready for v1 release.
+- No blockers for the requested UI/templates work.
+- Release remains a separate reviewed merge from `development` to `main`; no merge was performed.
 
 ---
 
 ## Next Actions
 
-1. Review and merge `development` into `main` when ready to tag/ship EasyCV v1.
+1. Review the refreshed UI at `http://localhost:3000` and regional collection at `/templates`; continue with the user's next requested refinement.
+2. Review and merge `development` into `main` when ready to release.
 
 ---
 
 ## Session Log (Newest First)
+
+### 2026-12-08 21:30 +06:00 — Codex
+
+- **Branch / HEAD:** `development`; changes committed together with this handoff as `feat: modernize UI and add regional CV templates`.
+- **Completed:** Milestone 10: Dhaka Professional, US Focus, Canada Modern, Dublin Essential, Sydney Professional and Remote Portfolio; country filters and sourced practical guidance; Bangladesh default onboarding and +880/city examples; modern teal/navy UI, home/destination showcase, gallery and simpler dashboard cards. Complete sample-only page fitting and independent column balancing; real user documents remain intact. Guest template/market defaults persist, and later manual design changes survive reload. README, regional-format notes, plan and handoff updated. No packages or AI functionality added; architecture guards unchanged.
+- **Checks run:** `npm run check` PASS (41 files / 161 tests); `npm run build` PASS; `npm run test:e2e -- --workers=2` **33/33 PASS, 0 skipped**, including 144 fictional sample/template combinations. Docker build/restart PASS; both services healthy; health endpoint reports database connected. Live Playwright review of home, regional gallery, dashboard, Master CV and jobs at 1440px/1280px/390px: **15/15, 0 browser errors, 0px overflow**. Disposable visual-review account deleted successfully (HTTP 200). Earlier dev timing, stale test selectors and guest reload failures were resolved before the final green runs.
+- **Uncommitted:** None after this milestone commit; no `research/` files tracked or staged.
+- **Stopped at / next:** Updated app left running on `http://localhost:3000`; review new UI or take the next user task.
+
+### 2026-12-08 20:57 +06:00 — Codex
+
+- **Branch / HEAD:** `development` @ `768aab7`.
+- **Completed:** Started Docker Desktop and existing EasyCV/PostgreSQL containers using `docker compose up -d --no-build`. App published on port 3000; local PostgreSQL published on port 5434.
+- **Checks run:** Docker Compose reports both containers healthy; `GET http://localhost:3000/api/health` returns `status: ok` and `database: connected`; homepage returns HTTP 200. Docker access and localhost verification required execution outside the sandbox. Unit, lint, typecheck, build, and E2E suites not run for this startup request.
+- **Uncommitted:** `STATE.md` only; no application changes, commit, or push.
+- **Stopped at / next:** App left running at `http://localhost:3000`, ready for use.
+
+### 2026-12-08 20:54 +06:00 — Codex
+
+- **Branch / HEAD:** `development` @ `768aab7`; clean working tree at session start, matching the local `origin/development` reference.
+- **Completed:** Project orientation: read `AGENTS.md`, `STATE.md`, `docs/plan.md`, README, package scripts/dependencies, architecture guards, and representative implementation paths. Confirmed Master CV provenance, shared CV rendering, deterministic scoring/validation, scoped MCP access, and revision-checked REST writes. No project-local `.agents/skills` directory exists; no machine-level skill applies to ordinary source orientation.
+- **Uncommitted:** `STATE.md` only (this required handoff update); no application changes, commit, or push.
+- **Checks run:** `git status` and recent commit history inspected. `npm run check`, `npm run test:e2e`, and build not run: orientation only. Earlier passing results remain historical.
+- **Stopped at / next:** Ready for the user's next task; v1 milestones remain marked done. README status is stale. No release or merge performed.
 
 ### 2026-12-07 20:03 +06:00 — Antigravity (`Gemini 4 Neon`)
 
@@ -235,86 +261,6 @@ This file is the live handoff log shared across all coding agents (**ZAI / ZCode
 - **Uncommitted:** None after commit/push.
 - **Checks run:** `npm run check`: pass (`tsc --noEmit` + `eslint .` + `31/31` test files, `126/126` tests); `npm run build`: pass; `npm run test:e2e`: pass (`13 passed, 4 skipped` while Docker Postgres is offline).
 - **Stopped at:** Milestone 6 committed and pushed to `origin/development`; ready to start Milestone 7 (Cover letters).
-
-### 2026-12-06 18:58 +06:00 — ZCode (GLM)
-
-- **Branch / HEAD:** `development` @ `4ded98b` (Milestone 6 work uncommitted, not pushed)
-- **Completed:** Milestone 6 parts 1–2 of 3: deterministic text parser (`src/lib/import/heuristics.ts`, `src/lib/import/text.ts`) with 29 passing unit tests; `mammoth` and `pdfjs-dist` installed; `src/lib/import/docx.ts` drafted.
-- **Uncommitted:** `package.json`, `package-lock.json`, `src/lib/import/{heuristics,text,docx}.ts`, `src/lib/import/{heuristics,text}.test.ts`.
-- **Checks run:** `tsc --noEmit` + `eslint src/lib/import`: pass (before `docx.ts` was added); `vitest run src/lib/import`: pass (29/29); `npm run check`, `npm run build`, `npm run test:e2e`: not run.
-- **Stopped at:** about to probe `pdfjs-dist` 6.5.438 (no `legacy/` path) and write `src/lib/import/pdf.ts`.
-
-### 2026-12-06 18:30 +06:00 — Antigravity (`Gemini 4 Neon`)
-
-- **Branch / HEAD:** `development` @ Milestone 5 commit (pushed to `origin/development`)
-- **Completed:**
-  - Implemented Milestone 5 Master CV and three-pane editor (`src/lib/cv/{diff,editor-helpers}.ts`, `/api/v1/{master-cv,versions}`, `src/components/editor/*`, `/try` guest editor + localStorage sign-up migration, `/master-cv`, upgraded `/versions/[versionId]`, `"New version from Master CV"` + delete controls on `/dashboard`).
-  - Added `import "dotenv/config"` in `playwright.config.ts` so Playwright workers and Next.js share `.env` secrets.
-  - Added unit tests (`diff.test.ts`, `editor-helpers.test.ts`) and Playwright E2E suite (`tests/e2e/editor.spec.ts`).
-  - Updated `docs/plan.md` (Milestone 5 marked `done`) and `STATE.md`.
-- **Uncommitted:** None after commit/push.
-- **Checks run:** `npm run check`: pass (`tsc --noEmit` + `eslint .` + `27/27` test files, `93/93` tests); `npm run build`: pass; `npm run test:e2e`: pass (`12 passed, 3 skipped` while Docker Postgres is offline).
-- **Stopped at:** Milestone 5 committed and pushed to `origin/development`; ready to start Milestone 6 (Import).
-
-### 2026-12-06 18:15 +06:00 — Antigravity (`Gemini 4 Neon`)
-
-- **Branch / HEAD:** `development` @ Milestone 4 commit (pushed to `origin/development`)
-- **Completed:**
-  - Fixed all 5 ESLint errors in ZCode's Milestone 4 core (`src/lib/mcp/tools.ts`, `src/lib/mcp/server.test.ts`) and resolved 4 bugs found on review (`mergeCvDocuments` entry append & empty-array preservation, `render_cv_pdf` template/style inheritance & cross-user ownership checks, `pdf_render` DB persistence on disk cache hits, and UUID validation on `DELETE /api/mcp-tokens`).
-  - Added unit tests `src/lib/mcp/queries.test.ts`, `src/lib/mcp/snippets.test.ts`, and `src/lib/mcp/tailor-flow.test.ts` (scripted tailor flow over the real SDK handler).
-  - Built Milestone 4 UI & routes: `/settings/mcp` (token management, scope presets, one-time reveal, client config snippets, audit log), upgraded `/dashboard` (summary metrics + AI-tailored badges), read-only `/versions/[versionId]` viewer with warnings/scores/`<CvPaginatedPreview />`, plus `/api/mcp-audit` and `/api/versions/[versionId]/pdf`.
-  - Built `packages/easycv-mcp` stdio-to-HTTP bridge package with unit tests (`packages/easycv-mcp/src/bridge.test.ts`).
-  - Added `tests/e2e/mcp.spec.ts` using `@modelcontextprotocol/client`.
-  - Updated `docs/plan.md` (Milestone 4 marked `done`) and `STATE.md`.
-- **Uncommitted:** None after commit/push.
-- **Checks run:** `npm run check`: pass (`tsc --noEmit` + `eslint .` + `25/25` test files, `88/88` tests); `npm run build`: pass; `npm run test:e2e`: pass (`10 passed, 2 skipped` while Docker Postgres is offline).
-- **Stopped at:** Milestone 4 committed and pushed to `origin/development`; ready to start Milestone 5 (Master CV and editor).
-
-### 2026-12-06 15:44 +06:00 — ZCode (GLM)
-
-- **Branch / HEAD:** `development` @ `584ea40` (Milestone 4 work uncommitted, handed off via `STATE.md`)
-- **Completed:**
-  - Switched the MCP dependency from legacy `@modelcontextprotocol/sdk` to v2 `@modelcontextprotocol/server` + `@modelcontextprotocol/client` (`2.4.0`, spec `2026-07-28`).
-  - Wrote the MCP server core (`src/lib/mcp/*`), `POST /mcp`, `/api/mcp-tokens`, `/api/pdf/[cacheKey]`, and 31 unit/protocol tests.
-- **Uncommitted:** Handed off to Antigravity and completed/committed in the session above.
-- **Checks run:** `npm run typecheck`: pass; MCP Vitest suites: pass (31/31); `npm run lint`: 5 unused-symbol errors noted in handoff.
-- **Stopped at:** Handed off Milestone 4 core for lint fixes, UI, stdio bridge, and E2E verification.
-
-### 2026-12-06 14:25 +06:00 — Antigravity (`Gemini 4 Carbon`)
-
-- **Branch / HEAD:** `development` @ `651ae42` (pushed to `origin/development`)
-- **Completed:**
-  - Completed Milestone 3 Rendering (`src/components/cv/*`, `src/lib/pdf/*`, `/render/cv/[renderId]`, golden 1-page/2-page PDF + ATS reading-order E2E suite).
-- **Uncommitted:** None.
-- **Checks run:** `npm run check`: pass (`16/16` files, `50/50` tests); `npm run build`: pass; `npm run test:e2e`: pass (`8 passed, 1 skipped`).
-- **Stopped at:** Milestone 3 complete.
-
-### 2026-12-06 13:43 +06:00 — Antigravity (`Gemini 4 Carbon`)
-
-- **Branch / HEAD:** `development` @ `003e332` (pushed to `origin/development`)
-- **Completed:**
-  - Completed Milestone 2 CV domain core (`src/lib/cv/*`, 12 templates, 36 unit tests).
-- **Uncommitted:** None.
-- **Checks run:** `npm run check`: pass; `npm run test:e2e`: pass (`4 passed, 1 skipped`).
-- **Stopped at:** Milestone 2 complete.
-
-### 2026-12-06 07:00 +06:00 — Antigravity (`Gemini 4 Neon`)
-
-- **Branch / HEAD:** `development` @ `9964218` (pushed to `origin/development`)
-- **Completed:**
-  - Completed Milestone 1 Foundation (Next.js 15.5, Tailwind v4, shadcn/ui, Drizzle 14-table schema + `0000_flashy_alice.sql`, Docker Compose, Better Auth email/password, Vitest + architecture guards, Playwright E2E).
-- **Uncommitted:** None.
-- **Checks run:** `npm run db:generate`: pass; `npm run check`: pass; `npm run build`: pass; `npm run test:e2e`: 4 passed, 1 skipped.
-- **Stopped at:** Milestone 1 complete.
-
-### 2026-12-06 02:27 +06:00 — Antigravity (`Gemini 4 Neon`)
-
-- **Branch / HEAD:** `development` @ `46586e1` (merged to `main` via PR #1 `d601b1c`)
-- **Completed:**
-  - Completed Phase 0 FlowCV study with REA (`docs/research/flowcv-spec.md`, `docs/research/decisions.md`).
-- **Uncommitted:** None.
-- **Checks run:** Verified `git ls-files research/` is empty.
-- **Stopped at:** Phase 0 complete.
 
 ---
 

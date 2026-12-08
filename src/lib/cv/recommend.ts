@@ -1,5 +1,6 @@
 import type { CvSectionType, CvStyleOverrides } from "./schema";
 import { listTemplates, type CvTemplatePreset } from "./templates";
+import { APPLICATION_MARKET_IDS, getApplicationMarket, getMarketStyleOverrides } from "./markets";
 
 export const RESUME_TRACKS = [
   "professional",
@@ -20,6 +21,7 @@ export const JOB_FIELDS = [
 export type JobField = (typeof JOB_FIELDS)[number];
 
 export const TARGET_COUNTRIES = [
+  ...APPLICATION_MARKET_IDS,
   "us-ca",
   "uk-ie",
   "eu-dach",
@@ -49,6 +51,7 @@ export const PROFILE_HIGHLIGHTS = [
 export type ProfileHighlight = (typeof PROFILE_HIGHLIGHTS)[number];
 
 export const SAMPLE_PROFILE_IDS = [
+  "bangladesh",
   "engineering-ai",
   "research-academia",
   "product-design",
@@ -90,14 +93,14 @@ export interface TemplateRecommendationResult {
 export const DEFAULT_ONBOARDING_ANSWERS: OnboardingProfileAnswers = {
   resumeTrack: "professional",
   field: "engineering-ai",
-  country: "us-ca",
+  country: "bd",
   experienceLevel: "mid",
   layoutPreference: "no-preference",
   highlights: ["projects", "multiple-skills"],
 };
 
 export function pickSampleProfileId(
-  answers: Pick<OnboardingProfileAnswers, "resumeTrack" | "field">,
+  answers: Pick<OnboardingProfileAnswers, "resumeTrack" | "field"> & { country?: TargetCountry },
 ): SampleProfileId {
   if (
     answers.resumeTrack === "academic" ||
@@ -117,6 +120,7 @@ export function pickSampleProfileId(
   if (answers.field === "product-design") {
     return "product-design";
   }
+  if (answers.country === "bd") return "bangladesh";
   return "engineering-ai";
 }
 
@@ -179,6 +183,22 @@ function buildRegionalConfig(answers: OnboardingProfileAnswers): {
   const isAcademic =
     answers.resumeTrack === "academic" ||
     answers.field === "research-academia";
+
+  const market = getApplicationMarket(answers.country);
+  if (market) {
+    return {
+      recommendedOverrides: {
+        ...getMarketStyleOverrides(market.id),
+        ...(isAcademic ? { entryStyle: "academic", showPageNumbers: true } : {}),
+      },
+      regionalSummary: {
+        pageSize: market.pageSize,
+        photoPolicy: market.photoGuidance,
+        atsGuidance: "Single-column for application portals; two-column for direct sharing when accepted.",
+      },
+      regionalTips: [...market.tips, "The one-page gallery is an example. Your own CV can use additional pages."],
+    };
+  }
 
   const pageSize: "A4" | "Letter" =
     answers.country === "us-ca" ? "Letter" : "A4";
@@ -438,6 +458,12 @@ function scoreTemplateForAnswers(
   }
 
   // 3. Country / Region ATS & layout norms
+  const market = getApplicationMarket(answers.country);
+  if (market?.templateIds.includes(preset.id)) {
+    const specializedTrack = answers.resumeTrack === "academic" || answers.resumeTrack === "executive";
+    score += preset.id === market.templateIds[0] ? (specializedTrack ? 16 : 56) : 12;
+    reasons.unshift(`Curated for ${market.name} applications with ${market.pageSize} paper`);
+  }
   if (answers.country === "us-ca" || answers.country === "uk-ie") {
     if (preset.atsCompatibility === "strict") {
       score += 18;
@@ -541,8 +567,8 @@ function scoreTemplateForAnswers(
 
 /**
  * Deterministic, zero-AI template & regional format recommendation engine.
- * Scores all 18 clean-room templates reproducibly and returns top 3 suggestions
- * alongside all remaining 15 templates so users are never bound to the suggestion.
+ * Scores every original template reproducibly and returns top 3 suggestions
+ * alongside all remaining templates so users are never bound to the suggestion.
  */
 export function recommendTemplates(
   answers: OnboardingProfileAnswers,

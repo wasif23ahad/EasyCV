@@ -43,7 +43,7 @@ export default async function CoverLettersPage() {
           Cover Letters
         </h1>
         <p className="text-sm text-muted-foreground">
-          Prefilled from your Master CV and styled with all 18 templates and
+          Prefilled from your Master CV and styled with all 24 templates and
           Chromium PDF export — or drafted with your own AI via MCP (
           <code className="rounded bg-white/80 px-1.5 py-0.5 text-xs">
             create_cover_letter

@@ -98,9 +98,13 @@ test.describe("Milestone 6 resume import and review screen", () => {
     const masterCard = page.getByTestId("dashboard-master-cv-card");
     await expect(masterCard).toContainText("Nadia Chen");
     await expect(masterCard).toContainText("Staff Distributed Systems Engineer");
-    await expect(masterCard).toContainText("Experience (1)");
-    await expect(masterCard).toContainText("Education (1)");
-    await expect(masterCard).toContainText("Skills (1)");
+    await expect(masterCard).toContainText("3 sections · 3 entries");
+    const saved = (await (await page.request.get("/api/v1/master-cv")).json()) as {
+      document: { sections: Array<{ type: string; entries: unknown[] }> };
+    };
+    expect(saved.document.sections.map(section => ({ type: section.type, count: section.entries.length }))).toEqual(
+      expect.arrayContaining([{ type: "experience", count: 1 }, { type: "education", count: 1 }, { type: "skills", count: 1 }]),
+    );
   });
 
   test("upload real PDF resume -> parse without DOMMatrix error -> save -> inspect on dashboard (when DB is connected)", async ({
@@ -171,7 +175,12 @@ test.describe("Milestone 6 resume import and review screen", () => {
     const masterCard = page.getByTestId("dashboard-master-cv-card");
     await expect(masterCard).toContainText("Tariq Hasan");
     await expect(masterCard).toContainText("tariq.hasan@example.com");
-    await expect(masterCard).toContainText("Experience (1)");
-    await expect(masterCard).toContainText("Skills (1)");
+    await expect(masterCard).toContainText("2 sections · 2 entries");
+    const saved = (await (await page.request.get("/api/v1/master-cv")).json()) as {
+      document: { sections: Array<{ type: string; entries: unknown[] }> };
+    };
+    expect(saved.document.sections.map(section => ({ type: section.type, count: section.entries.length }))).toEqual(
+      expect.arrayContaining([{ type: "experience", count: 1 }, { type: "skills", count: 1 }]),
+    );
   });
 });

@@ -461,7 +461,7 @@ export function BasicsForm({
             id="cv-phone"
             value={basics.phone ?? ""}
             onChange={(e) => updateField("phone", e.target.value || undefined)}
-            placeholder="+1 415 555 0100"
+            placeholder="+880 1712 345678"
           />
         </div>
         <div className="space-y-1 sm:col-span-2">
@@ -472,7 +472,7 @@ export function BasicsForm({
             onChange={(e) =>
               updateField("location", e.target.value || undefined)
             }
-            placeholder="San Francisco, CA"
+            placeholder="Dhaka, Bangladesh"
           />
         </div>
       </div>
@@ -958,7 +958,7 @@ export function SingleEntryFields({
                       location: ev.target.value || undefined,
                     })
                   }
-                  placeholder="San Francisco, CA (or Remote)"
+                  placeholder="Dhaka, Bangladesh (or Remote)"
                 />
               </div>
               <div className="space-y-1">

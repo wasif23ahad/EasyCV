@@ -61,6 +61,7 @@ import type { CvDocument, CvStyleOverrides } from "@/lib/cv/schema";
 import type { CvTemplatePreset } from "@/lib/cv/templates";
 import { saveGuestDraft } from "@/lib/editor/guest-draft";
 import { cn } from "@/lib/utils";
+import { APPLICATION_MARKETS } from "@/lib/cv/markets";
 
 const TRACK_OPTIONS: ReadonlyArray<{
   id: ResumeTrack;
@@ -157,15 +158,15 @@ const COUNTRY_OPTIONS: ReadonlyArray<{
   formatBadge: string;
   hint: string;
 }> = [
-  {
-    id: "us-ca",
-    label: "United States & Canada",
-    formatBadge: "US Letter · No Photo",
-    hint: "Strict ATS single-column or structured linear format expected.",
-  },
+  ...APPLICATION_MARKETS.map(market => ({
+    id: market.id,
+    label: market.name,
+    formatBadge: `${market.pageSize === "Letter" ? "US Letter" : "A4"} · Photo-free default`,
+    hint: market.description,
+  })),
   {
     id: "uk-ie",
-    label: "United Kingdom & Ireland",
+    label: "United Kingdom",
     formatBadge: "A4 · No Photo",
     hint: "Crisp A4 CV, 1–2 pages, concise quantified achievements.",
   },
@@ -777,7 +778,7 @@ export function ProfileWizard({
 
                 <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
                   <Button variant="outline" className="rounded-xl" asChild>
-                    <Link href="/templates">Browse all 18 templates directly</Link>
+                    <Link href="/templates">Browse all 24 templates directly</Link>
                   </Button>
                   <Button
                     type="button"
@@ -913,7 +914,9 @@ export function ProfileWizard({
                     value={customLocation}
                     onChange={(e) => setCustomLocation(e.target.value)}
                     placeholder={
-                      answers.country === "us-ca"
+                      answers.country === "bd" || answers.country === "remote"
+                        ? "e.g. Dhaka, Bangladesh"
+                        : answers.country === "us-ca"
                         ? "e.g. San Francisco, CA"
                         : answers.country === "uk-ie"
                           ? "e.g. London, UK"
@@ -1172,6 +1175,7 @@ export function ProfileWizard({
             {/* Real-Time Rendered Live Mini CV */}
             <div className="group relative rounded-xl bg-muted/45 p-3">
               <ScaledCvThumbnail
+                fitSampleToPage
                 document={liveBlueprintDoc}
                 templateId={activeLiveMatch.preset.id}
                 styleOverrides={effectiveOverrides}
@@ -1236,7 +1240,7 @@ export function ProfileWizard({
         </div>
       ) : null}
 
-      {/* Step 4: Suggested Templates + Non-Binding All 18 Templates Live Grid */}
+      {/* Step 4: Suggested Templates + Non-Binding All 24 Templates Live Grid */}
       {step === 4 ? (
         <div className="space-y-7 animate-in fade-in-0 slide-in-from-bottom-1 duration-200">
           {/* Regional & Track Auto-Settings Banner */}
@@ -1258,7 +1262,7 @@ export function ProfileWizard({
                   <strong className="text-foreground">
                     {sampleProfile.label}
                   </strong>{" "}
-                  sample CV. Pick any suggestion below or expand all 18
+                  sample CV. Pick any suggestion below or expand all 24
                   templates — you are never locked in.
                 </p>
               </div>
@@ -1361,6 +1365,7 @@ export function ProfileWizard({
 
                 <div className="bg-muted/45 p-4 pb-3">
                   <ScaledCvThumbnail
+                fitSampleToPage
                     document={interactivePreviewDoc}
                     templateId={item.preset.id}
                     styleOverrides={effectiveOverrides}
@@ -1417,12 +1422,12 @@ export function ProfileWizard({
             ))}
           </section>
 
-          {/* Non-Binding Full 18-Template Freedom Section */}
+          {/* Non-Binding Full 24-Template Freedom Section */}
           <Card className="space-y-5 rounded-2xl border-border/80 bg-white p-5 shadow-xs sm:p-6">
             <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
               <div className="space-y-0.5">
                 <h2 className="text-base font-bold text-foreground">
-                  Prefer a different look? All 18 templates are yours to pick
+                  Prefer a different look? All 24 templates are yours to pick
                 </h2>
                 <p className="text-xs text-muted-foreground">
                   Suggestions are purely helpful starting points. Expand the
@@ -1464,6 +1469,7 @@ export function ProfileWizard({
                   >
                     <div className="bg-muted/40 p-3.5">
                       <ScaledCvThumbnail
+                fitSampleToPage
                         document={interactivePreviewDoc}
                         templateId={preset.id}
                         styleOverrides={effectiveOverrides}
@@ -1554,6 +1560,7 @@ export function ProfileWizard({
             <div className="bg-muted/45 p-4 sm:p-6">
               <div className="mx-auto max-w-[680px]">
                 <ScaledCvThumbnail
+                fitSampleToPage
                   document={interactivePreviewDoc}
                   templateId={previewPreset.id}
                   styleOverrides={effectiveOverrides}

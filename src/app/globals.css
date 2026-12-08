@@ -40,39 +40,39 @@
 }
 
 :root {
-  --background: hsl(38 24% 96%);
-  --foreground: hsl(240 24% 14%);
+  --background: hsl(210 25% 98%);
+  --foreground: hsl(215 35% 16%);
   --card: hsl(0 0% 100%);
-  --card-foreground: hsl(240 24% 14%);
+  --card-foreground: hsl(215 35% 16%);
   --popover: hsl(0 0% 100%);
   --popover-foreground: hsl(240 24% 14%);
-  --primary: hsl(244 29% 16%);
-  --primary-foreground: hsl(40 33% 98%);
-  --secondary: hsl(36 20% 92%);
-  --secondary-foreground: hsl(244 29% 16%);
-  --muted: hsl(36 18% 92%);
-  --muted-foreground: hsl(240 8% 44%);
-  --accent: hsl(36 22% 91%);
-  --accent-foreground: hsl(244 29% 16%);
+  --primary: hsl(170 66% 25%);
+  --primary-foreground: hsl(0 0% 100%);
+  --secondary: hsl(167 25% 94%);
+  --secondary-foreground: hsl(170 60% 22%);
+  --muted: hsl(210 20% 95%);
+  --muted-foreground: hsl(215 14% 42%);
+  --accent: hsl(167 25% 94%);
+  --accent-foreground: hsl(170 60% 22%);
   --destructive: hsl(0 78% 55%);
   --destructive-foreground: hsl(0 0% 98%);
-  --border: hsl(36 16% 87%);
-  --input: hsl(36 16% 85%);
-  --ring: hsl(244 29% 22%);
-  --studio-accent: hsl(338 82% 52%);
+  --border: hsl(214 20% 89%);
+  --input: hsl(214 20% 84%);
+  --ring: hsl(170 66% 30%);
+  --studio-accent: hsl(170 66% 25%);
   --studio-accent-foreground: hsl(0 0% 100%);
-  --studio-accent-soft: hsl(338 90% 96%);
-  --radius: 0.625rem;
+  --studio-accent-soft: hsl(167 35% 95%);
+  --radius: 0.75rem;
 
-  /* Warm editorial sidebar rail (shadcn/ui Sidebar tokens) */
-  --sidebar: hsl(36 18% 91%);
-  --sidebar-foreground: hsl(240 14% 26%);
-  --sidebar-primary: hsl(244 29% 16%);
+  /* Quiet workspace rail with a clear active destination. */
+  --sidebar: hsl(0 0% 100%);
+  --sidebar-foreground: hsl(215 20% 32%);
+  --sidebar-primary: hsl(170 66% 25%);
   --sidebar-primary-foreground: hsl(0 0% 100%);
-  --sidebar-accent: hsl(0 0% 100%);
-  --sidebar-accent-foreground: hsl(244 29% 14%);
-  --sidebar-border: hsl(36 15% 84%);
-  --sidebar-ring: hsl(244 29% 22%);
+  --sidebar-accent: hsl(167 35% 95%);
+  --sidebar-accent-foreground: hsl(170 60% 22%);
+  --sidebar-border: hsl(214 20% 89%);
+  --sidebar-ring: hsl(170 66% 30%);
 }
 
 @layer base {
@@ -102,6 +102,32 @@
 .cv-document-root {
   -webkit-print-color-adjust: exact;
   print-color-adjust: exact;
+}
+
+/* Showcase samples use the real renderer. Distribute spare space between
+   sections, keeping natural line spacing and independently balanced columns. */
+.cv-sample-sheet .cv-document-root > div:first-child {
+  flex: 1;
+}
+
+.cv-sample-sheet .cv-document-root[data-cv-layout="classic"] > div > div,
+.cv-sample-sheet .cv-col-main,
+.cv-sample-sheet .cv-col-secondary {
+  flex: 1;
+  justify-content: space-between;
+}
+
+.cv-sample-sheet .cv-document-root[data-cv-layout="classic"] > div > div {
+  display: flex;
+  flex-direction: column;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    scroll-behavior: auto !important;
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+  }
 }
 
 .cv-entry-block,

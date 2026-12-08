@@ -12,14 +12,14 @@ import {
 } from "./index";
 
 describe("CV template registry and presets", () => {
-  it("ships 18 original presets covering all 4 layout primitives with unique IDs and names", () => {
+  it("ships 24 original presets covering all 4 layout primitives with unique IDs and names", () => {
     const presets = listTemplates();
-    expect(presets).toHaveLength(18);
+    expect(presets).toHaveLength(24);
 
     const ids = new Set(presets.map((p) => p.id));
     const names = new Set(presets.map((p) => p.name));
-    expect(ids.size).toBe(18);
-    expect(names.size).toBe(18);
+    expect(ids.size).toBe(24);
+    expect(names.size).toBe(24);
 
     const academic = getTemplateById("classic-academic");
     expect(academic).toMatchObject({

@@ -12,19 +12,19 @@ import { cn } from "@/lib/utils";
 
 const HERO_PRESETS = [
   {
-    templateId: "classic-clean",
-    profileId: "engineering-ai" as const,
-    tabLabel: "US / Global ATS",
+    templateId: "dhaka-professional",
+    profileId: "bangladesh" as const,
+    tabLabel: "Bangladesh",
   },
   {
-    templateId: "classic-academic",
-    profileId: "research-academia" as const,
-    tabLabel: "Academic CV",
+    templateId: "us-focus",
+    profileId: "bangladesh" as const,
+    tabLabel: "International",
   },
   {
-    templateId: "keystone-grid",
-    profileId: "engineering-ai" as const,
-    tabLabel: "Two-Column Mix",
+    templateId: "remote-portfolio",
+    profileId: "bangladesh" as const,
+    tabLabel: "Remote",
   },
 ] as const;
 
@@ -37,7 +37,7 @@ export function LandingHeroPreview() {
   return (
     <div
       data-testid="landing-hero-preview"
-      className="relative flex min-w-0 flex-col gap-3 rounded-3xl border border-border/80 bg-white/95 p-4 shadow-[0_18px_45px_-28px_rgba(15,23,42,0.35)] sm:p-5"
+      className="relative flex min-w-0 flex-col gap-3 rounded-3xl border border-border/80 bg-white p-4 shadow-[0_24px_70px_-32px_rgba(21,59,69,0.25)] sm:p-5"
     >
       {/* Interactive switcher bar */}
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -73,18 +73,20 @@ export function LandingHeroPreview() {
           className="rounded-full bg-emerald-50 px-2.5 py-0.5 text-[11px] font-medium text-emerald-800"
         >
           <CheckCircle2 className="mr-1 size-3" />
-          Strict ATS
+          {preset.atsCompatibility === "strict" ? "Simple / ATS" : "Two columns"}
         </Badge>
       </div>
 
       {/* Live 1-Page Document Sheet Frame */}
-      <div className="overflow-hidden rounded-2xl border border-border/70 bg-muted/35 p-3">
+      <div className="overflow-hidden rounded-xl bg-[#e8efed] p-4 sm:p-5">
         <div className="mx-auto max-w-[360px]">
           <ScaledCvThumbnail
             document={sample.document}
+            fitSampleToPage
             templateId={preset.id}
             showBottomFade={false}
             initialScale={0.44}
+            className="rounded-sm"
           />
         </div>
       </div>

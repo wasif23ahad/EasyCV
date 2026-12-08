@@ -169,7 +169,7 @@ export function ResumeThumbnailCard({
     <div
       data-testid={testId}
       className={cn(
-        "group flex flex-col gap-3",
+        "group flex flex-col gap-3 rounded-2xl border border-border bg-white p-3 transition-shadow hover:shadow-lg hover:shadow-slate-900/5",
         busy && "pointer-events-none opacity-60",
       )}
     >
@@ -256,22 +256,14 @@ export function ResumeThumbnailCard({
           {subtitle ? (
             <p className="truncate text-xs text-muted-foreground">{subtitle}</p>
           ) : null}
-          <p className="truncate text-xs tabular-nums text-muted-foreground/90">
+          <p title={metaLine} className="truncate text-xs tabular-nums text-muted-foreground/90">
             {metaLine}
           </p>
 
           {sectionPills && sectionPills.length > 0 ? (
-            <div className="flex flex-wrap gap-1 pt-0.5">
-              {sectionPills.map((sec) => (
-                <Badge
-                  key={sec.id}
-                  variant="outline"
-                  className="bg-white/75 px-2 py-0 text-[11px] font-normal text-foreground/85"
-                >
-                  {sec.title} ({sec.count})
-                </Badge>
-              ))}
-            </div>
+            <p className="pt-0.5 text-xs text-muted-foreground" title={sectionPills.map(section => `${section.title} (${section.count})`).join(" · ")}>
+              {sectionPills.length} sections · {sectionPills.reduce((total, section) => total + section.count, 0)} entries
+            </p>
           ) : null}
         </div>
 

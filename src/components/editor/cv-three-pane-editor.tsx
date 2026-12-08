@@ -152,6 +152,7 @@ export interface CvThreePaneEditorProps {
   initialTemplateId?: string;
   /** When explicitly passed via query param (e.g. /try?template=...), overrides stored guest templateId on mount. */
   overrideTemplateId?: string;
+  overrideStyleOverrides?: CvStyleOverrides;
   initialStyleOverrides?: CvStyleOverrides;
   initialRevision?: number;
   masterDocument?: CvDocument;
@@ -205,6 +206,7 @@ export function CvThreePaneEditor({
   initialDocument,
   initialTemplateId = DEFAULT_TEMPLATE_ID,
   overrideTemplateId,
+  overrideStyleOverrides,
   initialStyleOverrides,
   initialRevision = 0,
   masterDocument,
@@ -301,14 +303,14 @@ export function CvThreePaneEditor({
           title: "Guest Draft",
           document: stored.document,
           templateId: nextTemplateId,
-          styleOverrides: stored.styleOverrides,
+          styleOverrides: { ...stored.styleOverrides, ...overrideStyleOverrides },
         }),
       );
-      if (overrideTemplateId && overrideTemplateId !== stored.templateId) {
+      if (overrideStyleOverrides || (overrideTemplateId && overrideTemplateId !== stored.templateId)) {
         saveGuestDraft({
           document: stored.document,
           templateId: nextTemplateId,
-          styleOverrides: stored.styleOverrides,
+          styleOverrides: { ...stored.styleOverrides, ...overrideStyleOverrides },
         });
       }
       setSaveStatus("saved");
@@ -321,6 +323,17 @@ export function CvThreePaneEditor({
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [mode, overrideTemplateId]);
+
+  function clearGuestDesignRequest() {
+    if (mode !== "guest") return;
+    // A gallery link supplies the starting design. Once the user customizes
+    // it, reloading must respect the saved draft instead of that old request.
+    const url = new URL(window.location.href);
+    if (!url.searchParams.has("template") && !url.searchParams.has("market")) return;
+    url.searchParams.delete("template");
+    url.searchParams.delete("market");
+    window.history.replaceState(window.history.state, "", `${url.pathname}${url.search}${url.hash}`);
+  }
 
   const commitChange = useCallback(
     (updater: (prev: EditorSnapshot) => EditorSnapshot) => {
@@ -1380,12 +1393,14 @@ export function CvThreePaneEditor({
               <DesignPanel
                 templateId={current.templateId}
                 styleOverrides={current.styleOverrides}
-                onChangeTemplate={(templateId) =>
-                  commitChange((prev) => ({ ...prev, templateId }))
-                }
-                onChangeStyle={(styleOverrides) =>
-                  commitChange((prev) => ({ ...prev, styleOverrides }))
-                }
+                onChangeTemplate={(templateId) => {
+                  clearGuestDesignRequest();
+                  commitChange((prev) => ({ ...prev, templateId }));
+                }}
+                onChangeStyle={(styleOverrides) => {
+                  clearGuestDesignRequest();
+                  commitChange((prev) => ({ ...prev, styleOverrides }));
+                }}
                 sections={current.document.sections}
                 onMoveSection={handleMoveSection}
                 onToggleSectionVisible={handleToggleSectionVisible}

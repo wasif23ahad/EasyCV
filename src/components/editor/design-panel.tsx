@@ -352,12 +352,12 @@ function layoutGroupFromPrimitive(layout: LayoutPrimitive): "one" | "two" | "mix
 }
 
 const FEATURED_TEMPLATE_IDS = [
-  "classic-clean",
-  "classic-academic",
-  "oxford-banner",
-  "keystone-grid",
-  "harbor-rail",
-  "studio-rail",
+  "dhaka-professional",
+  "us-focus",
+  "canada-modern",
+  "dublin-essential",
+  "sydney-professional",
+  "remote-portfolio",
 ] as const;
 
 function filterTemplates(

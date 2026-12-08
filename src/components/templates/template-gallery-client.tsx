@@ -11,6 +11,7 @@ import {
   Columns2,
   Eye,
   FilePlus2,
+  Globe2,
   PenLine,
   Search,
   Sparkles,
@@ -38,6 +39,7 @@ import {
 import type { CvDocument, CvStyleOverrides } from "@/lib/cv/schema";
 import { listTemplates, type CvTemplatePreset } from "@/lib/cv/templates";
 import { cn } from "@/lib/utils";
+import { APPLICATION_MARKETS, getApplicationMarket, getMarketStyleOverrides, type ApplicationMarketId } from "@/lib/cv/markets";
 
 type GalleryFilter =
   | "all"
@@ -48,11 +50,11 @@ type GalleryFilter =
   | "sidebar";
 
 const FILTER_OPTIONS: ReadonlyArray<{ id: GalleryFilter; label: string }> = [
-  { id: "all", label: "All (18)" },
-  { id: "strict", label: "Strict ATS (US / UK)" },
+  { id: "all", label: "All styles" },
+  { id: "strict", label: "Simple / ATS" },
   { id: "classic", label: "Single-Column" },
   { id: "header-two-column", label: "Two-Column Mix" },
-  { id: "sidebar", label: "European Sidebar" },
+  { id: "sidebar", label: "Sidebar" },
   { id: "academic", label: "Academic CV" },
 ];
 
@@ -95,12 +97,14 @@ export interface TemplateGalleryClientProps {
   isAuthenticated: boolean;
   hasMasterCv: boolean;
   initialPersonaId?: SampleProfileId;
+  initialMarketId?: ApplicationMarketId;
 }
 
 export function TemplateGalleryClient({
   isAuthenticated,
   hasMasterCv,
-  initialPersonaId = "engineering-ai",
+  initialPersonaId = "bangladesh",
+  initialMarketId,
 }: TemplateGalleryClientProps) {
   const router = useRouter();
   const templates = useMemo(() => listTemplates(), []);
@@ -108,6 +112,9 @@ export function TemplateGalleryClient({
   const [personaId, setPersonaId] = useState<SampleProfileId>(initialPersonaId);
   const [filter, setFilter] = useState<GalleryFilter>("all");
   const [query, setQuery] = useState("");
+  const [marketId, setMarketId] = useState<ApplicationMarketId | "all">(initialMarketId ?? "all");
+  const market = getApplicationMarket(marketId);
+  const marketOverrides = getMarketStyleOverrides(marketId);
   const [previewPreset, setPreviewPreset] = useState<CvTemplatePreset | null>(
     null,
   );
@@ -144,6 +151,7 @@ export function TemplateGalleryClient({
   const filteredTemplates = useMemo(() => {
     const q = query.trim().toLowerCase();
     return templates.filter((preset) => {
+      if (market && !market.templateIds.includes(preset.id)) return false;
       if (!matchesGalleryFilter(preset, filter)) return false;
       if (!q) return true;
       return (
@@ -156,11 +164,11 @@ export function TemplateGalleryClient({
         getLayoutLabel(preset.layout).toLowerCase().includes(q)
       );
     });
-  }, [templates, filter, query]);
+  }, [templates, filter, query, market]);
 
   async function handleUseTemplate(preset: CvTemplatePreset) {
     if (!isAuthenticated) {
-      router.push(`/try?template=${encodeURIComponent(preset.id)}`);
+      router.push(`/try?template=${encodeURIComponent(preset.id)}${market ? `&market=${market.id}` : ""}`);
       return;
     }
 
@@ -179,6 +187,7 @@ export function TemplateGalleryClient({
         body: JSON.stringify({
           document: createStarterCvDocument(),
           templateId: preset.id,
+          styleOverrides: marketOverrides,
           mode: "replace",
         }),
       });
@@ -216,7 +225,7 @@ export function TemplateGalleryClient({
         body: JSON.stringify({
           document: existing.document,
           templateId: preset.id,
-          styleOverrides: existing.styleOverrides ?? null,
+          styleOverrides: { ...existing.styleOverrides, ...marketOverrides },
           expectedRevision: existing.revision,
           mode: "replace",
         }),
@@ -245,6 +254,7 @@ export function TemplateGalleryClient({
         body: JSON.stringify({
           fromMaster: true,
           templateId: preset.id,
+          styleOverrides: marketOverrides,
           title: `Tailored Resume (${preset.name})`,
         }),
       });
@@ -269,23 +279,44 @@ export function TemplateGalleryClient({
   }
 
   return (
-    <div className="space-y-8">
+    <div className="space-y-7 pb-12">
       {/* Page Hero */}
-      <section className="space-y-2.5">
+      <section className="relative overflow-hidden rounded-3xl border border-teal-900/10 bg-[#edf5f3] px-6 py-8 sm:px-10 sm:py-10">
         <Badge
           variant="secondary"
           className="rounded-full bg-white px-3 py-1 text-xs font-medium shadow-2xs ring-1 ring-border/70"
         >
-          {templates.length} International ATS Templates · Exact PDF Export
+          <Globe2 className="mr-1.5 size-3.5" />
+          {templates.length} original templates · Find your format
         </Badge>
-        <h1 className="font-display text-3xl font-bold tracking-tight text-foreground sm:text-4xl">
-          Recruiter-tested templates for every career &amp; region
+        <h1 className="mt-5 max-w-2xl font-display text-3xl font-bold tracking-tight text-foreground sm:text-5xl sm:leading-[1.12]">
+          Your experience.<br />A better first impression.
         </h1>
-        <p className="max-w-2xl text-sm leading-relaxed text-muted-foreground sm:text-base">
-          Inspect full one-page resumes across North America, Europe, UK, APAC,
-          and academic hiring standards. Switch personas or select any two
-          layouts to compare side-by-side.
+        <p className="mt-4 max-w-xl text-sm leading-relaxed text-muted-foreground sm:text-base">
+          From your next role in Bangladesh to your first international offer.
+          Find a professional layout, see a complete example, and make it yours.
         </p>
+      </section>
+
+      <section aria-label="Application destination" className="space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 className="text-sm font-semibold">Where are you applying?</h2>
+          <span className="text-xs text-muted-foreground">Your location stays yours. Choose the employer’s market.</span>
+        </div>
+        <div role="group" aria-label="Application market" className="flex flex-wrap gap-2">
+          <Button type="button" variant={marketId === "all" ? "default" : "outline"} aria-pressed={marketId === "all"} onClick={() => setMarketId("all")} className="h-10 rounded-xl">All destinations</Button>
+          {APPLICATION_MARKETS.map(item => (
+            <Button key={item.id} type="button" data-market={item.id} aria-pressed={marketId === item.id} variant={marketId === item.id ? "default" : "outline"} onClick={() => setMarketId(item.id)} className="h-10 rounded-xl bg-white aria-pressed:bg-primary">
+              <span className="text-[10px] font-bold uppercase opacity-60">{item.id === "remote" ? <Globe2 className="size-3.5" /> : item.id}</span>{item.shortName}
+            </Button>
+          ))}
+        </div>
+        {market ? (
+          <div data-testid="market-guidance" className="grid gap-4 rounded-2xl border border-primary/15 bg-white p-5 md:grid-cols-[1fr_1.2fr]">
+            <div><p className="font-semibold">{market.name} <span className="ml-2 rounded-md bg-secondary px-2 py-1 text-xs font-medium text-primary">{market.pageSize === "Letter" ? "US Letter" : "A4"}</span></p><p className="mt-2 text-sm leading-relaxed text-muted-foreground">{market.description}</p><p className="mt-2 text-xs font-medium text-primary">{market.photoGuidance}</p></div>
+            <ul className="space-y-2 text-sm leading-relaxed text-muted-foreground">{market.tips.map(tip => <li key={tip} className="flex gap-2"><CheckCircle2 className="mt-1 size-3.5 shrink-0 text-primary" /><span>{tip}</span></li>)}</ul>
+          </div>
+        ) : null}
       </section>
 
       {/* Interactive Sample Persona Switcher + Filter Bar */}
@@ -293,7 +324,7 @@ export function TemplateGalleryClient({
         <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
           <div className="space-y-0.5">
             <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-              Live Sample CV Persona
+              Choose an example
             </span>
             <p className="text-xs text-muted-foreground">
               Previewing as{" "}
@@ -318,6 +349,7 @@ export function TemplateGalleryClient({
                   size="sm"
                   variant={active ? "default" : "outline"}
                   data-sample-persona={profile.id}
+                  aria-pressed={active}
                   className={cn(
                     "h-8 rounded-full px-3 text-xs",
                     !active && "bg-white text-foreground/80",
@@ -345,6 +377,7 @@ export function TemplateGalleryClient({
                     "bg-primary/10 font-semibold text-primary hover:bg-primary/15",
                 )}
                 onClick={() => setFilter(opt.id)}
+                aria-pressed={filter === opt.id}
               >
                 {opt.label}
               </Button>
@@ -360,14 +393,17 @@ export function TemplateGalleryClient({
               aria-label="Search templates"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              placeholder="Search templates, fonts..."
+              placeholder="Search name, country or style"
               className="h-9 rounded-xl pl-8 text-xs"
             />
           </div>
         </div>
       </section>
 
-      {/* Live 18-Template Grid */}
+      <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground" aria-live="polite">
+        <p><strong className="text-foreground">{filteredTemplates.length} templates</strong> · {market?.name ?? "Every destination"}</p>
+        <p>Fictional examples · Complete one-page previews · Your CV can be longer</p>
+      </div>
       {filteredTemplates.length === 0 ? (
         <Card className="rounded-2xl border-dashed bg-white p-12 text-center text-sm text-muted-foreground">
           No templates match &ldquo;{query}&rdquo; in this category.{" "}
@@ -377,6 +413,7 @@ export function TemplateGalleryClient({
             onClick={() => {
               setFilter("all");
               setQuery("");
+              setMarketId("all");
             }}
           >
             Reset filters
@@ -395,25 +432,27 @@ export function TemplateGalleryClient({
                 data-testid="template-gallery-card"
                 data-template-id={preset.id}
                 className={cn(
-                  "group flex flex-col overflow-hidden rounded-2xl border bg-white shadow-xs transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md",
+                  "group flex flex-col overflow-hidden rounded-2xl border bg-white transition-all duration-200 hover:border-primary/40 hover:shadow-lg hover:shadow-slate-900/5",
                   isComparing
                     ? "border-primary ring-2 ring-primary/20"
                     : "border-border/80",
                 )}
               >
-                <div className="relative bg-muted/45 p-4 pb-3">
+                <div className="relative bg-[#edf0f3] p-5 pb-5 sm:p-6">
                   <ScaledCvThumbnail
                     document={activeProfile.document}
+                    fitSampleToPage
                     templateId={preset.id}
+                    styleOverrides={marketOverrides}
                     showBottomFade={false}
                     initialScale={0.38}
-                    className="shadow-sm ring-1 ring-black/[0.08]"
+                    className="rounded-sm shadow-md ring-1 ring-black/[0.06]"
                   />
                   <button
                     type="button"
                     onClick={() => setPreviewPreset(preset)}
                     aria-label={`Preview ${preset.name}`}
-                    className="absolute inset-4 bottom-3 flex items-end justify-center rounded-xl bg-black/0 p-3 opacity-0 transition-all group-hover:bg-black/15 group-hover:opacity-100 focus-visible:bg-black/15 focus-visible:opacity-100 focus-visible:outline-none"
+                    className="absolute inset-5 flex items-end justify-center rounded-sm bg-black/0 p-3 opacity-0 transition-all group-hover:bg-black/10 group-hover:opacity-100 focus-visible:bg-black/10 focus-visible:opacity-100 focus-visible:outline-none sm:inset-6"
                   >
                     <span className="inline-flex items-center gap-1.5 rounded-full bg-white px-3.5 py-1.5 text-xs font-semibold text-foreground shadow-md">
                       <Eye className="size-3.5" />
@@ -463,11 +502,9 @@ export function TemplateGalleryClient({
                         {getLayoutLabel(preset.layout)}
                       </span>
                       <span className="rounded-md bg-muted/70 px-2 py-0.5">
-                        {preset.defaultStyle.pageSize}
+                        {market?.pageSize ?? preset.defaultStyle.pageSize}
                       </span>
-                      <span className="rounded-md bg-muted/70 px-2 py-0.5 capitalize">
-                        {preset.defaultStyle.bodyFont.replace(/-/g, " ")}
-                      </span>
+                      <span className="text-primary">Photo-free by default</span>
                     </div>
                   </div>
 
@@ -608,6 +645,8 @@ export function TemplateGalleryClient({
                 <ScaledCvThumbnail
                   document={activeProfile.document}
                   templateId={previewPreset.id}
+                  fitSampleToPage
+                  styleOverrides={marketOverrides}
                   showBottomFade={false}
                   initialScale={0.82}
                   className="shadow-lg ring-1 ring-black/10"
@@ -775,6 +814,8 @@ export function TemplateGalleryClient({
                 <div className="rounded-xl bg-muted/40 p-3">
                   <ScaledCvThumbnail
                     document={activeProfile.document}
+                    fitSampleToPage
+                    styleOverrides={marketOverrides}
                     templateId={preset.id}
                     showBottomFade={false}
                     initialScale={0.5}

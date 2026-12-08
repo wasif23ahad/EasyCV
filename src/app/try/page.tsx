@@ -5,11 +5,12 @@ import { EasyCvBrandMark } from "@/components/shell/brand-mark";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { getTemplateById } from "@/lib/cv/templates";
+import { getMarketStyleOverrides } from "@/lib/cv/markets";
 
 export const metadata: Metadata = {
   title: "Try Free ATS Resume Editor — No Signup Required",
   description:
-    "Edit a complete ATS-friendly resume live, switch across 18 international templates, control text alignment, and check your real-time ATS readiness score without creating an account.",
+    "Edit a complete ATS-friendly resume live, switch across 24 international templates, control text alignment, and check your real-time ATS readiness score without creating an account.",
   openGraph: {
     title: "Try Free ATS Resume Editor | EasyCV",
     description:
@@ -21,7 +22,7 @@ export const metadata: Metadata = {
 export default async function TryEditorPage({
   searchParams,
 }: {
-  searchParams: Promise<{ template?: string }>;
+  searchParams: Promise<{ template?: string; market?: string }>;
 }) {
   const params = await searchParams;
   const requestedTemplate = params.template
@@ -70,6 +71,8 @@ export default async function TryEditorPage({
           mode="guest"
           initialTemplateId={requestedTemplate?.id}
           overrideTemplateId={requestedTemplate?.id}
+          initialStyleOverrides={getMarketStyleOverrides(params.market)}
+          overrideStyleOverrides={getMarketStyleOverrides(params.market)}
         />
       </main>
     </div>

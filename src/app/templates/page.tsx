@@ -7,29 +7,31 @@ import { Button } from "@/components/ui/button";
 import { auth, type AuthSession } from "@/lib/auth";
 import { listTemplates } from "@/lib/cv/templates";
 import { getMasterCvSnapshot } from "@/lib/mcp/queries";
+import { getApplicationMarket } from "@/lib/cv/markets";
 
 export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
-  title: "18 Free ATS Resume Templates — International, Academic & Modern",
+  title: "Professional CV Templates — Bangladesh, USA, Canada, Ireland & Australia",
   description:
-    "Preview 18 recruiter-tested ATS resume and academic CV templates with complete one-page career examples. Compare layouts side-by-side and export exact PDFs without signing up.",
+    "Compare 24 original CV templates for Bangladesh, USA, Canada, Ireland, Australia and remote jobs. See complete one-page examples and try the editor for free.",
   openGraph: {
-    title: "18 Free ATS Resume Templates | EasyCV",
+    title: "24 Professional Resume Templates | EasyCV",
     description:
-      "Compare single-column US/UK ATS resumes, Academic CVs, Two-Column Mix, and European Sidebar templates live with real career examples.",
+      "Find your format for Bangladesh and international applications. Compare full-page CV examples and regional paper sizes.",
     url: "/templates",
   },
 };
 
-export default async function PublicTemplatesPage() {
+export default async function PublicTemplatesPage({ searchParams }: { searchParams: Promise<{ market?: string }> }) {
+  const market = getApplicationMarket((await searchParams).market);
   const templates = listTemplates();
   const collectionJsonLd = {
     "@context": "https://schema.org",
     "@type": "CollectionPage",
     name: "EasyCV ATS Resume & Academic CV Templates",
     description:
-      "18 international ATS-friendly resume and CV templates curated for North America, Europe, UK, APAC, and academia.",
+      "24 professional CV templates for Bangladesh, USA, Canada, Ireland, Australia, remote work and academic applications.",
     mainEntity: {
       "@type": "ItemList",
       numberOfItems: templates.length,
@@ -138,6 +140,7 @@ export default async function PublicTemplatesPage() {
         <TemplateGalleryClient
           isAuthenticated={Boolean(session)}
           hasMasterCv={hasMasterCv}
+          initialMarketId={market?.id}
         />
       </main>
     </div>

@@ -955,7 +955,48 @@ const STUDENT_GRAD_DOC: CvDocument = {
   ],
 };
 
+const BANGLADESH_DOC: CvDocument = {
+  schemaVersion: CV_SCHEMA_VERSION,
+  basics: {
+    fullName: "Ayesha Karim", headline: "Software Engineer · Web Platforms",
+    email: "ayesha.karim@example.com", phone: "+880 1712 345678", location: "Dhaka, Bangladesh",
+    links: [{ label: "GitHub", url: "https://github.com/ayesha-example" }, { label: "Portfolio", url: "https://ayesha.example.com" }],
+  },
+  sections: [
+    { id: "bd-summary", type: "summary", title: "Professional Profile", entries: [{ id: "bd-summary-1", content: "Software engineer with four years of experience building accessible web applications and reliable APIs. Collaborates with distributed product teams across Bangladesh, Europe and North America, turning complex workflows into useful, maintainable software." }] },
+    { id: "bd-experience", type: "experience", title: "Experience", entries: [
+      { id: "bd-exp-1", company: "Riverbank Digital", role: "Software Engineer", location: "Dhaka · Remote team", startDate: "2023-02", isCurrent: true, bullets: ["Delivered a TypeScript operations portal used by 120 service teams, reducing manual reporting time by 35%.", "Improved application load time from 3.2s to 1.4s through query optimisation, caching and accessible component design.", "Coordinated releases with designers and engineers in three time zones using written specifications and asynchronous reviews."] },
+      { id: "bd-exp-2", company: "Northstar Commerce", role: "Junior Web Developer", location: "Dhaka, Bangladesh", startDate: "2021-08", endDate: "2023-01", bullets: ["Built checkout and order-tracking features serving 18,000 monthly customers with React and PostgreSQL.", "Added regression coverage to payment flows and resolved customer-reported issues with the support team."] },
+    ] },
+    { id: "bd-projects", type: "projects", title: "Selected Projects", entries: [
+      { id: "bd-project-1", name: "OpenDesk — Distributed Team Planner", role: "Creator", url: "https://opendesk.example.com", technologies: ["Next.js", "TypeScript", "PostgreSQL"], bullets: ["Built a time-zone-aware scheduling workspace with keyboard navigation and reusable calendar components.", "Published setup guides and issue templates to support contributions from a distributed community."] },
+      { id: "bd-project-2", name: "Community Learning Library", role: "Volunteer developer", technologies: ["React", "Node.js"], bullets: ["Created a searchable catalogue of 600 learning resources with mobile-friendly filtering and bilingual content fields."] },
+    ] },
+    { id: "bd-skills", type: "skills", title: "Technical Skills", entries: [
+      { id: "bd-skill-1", category: "Development", skills: ["TypeScript", "JavaScript", "React", "Next.js", "Node.js"] },
+      { id: "bd-skill-2", category: "Data & APIs", skills: ["PostgreSQL", "REST APIs", "Redis", "Schema design"] },
+      { id: "bd-skill-3", category: "Delivery", skills: ["Git", "Docker", "CI/CD", "Playwright", "Vitest"] },
+      { id: "bd-skill-4", category: "Collaboration", skills: ["Written specifications", "Code review", "Accessible UI", "Async teamwork"] },
+    ] },
+    { id: "bd-education", type: "education", title: "Education", entries: [
+      { id: "bd-edu-1", institution: "University of Dhaka", degree: "B.Sc. in Computer Science & Engineering", startDate: "2017-01", endDate: "2021-06", gpa: "3.72 / 4.00", bullets: ["Capstone: an accessible community services directory with structured search and offline-friendly pages."] },
+    ] },
+    { id: "bd-certifications", type: "certifications", title: "Professional Development", entries: [
+      { id: "bd-cert-1", name: "AWS Certified Cloud Practitioner", issuer: "Amazon Web Services", issueDate: "2025-04" },
+      { id: "bd-cert-2", name: "Web Accessibility Foundations", issuer: "W3C / edX", issueDate: "2024-09" },
+    ] },
+    { id: "bd-awards", type: "awards", title: "Recognition", entries: [
+      { id: "bd-award-1", title: "Engineering Quality Award", issuer: "Riverbank Digital", date: "2025", summary: "Recognised for improving release reliability and mentoring two junior engineers." },
+    ] },
+    { id: "bd-languages", type: "languages", title: "Languages", entries: [
+      { id: "bd-lang-1", language: "Bangla", proficiency: "native" },
+      { id: "bd-lang-2", language: "English", proficiency: "professional" },
+    ] },
+  ],
+};
+
 export const SAMPLE_PROFILES: readonly SampleCvProfile[] = [
+  { id: "bangladesh", label: "Bangladesh Professional", shortLabel: "Bangladesh", tagline: "Dhaka-based engineer with local and distributed-team experience", document: BANGLADESH_DOC },
   {
     id: "engineering-ai",
     label: "Software & AI Engineer",
@@ -1237,15 +1278,7 @@ export function createGuidedStarterDocument(
         userHints?.headline?.trim() || headlineByField[answers.field],
       email: userHints?.email?.trim() || "you@example.com",
       phone: "",
-      location:
-        userHints?.location?.trim() ||
-        (answers.country === "us-ca"
-          ? "City, State"
-          : answers.country === "uk-ie"
-            ? "London, UK"
-            : answers.country === "eu-dach"
-              ? "City, Country"
-              : "City, Country"),
+      location: userHints?.location?.trim() || "",
       links: [],
     },
     sections: sectionTypes.map((type) => buildStarterSection(type, answers)),

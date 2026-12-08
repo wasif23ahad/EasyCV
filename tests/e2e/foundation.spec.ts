@@ -6,7 +6,7 @@ test.describe("Milestone 1 foundation", () => {
   }) => {
     await page.goto("/");
     await expect(
-      page.getByRole("heading", { name: /ATS-ready resume/i }),
+      page.getByRole("heading", { name: /Your next chapter/i }),
     ).toBeVisible();
     await expect(page.getByTestId("landing-hero-preview")).toBeVisible();
     await expect(

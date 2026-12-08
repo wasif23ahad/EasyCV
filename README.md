@@ -10,7 +10,11 @@ your account, and echoes the CV text into the chat.
 
 ## Status
 
-In development. Nothing here is usable yet. Progress is tracked in [`docs/plan.md`](docs/plan.md).
+The v1 builder, MCP server, import, cover letters and job tracker are implemented.
+The template collection includes 24 original layouts, with dedicated starting points for
+Bangladesh, USA, Canada, Ireland, Australia and remote applications. Progress and verification
+are tracked in [`docs/plan.md`](docs/plan.md); regional guidance is in
+[`docs/regional-formats.md`](docs/regional-formats.md).
 
 ## Stack
 

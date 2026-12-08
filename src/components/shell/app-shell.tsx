@@ -17,6 +17,7 @@ import {
   KeyRound,
   Mail,
   PanelLeft,
+  LayoutGrid,
 } from "lucide-react";
 import { SignOutButton } from "@/components/auth/sign-out-button";
 import { EasyCvBrandMark } from "@/components/shell/brand-mark";
@@ -86,6 +87,7 @@ const PRIMARY_NAV_ITEMS = [
 ] as const;
 
 const TOOL_NAV_ITEMS = [
+  { href: "/templates", label: "Templates", icon: LayoutGrid },
   { href: "/import", label: "Import", icon: FileUp },
   { href: "/settings/mcp", label: "MCP & Tokens", icon: KeyRound },
 ] as const;

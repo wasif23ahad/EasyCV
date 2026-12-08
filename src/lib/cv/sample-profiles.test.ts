@@ -7,8 +7,8 @@ import {
 } from "./sample-profiles";
 
 describe("sample CV profiles and guided starter builder", () => {
-  it("validates all 5 clean-room sample profiles against cvDocumentSchema", () => {
-    expect(SAMPLE_PROFILES).toHaveLength(5);
+  it("validates all 6 original sample profiles against cvDocumentSchema", () => {
+    expect(SAMPLE_PROFILES).toHaveLength(6);
     for (const profile of SAMPLE_PROFILES) {
       const parsed = cvDocumentSchema.safeParse(profile.document);
       expect(parsed.success, `Profile ${profile.id} failed Zod validation`).toBe(

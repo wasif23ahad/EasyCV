@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 
 test.describe("Public Pre-Sign-In Template Gallery & Post-Signup Guided Profile Onboarding", () => {
-  test("visitors can preview all 18 live populated templates before sign-in, without Guided Setup in menu bars", async ({
+  test("visitors can preview all 24 live populated templates before sign-in, without Guided Setup in menu bars", async ({
     page,
   }) => {
     await page.goto("/");
@@ -16,9 +16,9 @@ test.describe("Public Pre-Sign-In Template Gallery & Post-Signup Guided Profile 
     ).toHaveCount(0);
 
     const cards = page.getByTestId("template-gallery-card");
-    await expect(cards).toHaveCount(18);
+    await expect(cards).toHaveCount(24);
     // Live populated sample CV text renders directly inside the gallery cards
-    await expect(cards.first()).toContainText("Nadia Rahman");
+    await expect(cards.first()).toContainText("Ayesha Karim");
 
     // Switch live sample CV persona to Academic CV
     await page.locator('[data-sample-persona="research-academia"]').click();
@@ -96,7 +96,7 @@ test.describe("Public Pre-Sign-In Template Gallery & Post-Signup Guided Profile 
     await page.getByRole("button", { name: "Continue" }).click();
 
     // Step 2: United States & Canada (US Letter + No Photo)
-    await page.locator('[data-onboarding-country="us-ca"]').click();
+    await page.locator('[data-onboarding-country="us"]').click();
     await page.getByRole("button", { name: "Continue" }).click();
 
     // Step 3: Strict ATS single-column preference
@@ -119,12 +119,12 @@ test.describe("Public Pre-Sign-In Template Gallery & Post-Signup Guided Profile 
     await expect(suggested).toContainText("Dr. Henrik Lindholm");
 
     // Non-binding freedom: expand all other 15 templates and confirm user can pick any
-    await page.getByRole("button", { name: /Browse all 18 templates/i }).click();
+    await page.getByRole("button", { name: /Browse all 24 templates/i }).click();
     await expect(
       page
         .getByTestId("onboarding-other-templates")
         .locator("[data-other-template]"),
-    ).toHaveCount(15);
+    ).toHaveCount(21);
 
     // Pick Academic Classic -> saves Master CV directly and opens /master-cv
     await suggested

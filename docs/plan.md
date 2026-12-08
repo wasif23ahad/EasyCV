@@ -17,6 +17,17 @@ tick the checklists, and update the "Status" table after each milestone is pushe
 | 7. Cover letters | done | Pure-TS `src/lib/cv/cover-letter.ts`, shared `<CoverLetterRenderer />` + `renderCoverLetterPdf()` + signed `/render/cover-letter/[renderId]`, `/api/v1/cover-letters*` CRUD & PDF routes, upgraded/expanded MCP tools (`create_cover_letter`, `list_cover_letters`, `get_cover_letter`, `update_cover_letter`, `render_cover_letter_pdf`), `/cover-letters` list & live builder UI reusing `<DesignPanel />`, and golden cover-letter PDF E2E suite |
 | 8. Job tracker | done | Pure-TS `src/lib/jobs/stats.ts` + unit tests, enriched job/document/task DB queries, `/api/v1/jobs`, `/api/v1/jobs/[jobId]`, `/api/v1/jobs/[jobId]/tasks` REST APIs, expanded MCP job tools (`upsert_job`, `list_jobs`, `get_job`, `upsert_job_task`), `/jobs` Kanban drag-and-drop & Table views with stats, linked CV/cover letters, and task checklists, plus Playwright E2E suite |
 | 9. Hardening | done | Reusable HTTP fixed-window rate limits (`src/lib/security/rate-limit.ts` across auth, import, PDF, and account routes), strict self-hosted CSP & security headers (`src/lib/security/headers.ts` + `next.config.ts`), Better Auth email verification & password reset flows (`src/lib/email/mailer.ts`, `/forgot-password`, `/reset-password`, `/verify-email`), account JSON export & confirmed deletion (`/settings/account`, `/api/v1/account/export`, `DELETE /api/v1/account`), hardened production `Dockerfile` with Playwright Chromium + `scripts/migrate.mjs` + `HEALTHCHECK`, `docs/deployment.md`, and unit + Playwright hardening E2E tests |
+| 10. Bangladesh & international application experience | done | Six original regional presets (24 total), modern UI and regional onboarding/guest defaults; 144 sample/template combinations verified. Check 161/161, production build and E2E 33/33 PASS; Docker live visual audit 15/15 with zero errors/overflow. |
+
+## Milestone 10: Bangladesh & international application experience
+
+Requested after completion of v1 milestones 0–9.
+
+- [x] Add original professional presets for Bangladesh, USA, Canada, Ireland, Australia and remote applications.
+- [x] Add country filters, paper-size defaults and practical regional guidance without changing a user's real location.
+- [x] Refresh public UI and workspace styling; connect regional choices to guest editing and onboarding.
+- [x] Show complete one-page fictional samples with balanced columns; preserve full user-authored CV content.
+- [x] Verify desktop/mobile rendering, all sample/template combinations, `npm run check`, build and `npm run test:e2e`; rebuild the running app and push `development`.
 
 ## Context
 

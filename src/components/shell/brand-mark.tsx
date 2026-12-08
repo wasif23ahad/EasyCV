@@ -15,8 +15,8 @@ export function EasyCvBrandMark({ className }: { className?: string }) {
         fill="none"
         xmlns="http://www.w3.org/2000/svg"
       >
-        <rect x="4" y="3" width="12" height="15" rx="2.5" fill="#1E1B3A" />
-        <rect x="8" y="6" width="12" height="15" rx="2.5" fill="#E11D64" />
+        <rect x="4" y="3" width="12" height="15" rx="2.5" fill="#173b45" />
+        <rect x="8" y="6" width="12" height="15" rx="2.5" fill="#16806d" />
         <path
           d="M11 10.5H17M11 13.5H17M11 16.5H14.5"
           stroke="white"

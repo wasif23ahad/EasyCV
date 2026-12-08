@@ -6,9 +6,9 @@ test.describe("Milestone 5 Master CV, three-pane editor, and guest draft", () =>
   }) => {
     await page.goto("/");
     await page
-      .getByRole("link", { name: /Try editor without signing up/i })
+      .getByRole("link", { name: /Build my CV/i })
       .click();
-    await expect(page).toHaveURL(/\/try$/);
+    await expect(page).toHaveURL(/\/try\?template=dhaka-professional$/);
 
     // Three panes are visible: Section nav, Basics form, Live Preview
     await expect(page.getByTestId("section-nav-list")).toBeVisible();
@@ -56,6 +56,7 @@ test.describe("Milestone 5 Master CV, three-pane editor, and guest draft", () =>
     // Design panel: anchored customize rail, template switch, entry layout, and page size
     await page.getByRole("button", { name: "Design" }).click();
     await expect(page.getByTestId("customize-anchor-rail")).toBeVisible();
+    await page.getByRole("button", { name: "Show all 24 templates" }).click();
     await page.locator('[data-template-option="harbor-rail"]').click();
     await page.getByLabel("Page format").click();
     await page.getByRole("option", { name: /US Letter/i }).click();
@@ -153,7 +154,7 @@ test.describe("Milestone 5 Master CV, three-pane editor, and guest draft", () =>
     await page.getByRole("button", { name: "Design" }).click();
     await page.getByRole("button", { name: "Browse templates" }).click();
     await expect(
-      page.getByRole("heading", { name: /Browse Design Templates \(18\)/i }),
+      page.getByRole("heading", { name: /Browse Design Templates \(24\)/i }),
     ).toBeVisible();
   });
 
@@ -210,6 +211,7 @@ test.describe("Milestone 5 Master CV, three-pane editor, and guest draft", () =>
     // 3. Edit Master CV headline + switch template & page size -> persists on Dashboard, reload, PDF, and forked versions
     await page.getByLabel("Headline / Title").fill("Principal Engineer");
     await page.getByRole("button", { name: "Design" }).click();
+    await page.getByRole("button", { name: "Show all 24 templates" }).click();
     await page.locator('[data-template-option="harbor-rail"]').click();
     await page.getByLabel("Page format").click();
     await page.getByRole("option", { name: /US Letter/i }).click();
