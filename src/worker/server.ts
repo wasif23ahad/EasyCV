@@ -48,7 +48,7 @@ const server = createServer(async (req, res) => {
     const job = workerJobSchema.parse(JSON.parse(Buffer.concat(chunks).toString("utf8")));
     if (job.kind === "pdf") {
       const target = new URL(job.url);
-      if (target.origin !== new URL(process.env.WORKER_APP_ORIGIN ?? "http://app:3000").origin || !/^\/render\/(cv|cover-letter)\/[a-zA-Z0-9-]+$/.test(target.pathname)) throw new Error("Invalid target");
+      if (target.origin !== new URL(process.env.WORKER_APP_ORIGIN ?? "http://easycv-web.internal:3000").origin || !/^\/render\/(cv|cover-letter)\/[a-zA-Z0-9-]+$/.test(target.pathname)) throw new Error("Invalid target");
     }
     accepted = true;
     const result = await new Promise<string>((resolve, reject) => {

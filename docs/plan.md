@@ -18,7 +18,7 @@ tick the checklists, and update the "Status" table after each milestone is pushe
 | 8. Job tracker | done | Pure-TS `src/lib/jobs/stats.ts` + unit tests, enriched job/document/task DB queries, `/api/v1/jobs`, `/api/v1/jobs/[jobId]`, `/api/v1/jobs/[jobId]/tasks` REST APIs, expanded MCP job tools (`upsert_job`, `list_jobs`, `get_job`, `upsert_job_task`), `/jobs` Kanban drag-and-drop & Table views with stats, linked CV/cover letters, and task checklists, plus Playwright E2E suite |
 | 9. Hardening | done | Reusable HTTP fixed-window rate limits (`src/lib/security/rate-limit.ts` across auth, import, PDF, and account routes), strict self-hosted CSP & security headers (`src/lib/security/headers.ts` + `next.config.ts`), Better Auth email verification & password reset flows (`src/lib/email/mailer.ts`, `/forgot-password`, `/reset-password`, `/verify-email`), account JSON export & confirmed deletion (`/settings/account`, `/api/v1/account/export`, `DELETE /api/v1/account`), hardened production `Dockerfile` with Playwright Chromium + `scripts/migrate.mjs` + `HEALTHCHECK`, `docs/deployment.md`, and unit + Playwright hardening E2E tests |
 | 10. Bangladesh & international application experience | done | Six original regional presets (24 total), modern UI and regional onboarding/guest defaults; 144 sample/template combinations verified. Check 161/161, production build and E2E 33/33 PASS; Docker live visual audit 15/15 with zero errors/overflow. |
-| 11. Public VPS security and reliability remediation | in progress | Application remediation verified: check 183/183, build PASS, full E2E 42/42. Final image hardening/scans and Docker smoke remain. |
+| 11. Public VPS security and reliability remediation | done | Check 183/183, build and E2E 42/42 PASS; 144 samples preserved; patched private worker/runtime, Trivy scans, 12-view visual/PDF/import and real outage smoke verified. Residual OS advisories and external deployment validation documented. |
 
 ## Milestone 11: Public VPS security and reliability remediation
 
@@ -28,7 +28,7 @@ Approved 2026-12-09 after a read-only audit of `f588e47`. Keep one VPS; no paid 
 - [x] 11.2 Resource limits: streaming 5 MiB JSON / 6 MiB multipart limits; 5 MiB files; bounded rate-limit maps and authenticated MCP/account PDF limits; isolated private document worker (1 active / 8 queued / 2 queued per user, 512 MiB).
 - [x] 11.3 Data integrity: title-only revision-checked rename, atomic MCP revisions/import confirmation/idempotent creation, shared version validation, reliable draft persistence/navigation, job patch/date semantics.
 - [x] 11.4 PDF/security lifecycle: tenant cache ownership, dispatch-time tokens, cancellation/deadlines, 24-hour / 1 GiB retention, deletion fencing, readiness, origin checks, nonce CSP, no-store and redacted errors.
-- [ ] 11.5 Release gates: isolated DB/storage regression fixtures, dependency/container scans, check/build/full E2E and 144 sample previews, Docker smoke/visual verification; commit/push verified steps on development.
+- [x] 11.5 Local release-gate checks run: isolated DB/storage regression fixtures, dependency/container scans, check/build/full E2E and 144 sample previews, Docker smoke/visual verification; commit/push verified steps on development. Public-launch sign-off remains pending residual OS advisory review and external deployment validation; scans are not claimed vulnerability-free.
 
 PostgreSQL backup created before persistence changes at git-ignored `storage/backups/before-milestone11.dump` (custom-format pg_dump).
 

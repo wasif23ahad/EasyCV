@@ -161,4 +161,22 @@ server {
 
 For native development, set the separate worker credential and origins in `.env`, run `npm run worker` in one terminal and `npm run dev` in another. The native worker binds to loopback; Docker gives it an internal network address with no published port. `WORKER_APP_ORIGIN` must match the app's internal render origin exactly. Do not scale app replicas with this in-memory queue.
 
+Docker uses `http://easycv-web.internal:3000` for internal rendering. Keep this alias in sync with the worker origin. The bare hostname `app` triggers Chromium's HTTPS upgrade for the preloaded [`.app` domain](https://www.registry.google/domains/app/) and breaks an HTTP-only internal render connection. Runtime images use supported Node 24 / Debian 13, apply available distro updates and omit unused npm/corepack/yarn tooling. Image scanners can still report distribution advisories without an available fix; retain raw severities and deployment review separately from application dependency results.
+
 E2E runs create/migrate an isolated database ending in `_test` and use `storage/e2e`; `EASYCV_TEST_DATABASE_URL` can override the connection. Production data is excluded. Release verification includes `npm run check`, production build, complete E2E, npm audit and scans of both built images. Base-image advisories, VPS firewall/TLS and external penetration testing require deployment review; passing application tests alone does not certify a public launch.
+
+
+## 8. Local verification — 2026-12-09
+
+Check PASS (52 files / 183 tests); production build PASS; complete E2E PASS (42/42, zero skipped), including all 144 sample/template checks; final Docker images build PASS; visual smoke 12/12 with zero browser errors/overflow; Docker PDF 200/import 201; real worker and PostgreSQL outages: readiness 503, liveness 200, recovered readiness 200; npm audit zero vulnerabilities.
+
+Both final image archives were scanned with Trivy. Counts below are raw OS package entries, not demonstrated application exploits; no high/critical fix is listed by the scanner for these remaining entries.
+
+| Image | Critical | High | Medium | Low | Node package findings |
+|---|---:|---:|---:|---:|---:|
+| app-final | 0 | 46 | 53 | 66 | 0 |
+| worker-final | 1 | 85 | 184 | 144 | 0 |
+
+Raw JSON reports are in ignored `storage/scans/reports/`. Keep these advisories under deployment review, re-scan current images before launch, and apply future vendor fixes. Application tests passing does not close VPS firewall/TLS, email-delivery or external penetration-test validation. No public production release was performed.
+
+The worker still includes scanner-rated critical **CVE-2026-6653** in libxml2. [Debian classifies it as a minor issue and lists the current Trixie package as vulnerable](https://security-tracker.debian.org/tracker/CVE-2026-6653); no stable-distribution fix was available in this scan. This is not claimed fixed, and exploitability through EasyCV was not demonstrated. Keep public-launch sign-off pending review of this and the other OS advisories.

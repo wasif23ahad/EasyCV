@@ -46,11 +46,14 @@ services:
       MCP_RATE_LIMIT_MAX: ${MCP_RATE_LIMIT_MAX:-120}
       DOCUMENT_WORKER_URL: http://document-worker:3200
       WORKER_AUTH_SECRET: ${WORKER_AUTH_SECRET:?Set a separate random WORKER_AUTH_SECRET}
-      INTERNAL_APP_URL: http://app:3000
+      INTERNAL_APP_URL: http://easycv-web.internal:3000
     volumes:
       - easycv_storage:/app/storage
     shm_size: "256mb"
-    networks: [backend, documents]
+    networks:
+      backend:
+      documents:
+        aliases: [easycv-web.internal]
 
   document-worker:
     build:
@@ -68,7 +71,7 @@ services:
       - /tmp:size=128m,mode=1777
     environment:
       WORKER_AUTH_SECRET: ${WORKER_AUTH_SECRET:?Set a separate random WORKER_AUTH_SECRET}
-      WORKER_APP_ORIGIN: http://app:3000
+      WORKER_APP_ORIGIN: http://easycv-web.internal:3000
     networks: [documents]
 
 networks:

@@ -11,7 +11,7 @@ async function main() {
     result = await parseResumeFile({ ...job, bytes: job.bytes ? new Uint8Array(Buffer.from(job.bytes, "base64")) : undefined });
   } else {
     const target = new URL(job.url);
-    const allowed = new URL(process.env.WORKER_APP_ORIGIN ?? "http://app:3000").origin;
+    const allowed = new URL(process.env.WORKER_APP_ORIGIN ?? "http://easycv-web.internal:3000").origin;
     if (target.origin !== allowed || !/^\/render\/(cv|cover-letter)\/[a-zA-Z0-9-]+$/.test(target.pathname)) throw new Error("Invalid render target");
     const browser = await chromium.launch({ headless: true, args: ["--no-sandbox", "--disable-setuid-sandbox", "--font-render-hinting=none", "--disable-dev-shm-usage"] });
     try {
