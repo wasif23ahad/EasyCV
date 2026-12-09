@@ -532,13 +532,14 @@ export const MCP_TOOLS: readonly McpToolDefinition[] = [
       });
 
       const savedDocument = parseStoredDocument(inserted.document, `CV version ${inserted.id}`);
+      const savedWarnings = inserted.validationWarnings ?? [];
       const markdown = renderCvToMarkdown(savedDocument);
       const plainText = renderCvToPlainText(savedDocument);
       return {
         text: [
-          `Saved tailored CV version "${args.title}" (id: ${inserted.id}).`,
-          validation.warnings.length > 0
-            ? `Saved with ${validation.warnings.length} policy warning(s) — the user can review them in EasyCV.`
+          `${inserted.created ? "Saved" : "Returned existing"} tailored CV version "${inserted.title}" (id: ${inserted.id}).`,
+          savedWarnings.length > 0
+            ? `Saved with ${savedWarnings.length} policy warning(s) — the user can review them in EasyCV.`
             : "No policy warnings.",
           `Open in EasyCV: ${ctx.appUrl}/versions/${inserted.id}`,
           "",
@@ -550,8 +551,8 @@ export const MCP_TOOLS: readonly McpToolDefinition[] = [
           versionId: inserted.id,
           title: inserted.title,
           created: inserted.created,
-          policyVersion: validation.policyVersion,
-          validation: { errors: validation.errors, warnings: validation.warnings },
+          policyVersion: inserted.policyVersion,
+          validation: { errors: [], warnings: savedWarnings },
           score: insertScore(inserted.scoreSnapshot),
           markdown,
           plainText,
@@ -789,7 +790,7 @@ export const MCP_TOOLS: readonly McpToolDefinition[] = [
       const plainText = renderCoverLetterToPlainText(savedContent);
       return {
         text: [
-          `Saved cover letter "${args.title}" (id: ${row.id}).`,
+          `Saved cover letter "${row.title}" (id: ${row.id}).`,
           `Open in EasyCV: ${ctx.appUrl}/cover-letters/${row.id}`,
           "",
           markdown,
@@ -1056,7 +1057,7 @@ export const MCP_TOOLS: readonly McpToolDefinition[] = [
         const updated = await queries.updateJobRow(ctx.userId, args.jobId, {
           company: args.company,
           role: args.role,
-          status,
+          ...(args.status !== undefined ? { status: args.status } : {}),
           ...(args.location !== undefined ? { location: args.location } : {}),
           ...(args.url !== undefined ? { url: args.url } : {}),
           ...(args.salaryRange !== undefined ? { salaryRange: args.salaryRange } : {}),
@@ -1064,6 +1065,7 @@ export const MCP_TOOLS: readonly McpToolDefinition[] = [
           ...(args.notes !== undefined ? { notes: args.notes } : {}),
         });
         jobId = updated.id;
+        status = isJobStatus(updated.status) ? updated.status : status;
         created = false;
       } else {
         const inserted = await queries.insertJobRow({

@@ -2,22 +2,12 @@ import { withRequestLimits } from "@/lib/security/request";
 import { NextResponse } from "next/server";
 import { sql } from "drizzle-orm";
 import { db } from "@/lib/db";
+import { checkReadiness } from "@/lib/security/readiness";
+import { documentWorkerReady } from "@/lib/worker/client";
 
 async function GETHandler(): Promise<NextResponse> {
-  let database: "connected" | "unavailable" = "unavailable";
-
-  try {
-    await db.execute(sql`SELECT 1`);
-    database = "connected";
-  } catch {
-    database = "unavailable";
-  }
-
-  return NextResponse.json({
-    status: "ok",
-    app: "easycv",
-    database,
-  });
+  const readiness = await checkReadiness(() => db.execute(sql`SELECT 1`), documentWorkerReady);
+  return NextResponse.json({ ...readiness, app: "easycv" }, { status: readiness.status === "ok" ? 200 : 503 });
 }
 
 export const GET = withRequestLimits(GETHandler);

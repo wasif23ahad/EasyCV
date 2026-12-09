@@ -73,6 +73,25 @@ This file is the live handoff log shared across all coding agents (**ZAI / ZCode
 
 ## Session Log (Newest First)
 
+### 2026-12-09 — Codex: application remediation gates passed
+
+- **Completed:** 11.4 tenant cache/lifecycle, deletion fencing, readiness and HTTP hardening verified. Browser-back guard must register before Next's listener; targeted regression and full production suite now pass. Omitted MCP job status is omitted from the DB patch, and idempotent responses use persisted metadata.
+- **Checks:** npm run check PASS 52 files/183 tests; production build PASS; full E2E PASS 42/42, zero skipped, including 144 sample/template checks, stale-card payload, both editors' failed navigation, actual worker timeout/recovery, identical tenant exports and deletion race. Docker app/worker builds PASS. Initial Trivy scans completed; available distro updates applied and unused global package managers removed from runtime images. Final image scan/runtime smoke still pending; Docker Scout required login and was replaced with archive-only Trivy.
+- **Uncommitted:** 11.4 checkpoint being committed/pushed; no user CV schema migration. Next: evaluate supported Debian 13 Node 24 base for remaining old-distro advisories; scan final images; restart loopback/private Docker services; visual/API smoke; finish 11.5 and push. Do not claim external VPS release validation.
+
+### 2026-12-09 — Codex: final validation and image-scan remediation
+
+- **Status:** Implementation complete; release gates still running. Check PASS 52 files/183 tests, including real worker timeout/process recovery and dispatch-time token signing. E2E 41/42: browser-back listener order identified and fixed via an early root layout guard; targeted source regression PASS. Full production rebuild and matching Docker rebuild now running with that guard and canonical MCP result/omitted status refinements.
+- **Image scans:** Docker Scout required login, so used official Trivy against exported secret-free image archives (no Docker socket shared). Initial app scan identified outdated Debian packages and npm CLI-bundled tar/glob tooling; runtime Docker stage now applies available apt upgrades and removes unused npm/corepack/yarn. Worker scan is running. Re-scan updated final images before reporting results. CVE-2023-45853 source-package critical is documented by Debian as affecting contrib/minizip, which is not built into the bookworm zlib binary; retain raw scanner counts and this reachability disposition separately (https://security-tracker.debian.org/tracker/CVE-2023-45853). Do not claim zero container CVEs.
+- **Next:** Finish full E2E, final image scans and local Docker rebuild/restart (avoid PostgreSQL restart during E2E), health/worker limits/visual smoke; update plan and commit/push. VPS/external deployment validation remains separate. No release/main merge.
+
+### 2026-12-09 — Codex: PDF and HTTP hardening implemented
+
+- **HEAD:** 7a9031f pushed integrity checkpoint.
+- **Implemented, uncommitted:** Tenant-scoped renderer v2 cache keys, legacy cache invalidation, 24-hour/1-GiB cleanup at startup/daily and disk enforcement on publication; shared user-row locks fence deletion against late worker publication; ready/health 503 plus separate liveness; origin checks, nonce CSP/dynamic HTML, no-store and redacted errors. Streaming backpressure now keeps route authentication ahead of body buffering. Render base URL prefers configured internal origin after middleware normalization. Worker hard deadlines terminate process trees; PDF inspection moved inside worker.
+- **Checks:** Check PASS 50 files/181 tests before the latest runtime-deadline/signing regressions; those checks running now. Initial lifecycle E2E 38/40: two worker host mismatches fixed. Next run 39/40: new browser-back assertion ran against the earlier build without the new guard; final rebuild pending. Tenant ownership/deletion race and nonce/origin/oversize tests passed. Both Docker images built successfully, but subsequent guard/streaming changes require rebuild before launch smoke. No user CV schema/data migrations.
+- **Next:** Finish final build/check/E2E, rebuild/run local Docker with loopback/private worker, scan application/container dependencies and record base-image findings; visual smoke; commit/push verified 11.4/11.5. All secrets/backups remain ignored.
+
 ### 2026-12-09 — Codex: integrity checkpoint verified
 
 - **Completed:** 11.3 concurrency, policy/scoring parity, provenance preservation, idempotency, draft-save/navigation and job/date fixes. Concurrent initial creation and edits return 409; stale rename/import leave newer content intact; policy errors return 422 through REST and MCP. Guest storage failures retain the live draft and block navigation.

@@ -64,7 +64,7 @@ async function POSTHandler(
   if (!parsed.success) {
     return Response.json(
       { error: "invalid_input", issues: parsed.error.issues },
-      { status: 400 },
+      { status: 422 },
     );
   }
 
@@ -113,7 +113,7 @@ async function PATCHHandler(
   if (!parsed.success) {
     return Response.json(
       { error: "invalid_input", issues: parsed.error.issues },
-      { status: 400 },
+      { status: 422 },
     );
   }
 

@@ -12,7 +12,7 @@
     "test:watch": "vitest",
     "check": "npm run typecheck && npm run lint && npm run test",
     "test:e2e": "node scripts/build-worker.mjs && node scripts/prepare-test-db.mjs && playwright test",
-    "worker": "node scripts/build-worker.mjs && node .worker/server.mjs",
+    "worker": "node scripts/build-worker.mjs && node --env-file=.env .worker/server.mjs",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "drizzle-kit migrate"
   },

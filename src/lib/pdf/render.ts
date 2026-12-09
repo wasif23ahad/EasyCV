@@ -1,4 +1,6 @@
 import { randomUUID } from "node:crypto";
+import path from "node:path";
+import { eq } from "drizzle-orm";
 import { checkHttpRateLimit } from "@/lib/security/rate-limit";
 import { ServiceError } from "@/lib/security/request";
 import { executeWorkerJob, getDocumentQueue } from "@/lib/worker/client";
@@ -17,7 +19,7 @@ import {
   resolveTemplateStyle,
 } from "@/lib/cv/templates";
 import { db } from "@/lib/db";
-import { pdfRender } from "@/lib/db/schema";
+import { pdfRender, user } from "@/lib/db/schema";
 import { getServerEnv } from "@/lib/env";
 import {
   PDF_RENDERER_VERSION,
@@ -31,8 +33,10 @@ import {
   saveEphemeralCoverLetterJob,
   saveEphemeralRenderJob,
   writeCachedPdf,
+  deleteCachedPdfByKey,
+  prunePdfStorage,
 } from "./cache";
-import { inspectPdf } from "./inspect";
+
 
 import { signRenderToken } from "./token";
 
@@ -66,30 +70,30 @@ function checkPdfLimit(userId?: string) {
 }
 
 async function recordPdfRenderInDb(params: {
-  userId?: string;
-  documentType?: "cv" | "cover_letter";
-  sourceId?: string;
-  cacheKey: string;
-  storagePath: string;
-  pageCount: number;
+  userId?: string; documentType?: "cv" | "cover_letter"; sourceId?: string;
+  cacheKey: string; storagePath: string; pageCount: number;
+  storageDir?: string; publish?: () => void;
 }): Promise<void> {
-  if (!params.userId) return;
-  try {
-    await db
-      .insert(pdfRender)
-      .values({
-        userId: params.userId,
-        documentType: params.documentType ?? "cv",
-        sourceId: params.sourceId,
-        cacheKey: params.cacheKey,
-        storagePath: params.storagePath,
-        pageCount: params.pageCount,
-        rendererVersion: PDF_RENDERER_VERSION,
-      })
-      .onConflictDoNothing();
-  } catch {
-    // Database persistence is best-effort when running local headless checks without Postgres
-  }
+  if (!params.userId) { params.publish?.(); return; }
+  // Publication and account deletion take the same user-row lock. A late worker
+  // result cannot recreate files after deletion has committed.
+  await db.transaction(async (tx) => {
+    const [owner] = await tx.select({ id: user.id }).from(user).where(eq(user.id, params.userId!)).for("update");
+    if (!owner) throw new ServiceError(404, "account_deleted", "This account is no longer available.");
+    try {
+      params.publish?.();
+      await tx.insert(pdfRender).values({
+        userId: params.userId!, documentType: params.documentType ?? "cv", sourceId: params.sourceId,
+        cacheKey: params.cacheKey, storagePath: params.storagePath, pageCount: params.pageCount, rendererVersion: PDF_RENDERER_VERSION,
+      }).onConflictDoUpdate({ target: pdfRender.cacheKey, set: { storagePath: params.storagePath, pageCount: params.pageCount, rendererVersion: PDF_RENDERER_VERSION, createdAt: new Date() } });
+    } catch (error) {
+      if (params.publish) deleteCachedPdfByKey(params.cacheKey, params.storageDir);
+      throw error;
+    }
+  }).catch((error: unknown) => {
+    if (params.publish) deleteCachedPdfByKey(params.cacheKey, params.storageDir);
+    throw error;
+  });
 }
 
 function isLoopbackHost(hostname: string): boolean {
@@ -108,6 +112,11 @@ export function resolveInternalRenderBaseUrl(requestUrl?: string): string {
   if (override) {
     return override.replace(/\/+$/, "");
   }
+
+  // Next middleware may normalize the request host. Prefer the configured
+  // loopback origin so the private worker always sees its allowlisted host.
+  const configured = new URL(getServerEnv().BETTER_AUTH_URL);
+  if (isLoopbackHost(configured.hostname)) return configured.origin;
 
   if (requestUrl) {
     try {
@@ -152,6 +161,7 @@ export async function renderPdf(
     templateId: preset.id,
     style,
     rendererVersion: PDF_RENDERER_VERSION,
+    userId: input.userId,
   });
 
   if (!input.bypassCache) {
@@ -197,29 +207,21 @@ export async function renderPdf(
   const targetUrl = `${baseUrl}/render/cv/${encodeURIComponent(renderId)}?token=${encodeURIComponent(token)}`;
 
   try {
-    const result = await executeWorkerJob({ kind: "pdf", url: targetUrl, pageSize: style.pageSize }, input.signal) as { pdf: string };
+    const result = await executeWorkerJob({ kind: "pdf", url: targetUrl, pageSize: style.pageSize }, input.signal) as { pdf: string; pageCount: number };
     const pdfBytes = new Uint8Array(Buffer.from(result.pdf, "base64"));
 
-    const inspection = inspectPdf(pdfBytes);
-    const pageCount = Math.max(1, inspection.pageCount);
-    const storagePath = writeCachedPdf(
-      cacheKey,
-      pdfBytes,
-      {
-        pageCount,
-        rendererVersion: PDF_RENDERER_VERSION,
-        createdAt: new Date().toISOString(),
-      },
-      storageDir,
-    );
-
+    const pageCount = Math.max(1, result.pageCount);
+    const storagePath = path.join(storageDir, "pdfs", `${cacheKey}.pdf`);
     await recordPdfRenderInDb({
       userId: input.userId,
       sourceId: input.sourceId,
       cacheKey,
       storagePath,
       pageCount,
+      storageDir,
+      publish: () => { writeCachedPdf(cacheKey, pdfBytes, { pageCount, rendererVersion: PDF_RENDERER_VERSION, createdAt: new Date().toISOString() }, storageDir); },
     });
+    prunePdfStorage({ storageDir });
 
     return {
       pdfBytes,
@@ -265,6 +267,7 @@ export async function renderCoverLetterPdf(
     templateId: preset.id,
     style,
     rendererVersion: PDF_RENDERER_VERSION,
+    userId: input.userId,
   });
 
   if (!input.bypassCache) {
@@ -311,22 +314,11 @@ export async function renderCoverLetterPdf(
   const targetUrl = `${baseUrl}/render/cover-letter/${encodeURIComponent(renderId)}?token=${encodeURIComponent(token)}`;
 
   try {
-    const result = await executeWorkerJob({ kind: "pdf", url: targetUrl, pageSize: style.pageSize }, input.signal) as { pdf: string };
+    const result = await executeWorkerJob({ kind: "pdf", url: targetUrl, pageSize: style.pageSize }, input.signal) as { pdf: string; pageCount: number };
     const pdfBytes = new Uint8Array(Buffer.from(result.pdf, "base64"));
 
-    const inspection = inspectPdf(pdfBytes);
-    const pageCount = Math.max(1, inspection.pageCount);
-    const storagePath = writeCachedPdf(
-      cacheKey,
-      pdfBytes,
-      {
-        pageCount,
-        rendererVersion: PDF_RENDERER_VERSION,
-        createdAt: new Date().toISOString(),
-      },
-      storageDir,
-    );
-
+    const pageCount = Math.max(1, result.pageCount);
+    const storagePath = path.join(storageDir, "pdfs", `${cacheKey}.pdf`);
     await recordPdfRenderInDb({
       userId: input.userId,
       documentType: "cover_letter",
@@ -334,7 +326,10 @@ export async function renderCoverLetterPdf(
       cacheKey,
       storagePath,
       pageCount,
+      storageDir,
+      publish: () => { writeCachedPdf(cacheKey, pdfBytes, { pageCount, rendererVersion: PDF_RENDERER_VERSION, createdAt: new Date().toISOString() }, storageDir); },
     });
+    prunePdfStorage({ storageDir });
 
     return {
       pdfBytes,

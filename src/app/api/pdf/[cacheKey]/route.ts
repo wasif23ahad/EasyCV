@@ -1,6 +1,6 @@
 import { withRequestLimits } from "@/lib/security/request";
 import { headers } from "next/headers";
-import { existsSync, readFileSync } from "node:fs";
+import { readCachedPdf, PDF_RENDERER_VERSION } from "@/lib/pdf/cache";
 import { auth } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { pdfRender } from "@/lib/db/schema";
@@ -33,17 +33,16 @@ async function GETHandler(
     )
     .limit(1);
 
-  if (!row) {
+  if (!row || row.rendererVersion !== PDF_RENDERER_VERSION) {
     return Response.json({ error: "not_found" }, { status: 404 });
   }
 
-  const storagePath = row.storagePath;
-  if (!existsSync(storagePath)) {
+  const cached = readCachedPdf(cacheKey);
+  if (!cached) {
     return Response.json({ error: "expired" }, { status: 404 });
   }
 
-  const bytes = readFileSync(storagePath);
-  return new Response(new Uint8Array(bytes), {
+  return new Response(Buffer.from(cached.pdfBytes), {
     status: 200,
     headers: {
       "Content-Type": "application/pdf",

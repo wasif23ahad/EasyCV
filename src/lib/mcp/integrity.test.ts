@@ -18,6 +18,6 @@ describe("MCP write integrity", () => {
     mocks.updateJobRow.mockResolvedValue({ id: "job", status: "interviewing" });
     const outcome = await getToolByName("upsert_job")!.handler(context, { jobId: "job", company: "Fixture", role: "Engineer", notes: "Follow up" });
     expect(outcome.structured?.status).toBe("interviewing");
-    expect(mocks.updateJobRow).toHaveBeenCalledWith("fixture", "job", { company: "Fixture", role: "Engineer", status: "interviewing", notes: "Follow up" });
+    expect(mocks.updateJobRow).toHaveBeenCalledWith("fixture", "job", { company: "Fixture", role: "Engineer", notes: "Follow up" });
   });
 });

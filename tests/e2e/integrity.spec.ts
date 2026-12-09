@@ -72,7 +72,9 @@ test("failed editor saves stop automatic retries and keep workspace navigation i
   const userId = await account(page.request);
   try {
     await saveMasterCvDocument({ userId, document: masterDocument(), mode: "replace", expectedRevision: 0 });
-    await page.goto("/master-cv");
+    await page.goto("/dashboard");
+    await page.getByRole("navigation").getByRole("link", { name: "Master CV", exact: true }).click();
+    await expect(page).toHaveURL(/\/master-cv$/);
     let attempts = 0;
     await page.route("**/api/v1/master-cv", async (route) => {
       if (route.request().method() !== "PUT") return route.continue();
@@ -86,5 +88,48 @@ test("failed editor saves stop automatic retries and keep workspace navigation i
     await page.getByRole("link", { name: "Dashboard", exact: true }).click();
     await expect(page).toHaveURL(/\/master-cv$/);
     await expect(page.getByLabel("Full name")).toHaveValue("Unsaved member fixture");
+    await page.evaluate(() => history.back());
+    await expect(page).toHaveURL(/\/master-cv$/);
+    await expect(page.getByLabel("Full name")).toHaveValue("Unsaved member fixture");
+  } finally { await deleteUserAccount(userId); }
+});
+
+test("cover letter save failures preserve the draft and stop navigation", async ({ page }) => {
+  const userId = await account(page.request);
+  try {
+    const created = await page.request.post("/api/v1/cover-letters", { data: { title: "Letter fixture" } });
+    const { coverLetter } = await created.json();
+    await page.goto(`/cover-letters/${coverLetter.id}`);
+    let attempts = 0;
+    await page.route(`**/api/v1/cover-letters/${coverLetter.id}`, async (route) => {
+      if (route.request().method() !== "PUT") return route.continue();
+      attempts++;
+      return route.fulfill({ status: 409, json: { error: "revision_conflict", currentRevision: 2 } });
+    });
+    await page.getByLabel("Cover letter title").fill("Unsaved letter fixture");
+    await expect(page.getByTestId("cover-letter-save-status")).toContainText(/conflict/i);
+    await page.waitForTimeout(1500); expect(attempts).toBe(1);
+    await page.getByRole("link", { name: "Cover Letters", exact: true }).first().click();
+    await expect(page).toHaveURL(new RegExp(`/cover-letters/${coverLetter.id}$`));
+    await expect(page.getByLabel("Cover letter title")).toHaveValue("Unsaved letter fixture");
+  } finally { await deleteUserAccount(userId); }
+});
+
+test("dashboard rename sends only title and revision and refuses a stale card", async ({ page }) => {
+  const userId = await account(page.request);
+  try {
+    await saveMasterCvDocument({ userId, document: masterDocument(), mode: "replace", expectedRevision: 0 });
+    const create = await page.request.post("/api/v1/versions", { data: { title: "Rename fixture", fromMaster: true } });
+    const { version } = await create.json();
+    await page.goto("/dashboard");
+    await updateCvVersionRow(userId, version.id, { title: "Newer title" }, 1);
+    await page.getByRole("button", { name: "Actions for Rename fixture", exact: true }).click();
+    await page.getByRole("menuitem", { name: "Edit title", exact: true }).click();
+    await page.getByRole("dialog").getByLabel("Title", { exact: true }).fill("Stale card title");
+    const sent = page.waitForRequest((request) => request.method() === "PUT" && request.url().endsWith(`/api/v1/versions/${version.id}`));
+    await page.getByRole("button", { name: "Save title", exact: true }).click();
+    expect((await sent).postDataJSON()).toEqual({ title: "Stale card title", expectedRevision: 1 });
+    await expect(page.getByText("This resume changed. Refresh and try renaming again.")).toBeVisible();
+    expect((await getCvVersionRow(userId, version.id))!.title).toBe("Newer title");
   } finally { await deleteUserAccount(userId); }
 });

@@ -12,6 +12,13 @@ test.describe("Milestone 9 hardening: security headers, auth recovery, and accou
     expect(csp).toContain("font-src 'self'");
     expect(csp).toContain("frame-ancestors 'none'");
     expect(csp).toContain("object-src 'none'");
+    const scriptPolicy = csp.split(";").find((part) => part.trim().startsWith("script-src"))!;
+    expect(scriptPolicy).toMatch(/'nonce-[^']+'/);
+    expect(scriptPolicy).not.toContain("unsafe-inline");
+    const nonce = /'nonce-([^']+)'/.exec(scriptPolicy)![1];
+    expect(await homeRes.text()).toContain(`nonce="${nonce}"`);
+    const next = await request.get("/");
+    expect(next.headers()["content-security-policy"]).not.toContain(`'nonce-${nonce}'`);
 
     expect(homeRes.headers()["x-content-type-options"]).toBe("nosniff");
     expect(homeRes.headers()["x-frame-options"]).toBe("DENY");
@@ -25,6 +32,17 @@ test.describe("Milestone 9 hardening: security headers, auth recovery, and accou
       "default-src 'self'",
     );
     expect(healthRes.headers()["x-content-type-options"]).toBe("nosniff");
+  });
+
+  test("browser writes reject cross-origin requests and request caps run before parsing", async ({ request }) => {
+    const crossOrigin = await request.put("/api/v1/master-cv", { headers: { Origin: "https://attacker.invalid" }, data: {} });
+    expect(crossOrigin.status()).toBe(403);
+    const json = await request.post("/api/v1/import", { headers: { "Content-Type": "application/json" }, data: "x".repeat(5 * 1024 * 1024 + 1) });
+    expect(json.status()).toBe(413);
+    const multipart = await request.post("/api/v1/import", { multipart: { file: { name: "fixture.txt", mimeType: "text/plain", buffer: Buffer.alloc(6 * 1024 * 1024 + 1) } } });
+    expect(multipart.status()).toBe(413);
+    expect((await request.get("/api/live")).status()).toBe(200);
+    expect((await request.get("/api/ready")).status()).toBe(200);
   });
 
   test("renders password reset and email verification pages cleanly", async ({

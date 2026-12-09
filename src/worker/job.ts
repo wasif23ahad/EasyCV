@@ -1,6 +1,7 @@
 import { chromium } from "playwright";
 import { parseResumeFile } from "../lib/import";
 import { workerJobSchema } from "../lib/worker/protocol";
+import { inspectPdf } from "../lib/pdf/inspect";
 async function main() {
   const chunks: Buffer[] = [];
   for await (const chunk of process.stdin) chunks.push(Buffer.from(chunk));
@@ -22,7 +23,8 @@ async function main() {
       await page.locator('[data-cv-render-ready="true"]').waitFor({ state: "visible", timeout: 5000 });
       await page.evaluate(async () => { await document.fonts.ready; });
       await page.emulateMedia({ media: "print" });
-      result = { pdf: (await page.pdf({ format: job.pageSize, printBackground: true, preferCSSPageSize: true })).toString("base64") };
+      const pdf = await page.pdf({ format: job.pageSize, printBackground: true, preferCSSPageSize: true });
+      result = { pdf: pdf.toString("base64"), pageCount: Math.max(1, inspectPdf(new Uint8Array(pdf)).pageCount) };
     } finally { await browser.close(); }
   }
   process.stdout.write(`\nEASYCV_RESULT:${JSON.stringify(result)}\n`);

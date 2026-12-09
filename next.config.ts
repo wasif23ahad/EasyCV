@@ -11,7 +11,7 @@ const nextConfig: NextConfig = {
     return [
       {
         source: "/(.*)",
-        headers: buildSecurityHeaders({ isProduction }),
+        headers: buildSecurityHeaders({ isProduction }).filter((header) => header.key !== "Content-Security-Policy"),
       },
     ];
   },

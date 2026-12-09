@@ -175,7 +175,7 @@ async function POSTHandler(request: Request): Promise<Response> {
     if (!parsedBody.success) {
       return Response.json(
         { error: "invalid_input", issues: parsedBody.error.issues },
-        { status: 400 },
+        { status: 422 },
       );
     }
     sourceType = "paste";

@@ -55,13 +55,13 @@ docker compose up -d
 docker compose exec app node scripts/migrate.mjs
 
 # 4. Verify health
-curl -fsS http://127.0.0.1:3000/api/health
+curl -fsS http://127.0.0.1:3000/api/ready
 ```
 
 Expected `/api/health` response (`200 OK`):
 
 ```json
-{"status":"ok","database":"connected","timestamp":"..."}
+{"status":"ok","database":"connected","worker":"available","app":"easycv"}
 ```
 
 On subsequent upgrades:
@@ -130,7 +130,7 @@ server {
 
 ## 5. Security & Hardening Defaults
 
-- **Content Security Policy & Security Headers:** Served on all routes via `next.config.ts` (`default-src 'self'`, `font-src 'self'` using bundled `@fontsource/*` fonts, `frame-ancestors 'none'`, `object-src 'none'`, `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: strict-origin-when-cross-origin`, `Permissions-Policy`, and `Strict-Transport-Security` in production).
+- **Content Security Policy & Security Headers:** Middleware issues a fresh script nonce per request; dynamic HTML and framework scripts use that nonce. Production scripts have no `unsafe-inline` allowance. Styles retain inline styling for the shared CV renderer. Self-hosted fonts, anti-framing/nosniff headers and production HSTS remain enabled. Sensitive responses use `no-store`. Browser API writes reject foreign origins; originless REST and bearer MCP clients remain compatible. Internal errors are redacted.
 - **Rate Limiting:**
   - `POST /api/auth/*`: 30 requests / min / client IP.
   - `GET` / `POST /api/v1/import`: 20 requests / min / user.
@@ -152,5 +152,13 @@ server {
   docker compose exec -T postgres pg_dump -U "${POSTGRES_USER:-easycv}" "${POSTGRES_DB:-easycv}" \
     | gzip > "/backups/easycv-$(date +%F).sql.gz"
   ```
-- **Cached PDFs (`/app/storage`):** Stored in the `easycv_storage` Docker volume. These are content-addressed caches that regenerate automatically from PostgreSQL data if cleared, so PostgreSQL is the sole source of truth.
+- **Cached PDFs (`/app/storage`):** Tenant-scoped derived caches in `easycv_storage`, with a 24-hour retention default and 1 GiB total disk budget. Cleanup runs at startup and daily; publication also enforces the disk budget. Renderer v2 invalidates legacy caches without touching CV documents. Account deletion and cache publication take the same database user-row lock so late worker results cannot leave files behind. Backups are outside cleanup directories. PostgreSQL is the sole source of truth.
 - **Restore check:** Periodically test restoring a backup into a staging database and verify `/api/health` and PDF downloads.
+
+## 7. Readiness and local development
+
+`/api/live` checks only the process. `/api/ready` and the compatible `/api/health` check PostgreSQL and the authenticated worker, returning 503 when either is unavailable. Container health uses readiness. Build images without production credentials; the runtime entry point validates configuration before starting Next.js. Verify real email delivery/password recovery before exposing the deployment.
+
+For native development, set the separate worker credential and origins in `.env`, run `npm run worker` in one terminal and `npm run dev` in another. The native worker binds to loopback; Docker gives it an internal network address with no published port. `WORKER_APP_ORIGIN` must match the app's internal render origin exactly. Do not scale app replicas with this in-memory queue.
+
+E2E runs create/migrate an isolated database ending in `_test` and use `storage/e2e`; `EASYCV_TEST_DATABASE_URL` can override the connection. Production data is excluded. Release verification includes `npm run check`, production build, complete E2E, npm audit and scans of both built images. Base-image advisories, VPS firewall/TLS and external penetration testing require deployment review; passing application tests alone does not certify a public launch.

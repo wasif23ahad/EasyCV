@@ -13,7 +13,16 @@ COPY . .
 ENV NEXT_TELEMETRY_DISABLED=1
 RUN npm run build
 
-FROM base AS runner
+FROM base AS runtime-base
+# Apply available distribution security fixes. Runtime containers execute Node
+# directly, so npm/corepack/yarn (and their bundled install tooling) are removed.
+RUN apt-get update \
+ && apt-get upgrade -y \
+ && apt-get clean \
+ && rm -rf /var/lib/apt/lists/* /usr/local/lib/node_modules/npm /usr/local/lib/node_modules/corepack /opt/yarn-v* \
+ && rm -f /usr/local/bin/npm /usr/local/bin/npx /usr/local/bin/corepack /usr/local/bin/yarn /usr/local/bin/yarnpkg
+
+FROM runtime-base AS runner
 ENV NODE_ENV=production
 ENV NEXT_TELEMETRY_DISABLED=1
 ENV PORT=3000
@@ -46,13 +55,14 @@ USER nextjs
 EXPOSE 3000
 
 HEALTHCHECK --interval=30s --timeout=5s --start-period=25s --retries=3 \
-  CMD node -e "fetch('http://127.0.0.1:3000/api/health').then((r)=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"
+  CMD node -e "fetch('http://127.0.0.1:3000/api/ready').then((r)=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"
 
 ENV EASYCV_STANDALONE=1
 CMD ["node", "scripts/start-production.mjs"]
 
-FROM base AS document-worker
+FROM runtime-base AS document-worker
 ENV NODE_ENV=production
+ENV WORKER_HOST=0.0.0.0
 ENV PLAYWRIGHT_BROWSERS_PATH=/ms-playwright
 RUN --mount=from=deps,source=/app/node_modules,target=/tmp/deps_node_modules \
     NODE_PATH=/tmp/deps_node_modules node /tmp/deps_node_modules/playwright/cli.js install chromium --with-deps \

@@ -739,7 +739,7 @@ export async function extractPdfText(
       pageCount: totalPages,
       warnings,
     };
-  } catch (error) {
+  } catch {
     return {
       text: "",
       nameHint: null,
@@ -747,7 +747,7 @@ export async function extractPdfText(
       warnings: [
         {
           code: "PDF_UNREADABLE",
-          message: `The PDF file could not be read: ${error instanceof Error ? error.message : "unknown error"}.`,
+          message: "The PDF file could not be read within the document limits. Try a text-based PDF or paste the resume text.",
         },
       ],
     };

@@ -1,4 +1,4 @@
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdtempSync, rmSync, mkdirSync, writeFileSync, existsSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
@@ -14,6 +14,8 @@ import {
   readCachedPdf,
   saveEphemeralRenderJob,
   writeCachedPdf,
+  prunePdfStorage,
+  PDF_RETENTION_MS,
 } from "./cache";
 
 const sampleDoc: CvDocument = {
@@ -51,6 +53,24 @@ describe("PDF cache hashing and ephemeral render job storage", () => {
     tempDirs.push(dir);
     return dir;
   }
+
+  it("isolates identical content by tenant and enforces TTL, disk budget and legacy invalidation", () => {
+    const input = { document: sampleDoc, templateId: "classic-clean", style: resolveTemplateStyle("classic-clean") };
+    expect(computePdfCacheKey({ ...input, userId: "one" })).not.toBe(computePdfCacheKey({ ...input, userId: "two" }));
+    const dir = makeTempStorage();
+    const now = Date.now();
+    mkdirSync(path.join(dir, "backups")); writeFileSync(path.join(dir, "backups", "fixture.dump"), "do not remove");
+    const metadata = { pageCount: 1, rendererVersion: PDF_RENDERER_VERSION, createdAt: new Date(now).toISOString() };
+    writeCachedPdf("expired", new Uint8Array(20), { ...metadata, createdAt: new Date(now - PDF_RETENTION_MS).toISOString() }, dir);
+    writeCachedPdf("legacy", new Uint8Array(20), { ...metadata, rendererVersion: "1.0.0" }, dir);
+    writeCachedPdf("old", new Uint8Array(200), { ...metadata, createdAt: new Date(now - 1000).toISOString() }, dir);
+    writeCachedPdf("new", new Uint8Array(20), metadata, dir);
+    const removed = prunePdfStorage({ storageDir: dir, now, budgetBytes: 180 });
+    expect(removed).toEqual(expect.arrayContaining(["expired", "legacy", "old"]));
+    expect(readCachedPdf("new", dir)).not.toBeNull();
+    expect(readCachedPdf("expired", dir)).toBeNull();
+    expect(existsSync(path.join(dir, "backups", "fixture.dump"))).toBe(true);
+  });
 
   afterEach(() => {
     while (tempDirs.length > 0) {
@@ -103,7 +123,7 @@ describe("PDF cache hashing and ephemeral render job storage", () => {
       document: sampleDoc,
       templateId: "classic-clean",
       style: baseStyle,
-      rendererVersion: "2.0.0",
+      rendererVersion: "future-fixture-version",
     });
 
     expect(diffTemplateKey).not.toBe(keyA);
@@ -124,7 +144,7 @@ describe("PDF cache hashing and ephemeral render job storage", () => {
       {
         pageCount: 2,
         rendererVersion: PDF_RENDERER_VERSION,
-        createdAt: "2026-12-06T00:00:00.000Z",
+        createdAt: new Date().toISOString(),
       },
       dir,
     );

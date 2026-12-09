@@ -6,7 +6,7 @@ import { defineConfig, devices } from "@playwright/test";
 const port = Number(process.env.PLAYWRIGHT_PORT ?? 3100);
 const baseURL = process.env.PLAYWRIGHT_BASE_URL ?? `http://127.0.0.1:${port}`;
 const hasProdBuild = existsSync(path.join(__dirname, ".next", "BUILD_ID"));
-const nextSubcommand = hasProdBuild ? "start" : "dev";
+const nextSubcommand = hasProdBuild && process.env.EASYCV_E2E_DEV !== "1" ? "start" : "dev";
 const testDbUrl = new URL(process.env.EASYCV_TEST_DATABASE_URL ?? process.env.DATABASE_URL ?? "postgresql://easycv:easycv@localhost:5432/easycv");
 if (!process.env.EASYCV_TEST_DATABASE_URL) testDbUrl.pathname = "/easycv_test";
 if (!/^[a-zA-Z0-9_]+_test$/.test(testDbUrl.pathname.slice(1))) throw new Error("E2E database must end in _test");

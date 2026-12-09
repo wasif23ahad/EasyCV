@@ -517,6 +517,8 @@ export function CoverLetterBuilder({
               <span className="font-medium text-amber-800">
                 Revision conflict
               </span>
+            ) : saveStatus === "error" ? (
+              <span className="text-destructive">Save error</span>
             ) : (
               `Rev ${revision}`
             )}

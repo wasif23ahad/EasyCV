@@ -333,7 +333,7 @@ export function getMcpHttpHandler(): McpHttpHandler {
 
     globalMcp.easycvMcpHttpHandler = createMcpHandler(factory, {
       onerror: (error) => {
-        console.error("[mcp] handler error:", error.message);
+        console.error("[mcp] handler error:", error.name);
       },
     });
   }

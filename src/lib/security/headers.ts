@@ -5,10 +5,11 @@ export interface SecurityHeaderEntry {
 
 export function buildContentSecurityPolicy(options: {
   isProduction: boolean;
+  nonce?: string;
 }): string {
-  const scriptSrc = options.isProduction
-    ? "'self' 'unsafe-inline'"
-    : "'self' 'unsafe-inline' 'unsafe-eval'";
+  const scriptSrc = options.nonce
+    ? `'self' 'nonce-${options.nonce}'${options.isProduction ? "" : " 'unsafe-eval'"}`
+    : options.isProduction ? "'self'" : "'self' 'unsafe-inline' 'unsafe-eval'";
 
   return [
     "default-src 'self'",

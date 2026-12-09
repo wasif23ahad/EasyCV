@@ -67,7 +67,7 @@ async function PUTHandler(request: Request): Promise<Response> {
   if (!parsed.success) {
     return Response.json(
       { error: "invalid_input", issues: parsed.error.issues },
-      { status: 400 },
+      { status: 422 },
     );
   }
 

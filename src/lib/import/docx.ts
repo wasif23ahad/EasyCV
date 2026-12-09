@@ -52,13 +52,13 @@ export async function extractDocxText(bytes: Uint8Array): Promise<ExtractedDocxT
       warnings.push({ code: "DOCX_NO_TEXT", message: "The document contains no readable text." });
     }
     return { text, warnings };
-  } catch (error) {
+  } catch {
     return {
       text: "",
       warnings: [
         {
           code: "DOCX_UNREADABLE",
-          message: `The .docx file could not be read: ${error instanceof Error ? error.message : "unknown error"}.`,
+          message: "The DOCX file could not be read within the document limits. Try a smaller document or paste the resume text.",
         },
       ],
     };

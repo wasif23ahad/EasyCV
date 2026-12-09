@@ -14,6 +14,8 @@ export function getPool(): Pool {
   if (!globalForDb.easycvPool) {
     globalForDb.easycvPool = new Pool({
       connectionString: getServerEnv().DATABASE_URL,
+      connectionTimeoutMillis: 2000,
+      query_timeout: 2000,
     });
   }
   return globalForDb.easycvPool;

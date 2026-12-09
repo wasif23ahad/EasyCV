@@ -68,6 +68,7 @@ export default async function PublicTemplatesPage({ searchParams }: { searchPara
   return (
     <div className="flex min-h-screen flex-col bg-background">
       <script
+        nonce={(await headers()).get("x-nonce") ?? undefined}
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(collectionJsonLd) }}
       />

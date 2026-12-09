@@ -41,7 +41,7 @@ export async function writeMcpAuditLog(entry: McpAuditEntry): Promise<void> {
   } catch (error) {
     console.error(
       `[mcp-audit] failed to persist audit row for tool ${entry.toolName}:`,
-      error instanceof Error ? error.message : error,
+      error instanceof Error ? error.name : "UnknownError",
     );
   }
 }

@@ -7,6 +7,7 @@ import {
   renameSync,
   rmSync,
   writeFileSync,
+  statSync,
 } from "node:fs";
 import path from "node:path";
 import {
@@ -22,7 +23,9 @@ import {
 import type { TemplateDefaultStyle } from "@/lib/cv/templates";
 import { RENDER_TOKEN_TTL_MS } from "./token";
 
-export const PDF_RENDERER_VERSION = "1.0.0" as const;
+export const PDF_RENDERER_VERSION = "2.0.0" as const;
+export const PDF_RETENTION_MS = 24 * 60 * 60 * 1000;
+export const PDF_DISK_BUDGET_BYTES = 1024 * 1024 * 1024;
 
 export function getDefaultStorageDir(): string {
   return process.env.EASYCV_STORAGE_DIR ?? path.join(process.cwd(), "storage");
@@ -44,6 +47,7 @@ function stableSerialize(value: unknown): string {
 }
 
 export interface PdfCacheKeyInput {
+  userId?: string;
   document: CvDocument;
   templateId: string;
   style: TemplateDefaultStyle;
@@ -52,6 +56,7 @@ export interface PdfCacheKeyInput {
 
 export function computePdfCacheKey(input: PdfCacheKeyInput): string {
   const canonical = stableSerialize({
+    owner: input.userId ?? "anonymous",
     rendererVersion: input.rendererVersion ?? PDF_RENDERER_VERSION,
     templateId: input.templateId,
     style: input.style,
@@ -96,6 +101,7 @@ export function readCachedPdf(
   try {
     const pdfBuf = readFileSync(pdfPath);
     const meta = JSON.parse(readFileSync(metaPath, "utf8")) as CachedPdfMetadata;
+    if (meta.rendererVersion !== PDF_RENDERER_VERSION || !Number.isFinite(Date.parse(meta.createdAt)) || Date.parse(meta.createdAt) + PDF_RETENTION_MS <= Date.now()) return null;
     if (typeof meta.pageCount !== "number" || meta.pageCount < 1) {
       return null;
     }
@@ -239,6 +245,7 @@ export function deleteEphemeralRenderJob(
 }
 
 export interface CoverLetterPdfCacheKeyInput {
+  userId?: string;
   content: CoverLetterContent;
   templateId: string;
   style: TemplateDefaultStyle;
@@ -250,6 +257,7 @@ export function computeCoverLetterPdfCacheKey(
 ): string {
   const canonical = stableSerialize({
     kind: "cover_letter",
+    owner: input.userId ?? "anonymous",
     rendererVersion: input.rendererVersion ?? PDF_RENDERER_VERSION,
     templateId: input.templateId,
     style: input.style,
@@ -376,4 +384,47 @@ export function pruneExpiredRenderJobs(
       rmSync(fullPath, { force: true });
     }
   }
+}
+
+/** Only derived PDF/job directories are touched; backups and CV documents are excluded. */
+export function prunePdfStorage(options: { storageDir?: string; now?: number; retentionMs?: number; budgetBytes?: number } = {}): string[] {
+  const storageDir = options.storageDir ?? getDefaultStorageDir();
+  const now = options.now ?? Date.now();
+  const retention = options.retentionMs ?? PDF_RETENTION_MS;
+  const budget = options.budgetBytes ?? PDF_DISK_BUDGET_BYTES;
+  const directory = path.join(storageDir, "pdfs");
+  const removed: string[] = [];
+  if (!existsSync(directory)) return removed;
+  const entries: Array<{ key: string; size: number; createdAt: number }> = [];
+  for (const name of readdirSync(directory)) {
+    const match = /^([a-zA-Z0-9_-]{1,128})\.pdf$/.exec(name);
+    if (!match) {
+      // Remove interrupted atomic writes after their maximum job lifetime.
+      if (/\.tmp\.[a-f0-9-]+$/.test(name)) {
+        const file = path.join(directory, name);
+        if (statSync(file).mtimeMs < now - RENDER_TOKEN_TTL_MS) rmSync(file, { force: true });
+      }
+      continue;
+    }
+    const key = match[1]!;
+    try {
+      const metaPath = path.join(directory, `${key}.meta.json`);
+      const meta = JSON.parse(readFileSync(metaPath, "utf8")) as CachedPdfMetadata;
+      const createdAt = Date.parse(meta.createdAt);
+      if (!Number.isFinite(createdAt) || createdAt + retention <= now || meta.rendererVersion !== PDF_RENDERER_VERSION) throw new Error("expired");
+      entries.push({ key, createdAt, size: statSync(path.join(directory, name)).size + statSync(metaPath).size });
+    } catch { deleteCachedPdfByKey(key, storageDir); removed.push(key); }
+  }
+  let size = entries.reduce((total, entry) => total + entry.size, 0);
+  for (const entry of entries.sort((a, b) => a.createdAt - b.createdAt)) {
+    if (size <= budget) break;
+    deleteCachedPdfByKey(entry.key, storageDir); removed.push(entry.key); size -= entry.size;
+  }
+  // Orphan metadata cannot accumulate if a process died between file writes.
+  for (const name of readdirSync(directory)) {
+    const match = /^([a-zA-Z0-9_-]{1,128})\.meta\.json$/.exec(name);
+    if (match && !existsSync(path.join(directory, `${match[1]}.pdf`))) rmSync(path.join(directory, name), { force: true });
+  }
+  pruneExpiredRenderJobs(now, storageDir);
+  return removed;
 }

@@ -1441,39 +1441,13 @@ export interface DeleteAccountResult {
 export async function deleteUserAccount(
   userId: string,
 ): Promise<DeleteAccountResult> {
-  const [accountRow, renders] = await Promise.all([
-    db
-      .select({ id: user.id, email: user.email })
-      .from(user)
-      .where(eq(user.id, userId))
-      .limit(1),
-    db
-      .select({ cacheKey: pdfRender.cacheKey })
-      .from(pdfRender)
-      .where(eq(pdfRender.userId, userId)),
-  ]);
-
-  const target = accountRow[0];
-  if (!target) {
-    return { deleted: false, removedCachedPdfs: 0 };
-  }
-
-  await db.delete(verification).where(eq(verification.identifier, target.email));
-  const deletedRows = await db
-    .delete(user)
-    .where(eq(user.id, userId))
-    .returning({ id: user.id });
-
-  if (deletedRows.length === 0) {
-    return { deleted: false, removedCachedPdfs: 0 };
-  }
-
-  for (const render of renders) {
-    deleteCachedPdfByKey(render.cacheKey);
-  }
-
-  return {
-    deleted: true,
-    removedCachedPdfs: renders.length,
-  };
+  return db.transaction(async (tx) => {
+    const [target] = await tx.select({ id: user.id, email: user.email }).from(user).where(eq(user.id, userId)).for("update");
+    if (!target) return { deleted: false, removedCachedPdfs: 0 };
+    const renders = await tx.select({ cacheKey: pdfRender.cacheKey }).from(pdfRender).where(eq(pdfRender.userId, userId));
+    await tx.delete(verification).where(eq(verification.identifier, target.email));
+    await tx.delete(user).where(eq(user.id, userId));
+    for (const render of renders) deleteCachedPdfByKey(render.cacheKey);
+    return { deleted: true, removedCachedPdfs: renders.length };
+  });
 }
